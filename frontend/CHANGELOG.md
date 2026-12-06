@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1-rc](https://github.com/mitchou10/MyHug/compare/frontend-v0.15.0...frontend-v0.15.1-rc) (2026-12-06)
+
+
+### Dependencies
+
+* bump the npm group in /frontend with 10 updates ([e0a989b](https://github.com/mitchou10/MyHug/commit/e0a989b5fa10587fe28b7cafaaf50a8a15868a14))
+
 ## [0.15.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.14.0...frontend-v0.15.0) (2026-11-25)
 
 

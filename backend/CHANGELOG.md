@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.1-rc](https://github.com/mitchou10/MyHug/compare/backend-v0.21.0...backend-v0.21.1-rc) (2026-12-06)
+
+
+### Dependencies
+
+* bump ty from 0.0.109 to 0.0.112 in /backend in the python group ([25b30ac](https://github.com/mitchou10/MyHug/commit/25b30acb2288653f8c0f7a0eb51565dfa9df7fd1))
+
 ## [0.21.0](https://github.com/mitchou10/MyHug/compare/backend-v0.20.0...backend-v0.21.0) (2026-11-25)
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.29.1-rc](https://github.com/mitchou10/MyHug/compare/v0.29.0...v0.29.1-rc) (2026-12-06)
+
+
+### Dependencies
+
+* bump the npm group in /frontend with 10 updates ([e0a989b](https://github.com/mitchou10/MyHug/commit/e0a989b5fa10587fe28b7cafaaf50a8a15868a14))
+* bump the python group in /sdk with 2 updates ([0dc6187](https://github.com/mitchou10/MyHug/commit/0dc618756f4cb43fbe9a44c8c53066457ec17080))
+* bump ty from 0.0.109 to 0.0.112 in /backend in the python group ([25b30ac](https://github.com/mitchou10/MyHug/commit/25b30acb2288653f8c0f7a0eb51565dfa9df7fd1))
+
 ## [0.29.0](https://github.com/mitchou10/MyHug/compare/v0.28.0...v0.29.0) (2026-11-25)
 
 

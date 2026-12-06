@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1-rc](https://github.com/mitchou10/MyHug/compare/sdk-v0.7.0...sdk-v0.7.1-rc) (2026-12-06)
+
+
+### Dependencies
+
+* bump the python group in /sdk with 2 updates ([0dc6187](https://github.com/mitchou10/MyHug/commit/0dc618756f4cb43fbe9a44c8c53066457ec17080))
+
 ## [0.7.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.6.0...sdk-v0.7.0) (2026-11-25)
 
 
