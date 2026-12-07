@@ -836,6 +836,21 @@
         "points": "Points",
         "period": "Période",
         "columns": "Valeurs"
+      },
+      "regions": {
+        "hintSeconds": "Marquez des passages du fichier : début et fin en secondes, depuis le début du fichier.",
+        "hintPoints": "Marquez des passages de la série : début et fin sont les places de ses points (0 est le premier).",
+        "none": "Rien n'est encore marqué ici.",
+        "start": "Début",
+        "end": "Fin",
+        "label": "Label",
+        "noLabel": "Sans label",
+        "track": "Piste",
+        "text": "Texte",
+        "remove": "Retirer la région",
+        "add": "Ajouter une région",
+        "tracks": "Pistes",
+        "tracksPlaceholder": "Piste 1 (séparez les noms par des virgules)"
       }
     },
     "loading": "Chargement…",

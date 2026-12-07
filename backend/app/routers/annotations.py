@@ -46,6 +46,7 @@ async def create_task(owner: str, name: str, data: TaskIn, actor: ActorDep, serv
         scale=data.scale.to_input() if data.scale else None,
         multiple=data.multiple,
         max_points=data.max_points,
+        tracks=data.tracks,
     )
     return TaskOut.from_view(view)
 
@@ -58,7 +59,12 @@ async def get_task(task_id: uuid.UUID, actor: ActorDep, service: AnnotationServi
 @router.patch("/api/tasks/{task_id}", summary="Rename a task, close it or open it again")
 async def update_task(task_id: uuid.UUID, data: TaskPatch, actor: ActorDep, service: AnnotationServiceDep) -> TaskOut:
     view = await service.update(
-        actor, task_id, name=data.name, status=data.status, scale=data.scale.to_input() if data.scale else None
+        actor,
+        task_id,
+        name=data.name,
+        status=data.status,
+        scale=data.scale.to_input() if data.scale else None,
+        tracks=data.tracks,
     )
     return TaskOut.from_view(view)
 
@@ -156,6 +162,7 @@ async def put_answer(
         captions=data.captions,
         objects=AnswerOut.object_inputs(data.objects),
         keypoints=AnswerOut.keypoint_inputs(data.keypoints),
+        regions=AnswerOut.region_inputs(data.regions),
     )
     view = await service.answer(
         actor,

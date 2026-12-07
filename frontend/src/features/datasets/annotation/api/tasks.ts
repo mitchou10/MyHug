@@ -3,7 +3,7 @@ import { api } from '@/lib/api'
 import type { ValueType } from '../format'
 import type { Scale } from '../store'
 import { toAnswer, toProgress, toRows, toTask } from './mappers'
-import type { ApiAnswer, ApiKeypoint, ApiLabel, ApiProgress, ApiRange, ApiRows, ApiShape, ApiTask, ApiTaskType } from './types'
+import type { ApiAnswer, ApiKeypoint, ApiLabel, ApiProgress, ApiRange, ApiRegion, ApiRows, ApiShape, ApiTask, ApiTaskType } from './types'
 import type { WireAnswer, WireProgress, WireRows, WireTask } from './wire'
 
 export const keys = {
@@ -59,13 +59,13 @@ const labelBody = (type: ApiTaskType, l: LabelWrite) => ({
 /** The scale as the server takes it (snake_case). */
 const scaleBody = (s: Scale) => ({ min: s.min, max: s.max, step: s.step, unit: s.unit ?? null, min_label: s.minLabel ?? null, max_label: s.maxLabel ?? null })
 
-export interface NewTask { name: string; type: ApiTaskType; textColumn?: string; labels: LabelWrite[]; scale?: Scale; multiple?: boolean; maxPoints?: number }
+export interface NewTask { name: string; type: ApiTaskType; textColumn?: string; labels: LabelWrite[]; scale?: Scale; multiple?: boolean; maxPoints?: number; tracks?: string[] }
 
 export function useCreateTask(dataset: string) {
   const refresh = useRefresh()
   return useMutation({
     mutationFn: async (input: NewTask): Promise<ApiTask> =>
-      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: input.type, ...(input.textColumn ? { text_column: input.textColumn } : {}), labels: input.labels.map((l) => labelBody(input.type, l)), ...(input.scale ? { scale: scaleBody(input.scale) } : {}), ...(input.multiple ? { multiple: true } : {}), ...(input.maxPoints ? { max_points: input.maxPoints } : {}) } })),
+      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: input.type, ...(input.textColumn ? { text_column: input.textColumn } : {}), labels: input.labels.map((l) => labelBody(input.type, l)), ...(input.scale ? { scale: scaleBody(input.scale) } : {}), ...(input.multiple ? { multiple: true } : {}), ...(input.maxPoints ? { max_points: input.maxPoints } : {}), ...(input.tracks?.length ? { tracks: input.tracks } : {}) } })),
     onSuccess: refresh,
   })
 }
@@ -155,13 +155,15 @@ export interface AnswerInput {
   /** An image: the shapes drawn on it, or the points of its instances. */
   objects?: ApiShape[]
   keypoints?: ApiKeypoint[]
+  /** A sound, a video or a series: its stretches. */
+  regions?: ApiRegion[]
   status?: 'draft' | 'submitted'
   /** The proposal of a model this answer is about: the server says whether it was kept or corrected, and records it. */
   proposalId?: string | null
   decisionMs?: number
 }
 
-const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, captions, objects, keypoints, status = 'submitted', proposalId, decisionMs }: AnswerInput) => ({
+const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, captions, objects, keypoints, regions, status = 'submitted', proposalId, decisionMs }: AnswerInput) => ({
   status,
   ...(proposalId ? { proposal_id: proposalId } : {}),
   ...(decisionMs !== undefined ? { decision_ms: Math.round(decisionMs) } : {}),
@@ -171,6 +173,7 @@ const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, capti
   ...(captions ? { captions } : {}),
   ...(objects ? { objects: objects.map((o) => ({ label_id: o.labelId, points: o.points, reason: o.reason })) } : {}),
   ...(keypoints ? { keypoints: keypoints.map((k) => ({ instance: k.instance, label_id: k.labelId, x: k.x, y: k.y, occluded: k.occluded })) } : {}),
+  ...(regions ? { regions: regions.map((r) => ({ start: r.start, end: r.end, track: r.track, label_ids: r.labelIds, text: r.text, reason: r.reason })) } : {}),
   ...(reason !== undefined ? { reason } : {}),
   ...(spans ? { spans: spans.map((s) => ({ label_id: s.labelId, start: s.start, end: s.end, value: s.value, reason: s.reason })) } : {}),
   ...(cells ? { cells: cells.map((c) => ({ column: c.column, issue_label_id: c.issueLabelId, corrected_value: c.correctedValue, reason: c.reason })) } : {}),

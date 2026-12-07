@@ -836,6 +836,21 @@
         "points": "Points",
         "period": "Period",
         "columns": "Values"
+      },
+      "regions": {
+        "hintSeconds": "Mark stretches of the file: start and end in seconds, from the start of the file.",
+        "hintPoints": "Mark stretches of the series: start and end are the places of its points (0 is the first one).",
+        "none": "Nothing marked in this one yet.",
+        "start": "Start",
+        "end": "End",
+        "label": "Label",
+        "noLabel": "No label",
+        "track": "Track",
+        "text": "Text",
+        "remove": "Remove region",
+        "add": "Add a region",
+        "tracks": "Tracks",
+        "tracksPlaceholder": "Track 1 (separate names with commas)"
       }
     },
     "loading": "Loading…",

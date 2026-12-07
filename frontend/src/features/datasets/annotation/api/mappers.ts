@@ -29,6 +29,7 @@ export const toTask = (wire: WireTask): ApiTask => ({
   scale: scaleOf(wire.config as Record<string, unknown>),
   multiple: Boolean((wire.config as { multiple?: unknown }).multiple),
   maxPoints: Number((wire.config as { max_points?: unknown }).max_points ?? 500),
+  tracks: ((wire.config as { tracks?: unknown }).tracks as string[] | undefined) ?? [],
   labels: wire.labels.map(toLabel).sort((a, b) => a.position - b.position),
   createdByUsername: wire.created_by_username,
   createdAt: wire.created_at,
@@ -57,6 +58,7 @@ export const toAnswer = (wire: WireAnswer): ApiAnswer => ({
   captions: wire.captions,
   objects: wire.objects.map((o) => ({ labelId: o.label_id, points: o.points.map(([x, y]) => [x, y] as [number, number]), reason: o.reason })),
   keypoints: wire.keypoints.map((k) => ({ instance: k.instance, labelId: k.label_id, x: k.x, y: k.y, occluded: k.occluded })),
+  regions: wire.regions.map((r) => ({ start: r.start, end: r.end, track: r.track, labelIds: r.label_ids, text: r.text, reason: r.reason })),
 })
 
 /** A proposal as an answer to start a form from: the passages have no copy of their text here, the form does not need it. */
@@ -80,6 +82,7 @@ export const toProposal = (wire: WireProposal): ApiProposal => {
       captions: [],
       objects: [],
       keypoints: [],
+      regions: [],
     },
   }
 }

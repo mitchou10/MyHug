@@ -66,3 +66,57 @@ it('offers the tasks of sounds on a dataset of sounds, with no pre-annotation', 
   expect(within(dialog).queryByRole('button', { name: /Regression/ })).not.toBeInTheDocument()
   expect(within(dialog).queryByLabelText('Column of the text')).not.toBeInTheDocument()
 })
+
+const NOTES: SeedTask = { dataset: 'bob/birds', name: 'Notes', type: 'audio_transcription', labels: ['agent', 'customer'], tracks: ['voice', 'noise'], createdBy: 'bob' }
+const SEGMENTS: SeedTask = { dataset: 'bob/birds', name: 'Segments', type: 'audio_segments', labels: ['bird', 'noise'], createdBy: 'bob' }
+
+it('marks regions of a sound with a label', async () => {
+  const user = userEvent.setup()
+  const b = await open('/datasets/bob/birds', [BIRDS], [SEGMENTS])
+  b.router.navigate(`/datasets/bob/birds/annotate/${b.task('Segments').wire.id}`)
+  await screen.findByLabelText('Sound train/a.wav')
+  expect(screen.getByText('Nothing marked in this one yet.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Add a region' }))
+  expect(screen.getByRole('button', { name: /Submit/ })).toBeDisabled() // a region needs its end and its label
+  await user.type(screen.getByLabelText('Start 1'), '0.5')
+  await user.type(screen.getByLabelText('End 1'), '1.5')
+  await user.selectOptions(screen.getByLabelText('Label 1'), 'bird')
+  expect(screen.queryByLabelText('Track 1')).not.toBeInTheDocument() // one track: nothing to choose
+  await user.click(screen.getByRole('button', { name: /Submit/ }))
+  await waitFor(() => expect(b.task('Segments').answers.get('train/0')?.regions).toMatchObject([{ start: 0.5, end: 1.5, track: 0 }]))
+})
+
+it('transcribes with the text, the speaker and the track', async () => {
+  const user = userEvent.setup()
+  const b = await open('/datasets/bob/birds', [BIRDS], [NOTES])
+  b.router.navigate(`/datasets/bob/birds/annotate/${b.task('Notes').wire.id}`)
+  await screen.findByLabelText('Sound train/a.wav')
+  await user.click(screen.getByRole('button', { name: 'Add a region' }))
+  await user.type(screen.getByLabelText('Start 1'), '0')
+  await user.type(screen.getByLabelText('End 1'), '2')
+  await user.type(screen.getByLabelText('Text 1'), 'hello')
+  await user.selectOptions(screen.getByLabelText('Track 1'), 'noise')
+  await user.click(screen.getByRole('button', { name: /Submit/ }))
+  await waitFor(() => expect(b.task('Notes').answers.get('train/0')?.regions).toMatchObject([{ text: 'hello', track: 1, label_ids: [] }]))
+})
+
+it('asks for the tracks when it makes a task of regions', async () => {
+  const user = userEvent.setup()
+  const b = await open('/datasets/bob/birds', [BIRDS], [])
+  await user.click(await screen.findByRole('tab', { name: 'Annotation' }))
+  await user.click(await screen.findByRole('button', { name: /New/ }))
+  const dialog = await screen.findByRole('dialog')
+  await user.click(within(dialog).getByRole('button', { name: /Labelled segments/ }))
+  await user.type(within(dialog).getByLabelText('Name'), 'Cuts')
+  await user.type(within(dialog).getByLabelText('Tracks'), 'voice, noise')
+  for (const label of ['bird']) {
+    await user.click(within(dialog).getByRole('button', { name: 'Add a label' }))
+    const inner = (await screen.findAllByRole('dialog')).at(-1)!
+    await user.type(within(inner).getByLabelText('Label name'), label)
+    await user.click(within(inner).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+  }
+  await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+  expect(await screen.findByText('Cuts')).toBeInTheDocument()
+  expect(b.datasets.tasks[0].wire).toMatchObject({ type: 'audio_segments', config: { tracks: ['voice', 'noise'] } })
+})

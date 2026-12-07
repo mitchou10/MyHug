@@ -6452,6 +6452,22 @@
             "title": "Keypoints",
             "description": "The points of the instances of an image"
           },
+          "regions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RegionIn"
+                },
+                "type": "array",
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regions",
+            "description": "Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -6639,6 +6655,13 @@
             },
             "type": "array",
             "title": "Keypoints"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/RegionOut"
+            },
+            "type": "array",
+            "title": "Regions"
           }
         },
         "type": "object",
@@ -6662,7 +6685,8 @@
           "labels",
           "captions",
           "objects",
-          "keypoints"
+          "keypoints",
+          "regions"
         ],
         "title": "AnswerOut"
       },
@@ -12198,6 +12222,129 @@
         "title": "Range",
         "description": "A passage of the text, in **characters**: the first one, and the one after the last (the end is excluded)."
       },
+      "RegionIn": {
+        "properties": {
+          "start": {
+            "type": "number",
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Start",
+            "description": "Seconds, or the place of a point"
+          },
+          "end": {
+            "type": "number",
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "End",
+            "description": "After `start`, within the element"
+          },
+          "track": {
+            "type": "integer",
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Track",
+            "default": 0
+          },
+          "label_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 1,
+            "title": "Label Ids",
+            "description": "The label of a region"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "Transcription only"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "RegionIn"
+      },
+      "RegionOut": {
+        "properties": {
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "end": {
+            "type": "number",
+            "title": "End"
+          },
+          "track": {
+            "type": "integer",
+            "title": "Track"
+          },
+          "label_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Label Ids"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "track",
+          "label_ids",
+          "text",
+          "reason"
+        ],
+        "title": "RegionOut"
+      },
       "RejectOut": {
         "properties": {
           "proposal_id": {
@@ -13127,10 +13274,32 @@
               "video_classification",
               "video_caption",
               "timeseries_classification",
-              "timeseries_caption"
+              "timeseries_caption",
+              "audio_segments",
+              "audio_transcription",
+              "video_segments",
+              "timeseries_segments"
             ],
             "title": "Type",
             "description": "The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. Others will come."
+          },
+          "tracks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracks",
+            "description": "A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)"
           },
           "max_points": {
             "anyOf": [
@@ -13334,6 +13503,24 @@
               }
             ],
             "description": "Changes the scale of a regression: the values given stay"
+          },
+          "tracks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracks",
+            "description": "Replaces the tracks of a task of regions. The regions of a removed track go to the first one."
           }
         },
         "additionalProperties": false,

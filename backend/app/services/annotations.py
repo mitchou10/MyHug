@@ -13,6 +13,7 @@ from app.models import (
     AnnotationCell,
     AnnotationChoice,
     AnnotationLabel,
+    AnnotationRegion,
     AnnotationSpan,
     AnnotationTask,
     Dataset,
@@ -71,10 +72,21 @@ IMPLEMENTED = (
     "video_caption",
     "timeseries_classification",
     "timeseries_caption",
+    "audio_segments",
+    "audio_transcription",
+    "video_segments",
+    "timeseries_segments",
 )
 # The tasks on an image: the rows are the image files of the dataset.
 GEOMETRIC = ("image_detection", "image_segmentation", "image_polyline")
 IMAGES = ("image_classification", "image_caption", "image_vqa", *GEOMETRIC, "image_keypoints")
+# The tasks that mark stretches of a sound, a video or a series, on the tracks of the task.
+REGIONAL = ("audio_segments", "audio_transcription", "video_segments", "timeseries_segments")
+MAX_TRACKS = 16
+MAX_REGIONS = 20_000
+MAX_REGION_TEXT = 5000
+# The shortest region: a twentieth of a second for a sound or a video, one point for a series.
+MIN_REGION = Decimal("0.05")
 # The tasks on a sound, a video or a series: one answer for the whole element. The rows are the sounds, the videos or
 # the series of the dataset.
 TIMED = (
@@ -84,6 +96,7 @@ TIMED = (
     "video_caption",
     "timeseries_classification",
     "timeseries_caption",
+    *REGIONAL,
 )
 # What the answers of an element hold: a label (or several), or captions.
 CHOOSING = ("image_classification", "audio_classification", "video_classification", "timeseries_classification")
@@ -163,6 +176,18 @@ class PairInput:
 
 
 @dataclass(frozen=True)
+class RegionInput:
+    """A stretch of an element: seconds from the start of a sound or a video, or the place of the points of a series."""
+
+    start: Decimal
+    end: Decimal
+    track: int = 0
+    label_ids: list[uuid.UUID] = field(default_factory=list)
+    text: str | None = None
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
 class ObjectInput:
     """A shape on an image: its label and its points, as fractions of the image (0 to 1)."""
 
@@ -210,6 +235,8 @@ class AnswerBody:
     # Shapes drawn on an image (detection, segmentation, lines), and the points of its instances (keypoints).
     objects: list[ObjectInput] | None = None
     keypoints: list[KeypointInput] | None = None
+    # Stretches of a sound, a video or a series (segments, transcription).
+    regions: list[RegionInput] | None = None
 
 
 @dataclass(frozen=True)
@@ -250,6 +277,7 @@ class AnswerView:
     captions: list[AnnotationCaption] = field(default_factory=list)
     objects: list[ImageObject] = field(default_factory=list)
     keypoints: list[ImageKeypoint] = field(default_factory=list)
+    regions: list[tuple[AnnotationRegion, list[uuid.UUID]]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -309,6 +337,16 @@ def _clean(name: str, what: str) -> str:
     if not name:
         raise InvalidTask(f"The {what} needs a name")
     return name
+
+
+def _tracks(names: list[str]) -> list[str]:
+    """The tracks of a task of regions: one to sixteen names, each different."""
+    cleaned = [_clean(n, "track") for n in names]
+    if not 1 <= len(cleaned) <= MAX_TRACKS:
+        raise InvalidTask(f"A task has between 1 and {MAX_TRACKS} tracks")
+    if len({n.lower() for n in cleaned}) != len(cleaned):
+        raise InvalidTask("Two tracks have the same name")
+    return cleaned
 
 
 def _list_of_text(values: Any, what: str, most: int) -> list[str]:
@@ -470,6 +508,7 @@ class AnnotationService:
         scale: ScaleInput | None = None,
         multiple: bool = False,
         max_points: int | None = None,
+        tracks: list[str] | None = None,
     ) -> TaskView:
         dataset = await self._access.get_editable(actor, owner, name)
         if type not in TASK_TYPES or type not in IMPLEMENTED:
@@ -516,6 +555,10 @@ class AnnotationService:
         config: dict[str, Any] = {"text_column": text_column} if type in TEXTUAL else {}
         if type in CHOOSING:
             config = {"multiple": multiple}
+        if tracks is not None and type not in REGIONAL:
+            raise InvalidTask("Only a task of regions has tracks")
+        if type in REGIONAL:
+            config = {"tracks": _tracks(tracks or ["Track 1"])}
         if type in GEOMETRIC:
             config = {"max_points": max_points or MAX_POINTS}
         if type == "regression":
@@ -548,7 +591,18 @@ class AnnotationService:
         if type in ("qa", "regression", "image_vqa", *CAPTIONING) and labels:
             raise InvalidTask("A task of this kind has no labels")
         if (
-            type in ("row_label", "cell_review", "column_schema", *CHOOSING, *GEOMETRIC, "image_keypoints")
+            type
+            in (
+                "row_label",
+                "cell_review",
+                "column_schema",
+                *CHOOSING,
+                *GEOMETRIC,
+                "image_keypoints",
+                "audio_segments",
+                "video_segments",
+                "timeseries_segments",
+            )
             and not labels
         ):
             raise InvalidTask(
@@ -571,7 +625,14 @@ class AnnotationService:
         return cleaned
 
     async def update(
-        self, actor: Actor, task_id: uuid.UUID, *, name: str | None, status: str | None, scale: ScaleInput | None = None
+        self,
+        actor: Actor,
+        task_id: uuid.UUID,
+        *,
+        name: str | None,
+        status: str | None,
+        scale: ScaleInput | None = None,
+        tracks: list[str] | None = None,
     ) -> TaskView:
         task, dataset = await self._editable(actor, task_id)
         if name is not None:
@@ -588,6 +649,13 @@ class AnnotationService:
             if task.type != "regression":
                 raise InvalidTask("Only a regression has a scale")
             task.config = _scale_config(scale)
+        if tracks is not None:
+            if task.type not in REGIONAL:
+                raise InvalidTask("Only a task of regions has tracks")
+            kept = _tracks(tracks)
+            task.config = {**task.config, "tracks": kept}
+            # The regions of a removed track are not removed: they go to the first one.
+            await self._annotations.move_regions_to_first_track(task.id, len(kept))
         await self._annotations.commit()
         return await self._view(task, dataset, await self._access.role(actor, dataset))
 
@@ -787,6 +855,7 @@ class AnnotationService:
         captions = await self._annotations.captions_of(ids)
         objects = await self._annotations.objects_of(ids)
         keypoints = await self._annotations.keypoints_of(ids)
+        regions = await self._annotations.regions_of(ids)
         return {
             i: AnswerView(
                 a,
@@ -799,6 +868,7 @@ class AnnotationService:
                 captions.get(a.id, []),
                 objects.get(a.id, []),
                 keypoints.get(a.id, []),
+                regions.get(a.id, []),
             )
             for i, a in mine.items()
         }
@@ -975,7 +1045,7 @@ class AnnotationService:
         cells: list[Any] = []
         schema: list[DatasetColumn] = []
         if task.type in ELEMENTS:
-            text, number = await self._element_of(task, dataset, split, row_index)
+            text, number, limit = await self._element_of(task, dataset, split, row_index)
         elif task.type in TABULAR:
             names, cells, number, row_key, schema = await self._row_of(actor, dataset, split, row_index)
             text = json.dumps(cells, ensure_ascii=False, default=str)  # what is fingerprinted: the whole row
@@ -992,6 +1062,9 @@ class AnnotationService:
         captions: list[AnnotationCaption] = []
         objects: list[ImageObject] = []
         keypoints: list[ImageKeypoint] = []
+        regions: list[tuple[AnnotationRegion, list[uuid.UUID]]] = []
+        if task.type not in REGIONAL and body.regions is not None:
+            raise InvalidTask("Only a task of regions is answered with regions")
         if task.type in ELEMENTS:
             if body.spans is not None or body.value is not None or body.cells is not None:
                 raise InvalidTask("An answer on an element holds labels, descriptions, questions, shapes or points")
@@ -1025,6 +1098,10 @@ class AnnotationService:
             ):
                 raise InvalidTask("Keypoints are answered with points")
             keypoints = self._keypoints(body.keypoints or [], labels)
+        elif task.type in REGIONAL:
+            if body.label_id is not None or body.labels is not None or body.pairs is not None or body.captions:
+                raise InvalidTask("Stretches are answered with regions, each one with its label or its text")
+            regions = self._regions(task, body.regions or [], labels, limit)
         elif task.type in CHOOSING:
             if body.pairs is not None or body.captions is not None:
                 raise InvalidTask("A classification is answered with a label")
@@ -1095,6 +1172,7 @@ class AnnotationService:
         await self._annotations.replace_cells(annotation.id, flagged)
         await self._annotations.replace_image_content(annotation.id, choices, captions)
         await self._annotations.replace_shapes(annotation.id, objects, keypoints)
+        await self._annotations.replace_regions(annotation.id, regions)
         await self._annotations.commit()
         return AnswerView(
             annotation,
@@ -1107,7 +1185,66 @@ class AnnotationService:
             captions,
             objects,
             keypoints,
+            regions,
         )
+
+    @staticmethod
+    def _regions(
+        task: AnnotationTask, given: list[RegionInput], labels: dict[uuid.UUID, AnnotationLabel], limit: Decimal | None
+    ) -> list[tuple[AnnotationRegion, list[uuid.UUID]]]:
+        """The stretches of an element. The server checks them: inside the element, long enough, on a track of the task,
+        with a label of the task. A stretch with nothing to say (no label for a segment, neither a label nor a text for
+        a transcription) is left out, as the interface does. They may overlap."""
+        if len(given) > MAX_REGIONS:
+            raise InvalidTask(f"An answer has at most {MAX_REGIONS} regions")
+        tracks = len(task.config.get("tracks") or [None])
+        series = task.type.startswith("timeseries")
+        shortest = Decimal(1) if series else MIN_REGION
+        out: list[tuple[AnnotationRegion, list[uuid.UUID]]] = []
+        for item in given:
+            start, end = item.start, item.end
+            if not (start.is_finite() and end.is_finite()):
+                raise InvalidTask("A region starts and ends at a number")
+            start, end = start.quantize(Decimal("0.0001")), end.quantize(Decimal("0.0001"))
+            if start < 0 or end - start < shortest:
+                raise InvalidTask(
+                    f"A region starts at 0 or after, and lasts {'one point' if series else '0.05 s'} at least"
+                )
+            if limit is not None and end > limit:
+                raise InvalidTask(f"A region ends within the element, at {limit} at the latest")
+            if not 0 <= item.track < tracks:
+                raise InvalidTask(f"The track of a region is between 0 and {tracks - 1}")
+            ids = list(dict.fromkeys(item.label_ids))
+            if len(ids) > 1:
+                raise InvalidTask("A region has one label")
+            if any(i not in labels for i in ids):
+                raise LabelNotFound
+            text = (item.text or "").strip()
+            if len(text) > MAX_REGION_TEXT:
+                raise InvalidTask(f"The text of a region has at most {MAX_REGION_TEXT} characters")
+            if (
+                task.type == "audio_transcription"
+                and not (text or ids)
+                or task.type != "audio_transcription"
+                and not ids
+            ):
+                continue
+            if task.type != "audio_transcription" and text:
+                raise InvalidTask("Only a transcription has the text of a region")
+            out.append(
+                (
+                    AnnotationRegion(
+                        position=len(out),
+                        start=start,
+                        end=end,
+                        track=item.track,
+                        text=text or None,
+                        reason=(item.reason or "").strip() or None,
+                    ),
+                    ids,
+                )
+            )
+        return out
 
     @staticmethod
     def _objects(
@@ -1163,15 +1300,20 @@ class AnnotationService:
             )
         return out
 
-    async def _element_of(self, task: AnnotationTask, dataset: Dataset, split: str, row: int) -> tuple[str, int]:
-        """The fingerprint of the element of a row (what the answer saw), and the version it is in."""
+    async def _element_of(
+        self, task: AnnotationTask, dataset: Dataset, split: str, row: int
+    ) -> tuple[str, int, Decimal | None]:
+        """The fingerprint of the element of a row (what the answer saw), the version it is in, and how far a region may
+        go in it: the duration of a sound or a video, the last point of a series."""
         version, found = await self._files(task, dataset)
         if version is None or split not in found or not 0 <= row < len(found[split]):
             raise RowNotFound
-        file = found[split][row]
-        if isinstance(file, Element):
-            return file.fingerprint, version.number
-        return file.sha256 or file.storage_key, version.number
+        item = found[split][row]
+        if not isinstance(item, Element):
+            return item.sha256 or item.storage_key, version.number, None
+        if item.series is not None:
+            return item.fingerprint, version.number, Decimal(max(item.series.points - 1, 0))
+        return item.fingerprint, version.number, Decimal(str(item.file.duration_s or 0))
 
     @staticmethod
     def _image_labels(
