@@ -206,6 +206,12 @@ Les exports convertissent les coordonnées normalisées en pixels avec la largeu
 > `image_caption` (table `image_captions`) et `image_vqa` (réutilise `qa_pairs`). Les lignes d'un jeu d'images
 > sont ses fichiers image (triés par chemin, répartis par split) ; la taille est lue dans l'en-tête du fichier
 > (PNG, JPEG, WebP) au premier accès. Limite : pas encore de pré-annotation pour les images.
+>
+> **Réalisé (#90)** : `image_detection`, `image_segmentation`, `image_polyline` (table `image_objects`) et
+> `image_keypoints` (table `image_keypoints`). Les points sont des fractions de l'image (0 à 1) ; le serveur
+> vérifie la géométrie (3 points au moins pour un polygone, 2 pour une ligne, `max_points` par forme, 500 par défaut,
+> 500 formes par image, 100 instances). Une image sans forme est une réponse valable. Le champ `kind` vaut `polygon`
+> ou `polyline`; `attributes`, `text` et `value` (OCR) ne sont pas encore là.
 
 ## 5. Assistance par un modèle (plus tard)
 

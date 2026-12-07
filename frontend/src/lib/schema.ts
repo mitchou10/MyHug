@@ -1497,6 +1497,16 @@ export interface components {
              */
             captions?: string[] | null;
             /**
+             * Objects
+             * @description The shapes drawn on an image: detection, segmentation or lines
+             */
+            objects?: components["schemas"]["ObjectIn"][] | null;
+            /**
+             * Keypoints
+             * @description The points of the instances of an image
+             */
+            keypoints?: components["schemas"]["KeypointIn"][] | null;
+            /**
              * Status
              * @default submitted
              * @enum {string}
@@ -1557,6 +1567,10 @@ export interface components {
             labels: string[];
             /** Captions */
             captions: string[];
+            /** Objects */
+            objects: components["schemas"]["ObjectOut"][];
+            /** Keypoints */
+            keypoints: components["schemas"]["KeypointOut"][];
         };
         /**
          * ApiIn
@@ -2716,6 +2730,44 @@ export interface components {
              */
             origin: "declared" | "measured";
         };
+        /** KeypointIn */
+        KeypointIn: {
+            /**
+             * Instance
+             * @description Which person, sign... the point belongs to
+             */
+            instance: number;
+            /**
+             * Label Id
+             * Format: uuid
+             */
+            label_id: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /**
+             * Occluded
+             * @default false
+             */
+            occluded: boolean;
+        };
+        /** KeypointOut */
+        KeypointOut: {
+            /** Instance */
+            instance: number;
+            /**
+             * Label Id
+             * Format: uuid
+             */
+            label_id: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Occluded */
+            occluded: boolean;
+        };
         /** LabelCountOut */
         LabelCountOut: {
             /**
@@ -3275,6 +3327,39 @@ export interface components {
             /** Read */
             read: boolean;
         };
+        /** ObjectIn */
+        ObjectIn: {
+            /**
+             * Label Id
+             * Format: uuid
+             */
+            label_id: string;
+            /**
+             * Points
+             * @description [x, y] as fractions of the image, between 0 and 1: at least 3 for a polygon, 2 for a line
+             */
+            points: [
+                number,
+                number
+            ][];
+            /** Reason */
+            reason?: string | null;
+        };
+        /** ObjectOut */
+        ObjectOut: {
+            /**
+             * Label Id
+             * Format: uuid
+             */
+            label_id: string;
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /** Reason */
+            reason: string | null;
+        };
         /** Page[DatasetSummaryOut] */
         Page_DatasetSummaryOut_: {
             /** Items */
@@ -3809,10 +3894,15 @@ export interface components {
             name: string;
             /**
              * Type
-             * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions or questions. Others will come.
+             * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points. Others will come.
              * @enum {string}
              */
-            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa";
+            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints";
+            /**
+             * Max Points
+             * @description A task of shapes only: the most points in one shape (500 when not given)
+             */
+            max_points?: number | null;
             /**
              * Multiple
              * @description A classification of images only: an image may have several labels

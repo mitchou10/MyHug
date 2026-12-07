@@ -6341,6 +6341,38 @@
             "title": "Captions",
             "description": "The descriptions of an image"
           },
+          "objects": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ObjectIn"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objects",
+            "description": "The shapes drawn on an image: detection, segmentation or lines"
+          },
+          "keypoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/KeypointIn"
+                },
+                "type": "array",
+                "maxItems": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keypoints",
+            "description": "The points of the instances of an image"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -6514,6 +6546,20 @@
             },
             "type": "array",
             "title": "Captions"
+          },
+          "objects": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectOut"
+            },
+            "type": "array",
+            "title": "Objects"
+          },
+          "keypoints": {
+            "items": {
+              "$ref": "#/components/schemas/KeypointOut"
+            },
+            "type": "array",
+            "title": "Keypoints"
           }
         },
         "type": "object",
@@ -6535,7 +6581,9 @@
           "cells",
           "cell_warnings",
           "labels",
-          "captions"
+          "captions",
+          "objects",
+          "keypoints"
         ],
         "title": "AnswerOut"
       },
@@ -9555,6 +9603,82 @@
         ],
         "title": "InferenceOut"
       },
+      "KeypointIn": {
+        "properties": {
+          "instance": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 0.0,
+            "title": "Instance",
+            "description": "Which person, sign... the point belongs to"
+          },
+          "label_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Label Id"
+          },
+          "x": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y"
+          },
+          "occluded": {
+            "type": "boolean",
+            "title": "Occluded",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "instance",
+          "label_id",
+          "x",
+          "y"
+        ],
+        "title": "KeypointIn"
+      },
+      "KeypointOut": {
+        "properties": {
+          "instance": {
+            "type": "integer",
+            "title": "Instance"
+          },
+          "label_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Label Id"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "occluded": {
+            "type": "boolean",
+            "title": "Occluded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "instance",
+          "label_id",
+          "x",
+          "y",
+          "occluded"
+        ],
+        "title": "KeypointOut"
+      },
       "LabelCountOut": {
         "properties": {
           "label_id": {
@@ -11142,6 +11266,101 @@
         "title": "NotificationRead",
         "description": "What to set: read, or unread again."
       },
+      "ObjectIn": {
+        "properties": {
+          "label_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Label Id"
+          },
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Points",
+            "description": "[x, y] as fractions of the image, between 0 and 1: at least 3 for a polygon, 2 for a line"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label_id",
+          "points"
+        ],
+        "title": "ObjectIn"
+      },
+      "ObjectOut": {
+        "properties": {
+          "label_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Label Id"
+          },
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label_id",
+          "points",
+          "reason"
+        ],
+        "title": "ObjectOut"
+      },
       "Page_DatasetSummaryOut_": {
         "properties": {
           "items": {
@@ -12517,10 +12736,28 @@
               "column_schema",
               "image_classification",
               "image_caption",
-              "image_vqa"
+              "image_vqa",
+              "image_detection",
+              "image_segmentation",
+              "image_polyline",
+              "image_keypoints"
             ],
             "title": "Type",
-            "description": "The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions or questions. Others will come."
+            "description": "The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points. Others will come."
+          },
+          "max_points": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5000.0,
+                "minimum": 3.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Points",
+            "description": "A task of shapes only: the most points in one shape (500 when not given)"
           },
           "multiple": {
             "type": "boolean",

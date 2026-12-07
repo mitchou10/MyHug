@@ -5,14 +5,16 @@ import type { Scale } from '../store'
  * The kinds of task the API holds: a label per text, passages marked with labels, questions with their answers, and, on a
  * table, a label per row or a number per row. On images: labels, descriptions or questions about each image.
  */
-export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa'
+export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints'
 
 /** The tasks that read a whole row of a table, not one column of text. */
 export const isTabular = (type: ApiTaskType) => type === 'row_label' || type === 'regression' || type === 'cell_review'
 /** The task that describes the columns of a table: nothing is answered row by row. */
 export const isColumnar = (type: ApiTaskType) => type === 'column_schema'
-/** The tasks on images: one row per image of the dataset, nothing drawn on it. */
-export const isImage = (type: ApiTaskType) => type === 'image_classification' || type === 'image_caption' || type === 'image_vqa'
+/** The tasks on images: one row per image of the dataset. */
+export const isImage = (type: ApiTaskType) => type.startsWith('image_')
+/** The tasks where shapes are drawn on the image: boxes and polygons (detection), regions (segmentation), lines. */
+export const isShapes = (type: ApiTaskType) => type === 'image_detection' || type === 'image_segmentation' || type === 'image_polyline'
 /** The tasks that have no column of text to read. */
 export const hasNoText = (type: ApiTaskType) => isTabular(type) || isColumnar(type) || isImage(type)
 
@@ -44,6 +46,8 @@ export interface ApiTask {
   scale: Scale | null
   /** A classification of images: an image may have several labels. */
   multiple: boolean
+  /** A task of shapes: the most points in one shape. */
+  maxPoints: number
   labels: ApiLabel[]
   createdByUsername: string
   createdAt: string
@@ -61,6 +65,11 @@ export interface ApiSpan extends ApiRange { labelId: string; text: string; value
 export interface ApiPair { question: string; answer: string; answerSpan: ApiRange | null; sources: (ApiRange & { text: string })[]; reason: string | null }
 /** A value that does not follow the formats of its label: the server kept it as written, and tells. */
 export interface ApiWarning extends ApiRange { labelId: string; value: string; message: string }
+
+/** A shape drawn on an image: its label and its points, as fractions of the image (0 to 1). */
+export interface ApiShape { labelId: string; points: [number, number][]; reason: string | null }
+/** A named point of an instance (one person, one sign…) on an image. */
+export interface ApiKeypoint { instance: number; labelId: string; x: number; y: number; occluded: boolean }
 
 /** A cell I flagged in a row: what is wrong, what it should be. `originalValue` is the copy the server made of it. */
 export interface ApiCell { column: string; position: number; issueLabelId: string; originalValue: string | null; correctedValue: string | null; reason: string | null }
@@ -92,6 +101,9 @@ export interface ApiAnswer {
   /** An image: its labels (when the task allows several) and its descriptions. */
   labels: string[]
   captions: string[]
+  /** An image: the shapes drawn on it and the points of its instances. */
+  objects: ApiShape[]
+  keypoints: ApiKeypoint[]
 }
 
 /**

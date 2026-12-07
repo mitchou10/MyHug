@@ -9,6 +9,8 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n))
 
 interface Props {
   file: string; width: number; height: number
+  /** The address of the real image (a task of the API); without it, the simulated scene of `file` is drawn. */
+  src?: string
   objects: ImageObject[]
   /** The polygon being drawn, point by point. */
   drawing: Pt[]
@@ -25,7 +27,7 @@ interface Props {
 }
 
 /** The image with its polygons. Points are stored as fractions of the image, and drawn in its own pixel space. */
-export function PolygonCanvas({ file, width: W, height: H, objects, drawing, setDrawing, tool, selectedId, onSelect, onChange, onFinish, kind, labelName }: Props) {
+export function PolygonCanvas({ file, src, width: W, height: H, objects, drawing, setDrawing, tool, selectedId, onSelect, onChange, onFinish, kind, labelName }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<{ id: string; i: number } | null>(null)
   const [rect, setRect] = useState<{ a: Pt; b: Pt } | null>(null)
@@ -71,7 +73,7 @@ export function PolygonCanvas({ file, width: W, height: H, objects, drawing, set
     <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="block w-full touch-none select-none rounded-lg border bg-muted" style={{ cursor: tool === 'select' ? 'default' : 'crosshair' }}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => setHover(null)}
       onDoubleClick={() => { if (kind === 'polyline' && tool === 'polygon' && drawing.length >= 3) onFinish(drawing.slice(0, -1)) /* the double click placed the last point twice */ }}>
-      <SceneGraphics file={file} width={W} height={H} />
+      {src ? <image href={src} width={W} height={H} preserveAspectRatio="none" /> : <SceneGraphics file={file} width={W} height={H} />}
 
       {objects.map((o) => {
         const known = !!labelName(o.label)

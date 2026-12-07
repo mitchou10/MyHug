@@ -17,6 +17,8 @@ from app.models import (
     Dataset,
     DatasetColumn,
     ImageCaption,
+    ImageKeypoint,
+    ImageObject,
     Proposal,
     ProposalDecision,
     QaPair,
@@ -58,11 +60,21 @@ IMPLEMENTED = (
     "image_classification",
     "image_caption",
     "image_vqa",
+    "image_detection",
+    "image_segmentation",
+    "image_polyline",
+    "image_keypoints",
 )
-# The tasks on an image: the rows are the image files of the dataset, and nothing is drawn on them.
-IMAGES = ("image_classification", "image_caption", "image_vqa")
+# The tasks on an image: the rows are the image files of the dataset.
+GEOMETRIC = ("image_detection", "image_segmentation", "image_polyline")
+IMAGES = ("image_classification", "image_caption", "image_vqa", *GEOMETRIC, "image_keypoints")
 MAX_CAPTIONS = 10
 MAX_CAPTION = 2000
+# Shapes: how many on an image, and how many points in one (a task may choose a lower or a higher limit).
+MAX_OBJECTS = 500
+MAX_POINTS = 500
+MAX_POINTS_LIMIT = 5000
+MAX_INSTANCES = 100
 # The tasks on a table: they read the whole row, not one column of text.
 TABULAR = ("row_label", "regression", "cell_review")
 # The task that describes the columns of a table: it has no rows to answer.
@@ -129,6 +141,26 @@ class PairInput:
 
 
 @dataclass(frozen=True)
+class ObjectInput:
+    """A shape on an image: its label and its points, as fractions of the image (0 to 1)."""
+
+    label_id: uuid.UUID
+    points: list[tuple[float, float]]
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class KeypointInput:
+    """A named point of an instance (one person, one sign...), and whether it is hidden behind something."""
+
+    instance: int
+    label_id: uuid.UUID
+    x: float
+    y: float
+    occluded: bool = False
+
+
+@dataclass(frozen=True)
 class CellInput:
     """A cell of a row that is flagged: which column, what is wrong, and what it should be."""
 
@@ -153,6 +185,9 @@ class AnswerBody:
     # An image that may have several labels (multi-label classification), and its descriptions.
     labels: list[uuid.UUID] | None = None
     captions: list[str] | None = None
+    # Shapes drawn on an image (detection, segmentation, lines), and the points of its instances (keypoints).
+    objects: list[ObjectInput] | None = None
+    keypoints: list[KeypointInput] | None = None
 
 
 @dataclass(frozen=True)
@@ -191,6 +226,8 @@ class AnswerView:
     cell_warnings: list[CellWarning] = field(default_factory=list)
     choices: list[AnnotationChoice] = field(default_factory=list)
     captions: list[ImageCaption] = field(default_factory=list)
+    objects: list[ImageObject] = field(default_factory=list)
+    keypoints: list[ImageKeypoint] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -405,6 +442,7 @@ class AnnotationService:
         labels: list[LabelInput],
         scale: ScaleInput | None = None,
         multiple: bool = False,
+        max_points: int | None = None,
     ) -> TaskView:
         dataset = await self._access.get_editable(actor, owner, name)
         if type not in TASK_TYPES or type not in IMPLEMENTED:
@@ -432,12 +470,18 @@ class AnnotationService:
             raise InvalidTask("A task on a table reads the whole row: it has no text column")
         if multiple and type != "image_classification":
             raise InvalidTask("Only a classification of images can allow several labels")
+        if max_points is not None and type not in GEOMETRIC:
+            raise InvalidTask("Only a task of shapes has a limit of points")
+        if max_points is not None and not 3 <= max_points <= MAX_POINTS_LIMIT:
+            raise InvalidTask(f"A shape has between 3 and {MAX_POINTS_LIMIT} points at most")
         if scale is not None and type != "regression":
             raise InvalidTask("Only a regression has a scale")
         cleaned = self._checked_labels(type, labels)
         config: dict[str, Any] = {"text_column": text_column} if type in TEXTUAL else {}
         if type == "image_classification":
             config = {"multiple": multiple}
+        if type in GEOMETRIC:
+            config = {"max_points": max_points or MAX_POINTS}
         if type == "regression":
             if scale is None:
                 raise InvalidTask("A regression needs its scale")
@@ -467,8 +511,14 @@ class AnnotationService:
         entities has kinds, types of value, formats and examples."""
         if type in ("qa", "regression", "image_caption", "image_vqa") and labels:
             raise InvalidTask("A task of this kind has no labels")
-        if type in ("row_label", "cell_review", "column_schema", "image_classification") and not labels:
-            raise InvalidTask("A task of this kind needs labels: the labels of the rows, the problems or the roles")
+        if (
+            type in ("row_label", "cell_review", "column_schema", "image_classification", *GEOMETRIC, "image_keypoints")
+            and not labels
+        ):
+            raise InvalidTask(
+                "A task of this kind needs labels: the labels of the rows, the problems, the roles, the objects "
+                "or the points"
+            )
         if len(labels) > MAX_LABELS:
             raise InvalidTask(f"A task has at most {MAX_LABELS} labels")
         if type != "ner" and not all(_plain(label) for label in labels):
@@ -680,6 +730,8 @@ class AnnotationService:
         cells = await self._annotations.cells_of(ids)
         choices = await self._annotations.choices_of(ids)
         captions = await self._annotations.captions_of(ids)
+        objects = await self._annotations.objects_of(ids)
+        keypoints = await self._annotations.keypoints_of(ids)
         return {
             i: AnswerView(
                 a,
@@ -690,6 +742,8 @@ class AnnotationService:
                 [],
                 choices.get(a.id, []),
                 captions.get(a.id, []),
+                objects.get(a.id, []),
+                keypoints.get(a.id, []),
             )
             for i, a in mine.items()
         }
@@ -881,16 +935,40 @@ class AnnotationService:
         cell_warnings: list[CellWarning] = []
         choices: list[AnnotationChoice] = []
         captions: list[ImageCaption] = []
+        objects: list[ImageObject] = []
+        keypoints: list[ImageKeypoint] = []
         if task.type in IMAGES:
             if body.spans is not None or body.value is not None or body.cells is not None:
-                raise InvalidTask("An answer on an image holds labels, descriptions or questions")
+                raise InvalidTask("An answer on an image holds labels, descriptions, questions, shapes or points")
         elif body.labels is not None or body.captions is not None:
             raise InvalidTask("Only an answer on an image holds several labels or descriptions")
+        if task.type not in GEOMETRIC and body.objects is not None:
+            raise InvalidTask("Only a task of shapes is answered with shapes")
+        if task.type != "image_keypoints" and body.keypoints is not None:
+            raise InvalidTask("Only a task of keypoints is answered with points")
         if task.type != "regression" and body.value is not None:
             raise InvalidTask("Only a regression is answered with a number")
         if task.type != "cell_review" and body.cells is not None:
             raise InvalidTask("Only a review of cells is answered with cells")
-        if task.type == "image_classification":
+        if task.type in GEOMETRIC:
+            if (
+                body.label_id is not None
+                or body.labels is not None
+                or body.pairs is not None
+                or body.captions is not None
+            ):
+                raise InvalidTask("Shapes are answered with shapes, each one with its label")
+            objects = self._objects(task, body.objects or [], labels)
+        elif task.type == "image_keypoints":
+            if (
+                body.label_id is not None
+                or body.labels is not None
+                or body.pairs is not None
+                or body.captions is not None
+            ):
+                raise InvalidTask("Keypoints are answered with points")
+            keypoints = self._keypoints(body.keypoints or [], labels)
+        elif task.type == "image_classification":
             if body.pairs is not None or body.captions is not None:
                 raise InvalidTask("A classification is answered with a label")
             label_id, choices = self._image_labels(task, body, labels, status)
@@ -959,6 +1037,7 @@ class AnnotationService:
         await self._annotations.replace_content(annotation.id, spans, pairs)
         await self._annotations.replace_cells(annotation.id, flagged)
         await self._annotations.replace_image_content(annotation.id, choices, captions)
+        await self._annotations.replace_shapes(annotation.id, objects, keypoints)
         await self._annotations.commit()
         return AnswerView(
             annotation,
@@ -969,7 +1048,63 @@ class AnnotationService:
             cell_warnings,
             choices,
             captions,
+            objects,
+            keypoints,
         )
+
+    @staticmethod
+    def _objects(
+        task: AnnotationTask, given: list[ObjectInput], labels: dict[uuid.UUID, AnnotationLabel]
+    ) -> list[ImageObject]:
+        """The shapes of an image. The server checks the geometry: points inside the image, at least 3 for a polygon and
+        2 for a line, no more than the task allows. The shape is kept as it was drawn."""
+        if len(given) > MAX_OBJECTS:
+            raise InvalidTask(f"An image has at most {MAX_OBJECTS} shapes")
+        line = task.type == "image_polyline"
+        fewest = 2 if line else 3
+        most = int(task.config.get("max_points", MAX_POINTS))
+        out: list[ImageObject] = []
+        for position, item in enumerate(given):
+            if item.label_id not in labels:
+                raise LabelNotFound
+            if not fewest <= len(item.points) <= most:
+                raise InvalidTask(f"A {'line' if line else 'polygon'} has between {fewest} and {most} points")
+            if any(not (math.isfinite(x) and math.isfinite(y) and 0 <= x <= 1 and 0 <= y <= 1) for x, y in item.points):
+                raise InvalidTask("The points of a shape are fractions of the image, between 0 and 1")
+            out.append(
+                ImageObject(
+                    position=position,
+                    label_id=item.label_id,
+                    kind="polyline" if line else "polygon",
+                    points=[[x, y] for x, y in item.points],
+                    reason=(item.reason or "").strip() or None,
+                )
+            )
+        return out
+
+    @staticmethod
+    def _keypoints(given: list[KeypointInput], labels: dict[uuid.UUID, AnnotationLabel]) -> list[ImageKeypoint]:
+        """The points of the instances of an image: each one of a label of the task, once per instance."""
+        if len(given) > MAX_INSTANCES * len(labels):
+            raise InvalidTask(f"An image has at most {MAX_INSTANCES} instances")
+        seen: set[tuple[int, uuid.UUID]] = set()
+        out: list[ImageKeypoint] = []
+        for item in given:
+            if item.label_id not in labels:
+                raise LabelNotFound
+            if not 0 <= item.instance < MAX_INSTANCES:
+                raise InvalidTask(f"An instance is numbered from 0 to {MAX_INSTANCES - 1}")
+            if not (math.isfinite(item.x) and math.isfinite(item.y) and 0 <= item.x <= 1 and 0 <= item.y <= 1):
+                raise InvalidTask("A point is a fraction of the image, between 0 and 1")
+            if (item.instance, item.label_id) in seen:
+                raise InvalidTask("An instance has each of its points once")
+            seen.add((item.instance, item.label_id))
+            out.append(
+                ImageKeypoint(
+                    instance=item.instance, label_id=item.label_id, x=item.x, y=item.y, occluded=item.occluded
+                )
+            )
+        return out
 
     async def _image_of(self, dataset: Dataset, split: str, row: int) -> tuple[str, int]:
         """The fingerprint of the image of a row (what the answer saw), and the version it is in."""

@@ -906,6 +906,33 @@ class InferenceOut(BaseModel):
     origin: Annotated[Origin1, Field(title="Origin")]
 
 
+class KeypointIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    instance: Annotated[
+        int,
+        Field(
+            description="Which person, sign... the point belongs to",
+            ge=0,
+            le=99,
+            title="Instance",
+        ),
+    ]
+    label_id: Annotated[UUID, Field(title="Label Id")]
+    x: Annotated[float, Field(ge=0.0, le=1.0, title="X")]
+    y: Annotated[float, Field(ge=0.0, le=1.0, title="Y")]
+    occluded: Annotated[bool | None, Field(title="Occluded")] = False
+
+
+class KeypointOut(BaseModel):
+    instance: Annotated[int, Field(title="Instance")]
+    label_id: Annotated[UUID, Field(title="Label Id")]
+    x: Annotated[float, Field(title="X")]
+    y: Annotated[float, Field(title="Y")]
+    occluded: Annotated[bool, Field(title="Occluded")]
+
+
 class LabelCountOut(BaseModel):
     label_id: Annotated[UUID, Field(title="Label Id")]
     answers: Annotated[int, Field(title="Answers")]
@@ -1286,6 +1313,40 @@ class NotificationOut(BaseModel):
 
 class NotificationRead(BaseModel):
     read: Annotated[bool, Field(title="Read")]
+
+
+class PointItem(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0, le=1.0)]
+
+
+class Point(RootModel[tuple[PointItem, PointItem]]):
+    root: Annotated[tuple[PointItem, PointItem], Field(max_length=2, min_length=2)]
+
+
+class ObjectIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    label_id: Annotated[UUID, Field(title="Label Id")]
+    points: Annotated[
+        list[Point],
+        Field(
+            description="[x, y] as fractions of the image, between 0 and 1: at least 3 for a polygon, 2 for a line",
+            max_length=5000,
+            title="Points",
+        ),
+    ]
+    reason: Annotated[Reason | None, Field(title="Reason")] = None
+
+
+class Point1(RootModel[tuple[float, float]]):
+    root: Annotated[tuple[float, float], Field(max_length=2, min_length=2)]
+
+
+class ObjectOut(BaseModel):
+    label_id: Annotated[UUID, Field(title="Label Id")]
+    points: Annotated[list[Point1], Field(title="Points")]
+    reason: Annotated[str | None, Field(title="Reason")]
 
 
 class PageDatasetSummaryOut(BaseModel):
@@ -1696,6 +1757,22 @@ class Type(StrEnum):
     image_classification = "image_classification"
     image_caption = "image_caption"
     image_vqa = "image_vqa"
+    image_detection = "image_detection"
+    image_segmentation = "image_segmentation"
+    image_polyline = "image_polyline"
+    image_keypoints = "image_keypoints"
+
+
+class MaxPoints(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="A task of shapes only: the most points in one shape (500 when not given)",
+            ge=3,
+            le=5000,
+            title="Max Points",
+        ),
+    ]
 
 
 class TextColumn(RootModel[str]):
@@ -1718,10 +1795,17 @@ class TaskIn(BaseModel):
     type: Annotated[
         Type,
         Field(
-            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions or questions. Others will come.",
+            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points. Others will come.",
             title="Type",
         ),
     ]
+    max_points: Annotated[
+        MaxPoints | None,
+        Field(
+            description="A task of shapes only: the most points in one shape (500 when not given)",
+            title="Max Points",
+        ),
+    ] = None
     multiple: Annotated[
         bool | None,
         Field(
@@ -1928,6 +2012,28 @@ class Cells(RootModel[list[CellIn]]):
             description="A review of cells: the cells flagged",
             max_length=1000,
             title="Cells",
+        ),
+    ]
+
+
+class Objects(RootModel[list[ObjectIn]]):
+    root: Annotated[
+        list[ObjectIn],
+        Field(
+            description="The shapes drawn on an image: detection, segmentation or lines",
+            max_length=500,
+            title="Objects",
+        ),
+    ]
+
+
+class Keypoints(RootModel[list[KeypointIn]]):
+    root: Annotated[
+        list[KeypointIn],
+        Field(
+            description="The points of the instances of an image",
+            max_length=10000,
+            title="Keypoints",
         ),
     ]
 
@@ -2225,6 +2331,17 @@ class AnswerIn(BaseModel):
         Captions | None,
         Field(description="The descriptions of an image", title="Captions"),
     ] = None
+    objects: Annotated[
+        Objects | None,
+        Field(
+            description="The shapes drawn on an image: detection, segmentation or lines",
+            title="Objects",
+        ),
+    ] = None
+    keypoints: Annotated[
+        Keypoints | None,
+        Field(description="The points of the instances of an image", title="Keypoints"),
+    ] = None
     status: Annotated[Status | None, Field(title="Status")] = Status.submitted
     proposal_id: Annotated[
         UUID | None,
@@ -2258,6 +2375,8 @@ class AnswerOut(BaseModel):
     cell_warnings: Annotated[list[CellWarningOut], Field(title="Cell Warnings")]
     labels: Annotated[list[UUID], Field(title="Labels")]
     captions: Annotated[list[str], Field(title="Captions")]
+    objects: Annotated[list[ObjectOut], Field(title="Objects")]
+    keypoints: Annotated[list[KeypointOut], Field(title="Keypoints")]
 
 
 class ProposalIn(BaseModel):

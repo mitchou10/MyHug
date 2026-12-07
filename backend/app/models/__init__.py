@@ -8,6 +8,8 @@ from app.models.annotation import (
     AnnotationTask,
     ColumnAnnotation,
     ImageCaption,
+    ImageKeypoint,
+    ImageObject,
     QaPair,
     QaSource,
 )
@@ -58,6 +60,8 @@ __all__ = [
     "FeedbackStatus",
     "FeedbackType",
     "ImageCaption",
+    "ImageKeypoint",
+    "ImageObject",
     "Model",
     "ModelEndpoint",
     "ModelEvaluation",

@@ -8,7 +8,9 @@ from app.models import AnnotationLabel, Proposal
 from app.services.annotations import (
     AnswerView,
     CellInput,
+    KeypointInput,
     LabelInput,
+    ObjectInput,
     PairInput,
     Progress,
     RowsToAnnotate,
@@ -109,9 +111,17 @@ class TaskIn(BaseModel):
         "image_classification",
         "image_caption",
         "image_vqa",
+        "image_detection",
+        "image_segmentation",
+        "image_polyline",
+        "image_keypoints",
     ] = Field(
         description="The kind of answer: a label, passages marked with labels, questions with their answers, a label "
-        "for a whole row of a table, a number, or, on images, labels, descriptions or questions. Others will come."
+        "for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, "
+        "segmentation, lines) or points. Others will come."
+    )
+    max_points: int | None = Field(
+        None, ge=3, le=5000, description="A task of shapes only: the most points in one shape (500 when not given)"
     )
     multiple: bool = Field(False, description="A classification of images only: an image may have several labels")
     text_column: str | None = Field(
@@ -190,6 +200,44 @@ class PairIn(BaseModel):
     reason: str | None = Field(None, max_length=2000)
 
 
+Fraction = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+class ObjectIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label_id: uuid.UUID
+    points: list[tuple[Fraction, Fraction]] = Field(
+        max_length=5000,
+        description="[x, y] as fractions of the image, between 0 and 1: at least 3 for a polygon, 2 for a line",
+    )
+    reason: str | None = Field(None, max_length=2000)
+
+
+class ObjectOut(BaseModel):
+    label_id: uuid.UUID
+    points: list[tuple[float, float]]
+    reason: str | None
+
+
+class KeypointIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    instance: int = Field(ge=0, le=99, description="Which person, sign... the point belongs to")
+    label_id: uuid.UUID
+    x: Fraction
+    y: Fraction
+    occluded: bool = False
+
+
+class KeypointOut(BaseModel):
+    instance: int
+    label_id: uuid.UUID
+    x: float
+    y: float
+    occluded: bool
+
+
 class CellIn(BaseModel):
     """A cell flagged in a row: the column (by its name), what is wrong with it, and what it should be."""
 
@@ -219,6 +267,12 @@ class AnswerIn(BaseModel):
     )
     captions: list[Annotated[str, Field(max_length=2000)]] | None = Field(
         None, max_length=10, description="The descriptions of an image"
+    )
+    objects: list[ObjectIn] | None = Field(
+        None, max_length=500, description="The shapes drawn on an image: detection, segmentation or lines"
+    )
+    keypoints: list[KeypointIn] | None = Field(
+        None, max_length=10000, description="The points of the instances of an image"
     )
     status: Literal["draft", "submitted"] = "submitted"
     proposal_id: uuid.UUID | None = Field(
@@ -363,6 +417,9 @@ class AnswerOut(BaseModel):
     # An image: the labels (several allowed) and the descriptions.
     labels: list[uuid.UUID]
     captions: list[str]
+    # An image: the shapes drawn on it and the points of its instances.
+    objects: list[ObjectOut]
+    keypoints: list[KeypointOut]
 
     @classmethod
     def of(cls, view: AnswerView) -> "AnswerOut":
@@ -419,7 +476,25 @@ class AnswerOut(BaseModel):
             ],
             labels=[c.label_id for c in view.choices],
             captions=[c.text for c in view.captions],
+            objects=[
+                ObjectOut(label_id=o.label_id, points=[(p[0], p[1]) for p in o.points], reason=o.reason)
+                for o in view.objects
+            ],
+            keypoints=[
+                KeypointOut(instance=k.instance, label_id=k.label_id, x=k.x, y=k.y, occluded=k.occluded)
+                for k in view.keypoints
+            ],
         )
+
+    @staticmethod
+    def object_inputs(objects: list[ObjectIn] | None) -> list[ObjectInput] | None:
+        return None if objects is None else [ObjectInput(o.label_id, list(o.points), o.reason) for o in objects]
+
+    @staticmethod
+    def keypoint_inputs(points: list[KeypointIn] | None) -> list[KeypointInput] | None:
+        if points is None:
+            return None
+        return [KeypointInput(k.instance, k.label_id, k.x, k.y, k.occluded) for k in points]
 
     @staticmethod
     def span_inputs(spans: list[SpanIn] | None) -> list[SpanInput] | None:

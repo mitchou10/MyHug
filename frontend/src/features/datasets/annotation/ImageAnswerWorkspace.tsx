@@ -1,70 +1,16 @@
-import { Check, Plus, SkipForward, Trash2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Plus, X } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ErrorNotice } from '@/components/ErrorNotice'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { useDeleteAnswer, usePutAnswer, type AnswerInput } from './api/tasks'
-import type { ApiTask } from './api/types'
+import { isShapes, type ApiTask } from './api/types'
+import { Footer, Picture, useAnswer, useKeys } from './imageParts'
+import { KeypointsForm, ShapesForm } from './ImageShapesForms'
 import { TaskShell, type RowFormProps } from './TaskShell'
 import { color } from './ui'
-
-/** The image of a row. Its size, when the server knows it, is given to the browser so that the page does not jump. */
-function Picture({ row }: Pick<RowFormProps, 'row'>) {
-  const { t } = useTranslation()
-  const image = row.image
-  if (!image) return null
-  return (
-    <div className="mt-6 flex justify-center rounded-xl border bg-muted/30 p-3">
-      <img src={image.url} alt={t('datasets.annotation.image.alt', { path: image.path })} width={image.width ?? undefined} height={image.height ?? undefined} className="max-h-[60vh] w-auto max-w-full object-contain" />
-    </div>
-  )
-}
-
-/** What every form of an image has in common: saving, taking back, the keys and the buttons. */
-function useAnswer({ task, split, row, last, onNext }: RowFormProps, ready: boolean, body: () => Omit<AnswerInput, 'split' | 'rowIndex'>) {
-  const put = usePutAnswer(task.id)
-  const remove = useDeleteAnswer(task.id)
-  const open = task.canAnnotate && task.status === 'open'
-  const busy = put.isPending || remove.isPending
-  const submit = () => {
-    if (!open || !ready || busy) return
-    put.mutate({ split, rowIndex: row.rowIndex, ...body() }, { onSuccess: () => { if (!last) onNext() } })
-  }
-  return { put, remove, open, busy, submit, error: put.error ?? remove.error }
-}
-
-function Footer({ props, answer, ready, onTakeBack }: { props: RowFormProps; answer: ReturnType<typeof useAnswer>; ready: boolean; onTakeBack: () => void }) {
-  const { t } = useTranslation()
-  const { row, split, last, onNext } = props
-  return (
-    <>
-      <ErrorNotice error={answer.error} className="mt-3 text-sm text-destructive" />
-      <div className="mt-6 flex items-center justify-between gap-2">
-        <div className="flex gap-1">
-          <Button variant="ghost" disabled={last} onClick={onNext}><SkipForward />{t('datasets.annotation.skip')}</Button>
-          {row.mine && answer.open && <Button variant="ghost" disabled={answer.busy} onClick={() => answer.remove.mutate({ split, rowIndex: row.rowIndex }, { onSuccess: onTakeBack })}><Trash2 />{t('datasets.annotation.api.remove')}</Button>}
-        </div>
-        <Button disabled={!answer.open || !ready || answer.busy} onClick={answer.submit}><Check />{t('datasets.annotation.submit')} <kbd className="rounded bg-primary-foreground/20 px-1.5 text-xs">↵</kbd></Button>
-      </div>
-    </>
-  )
-}
-
-/** Keys 1, 2, 3… choose a label, Enter sends: not while typing in a field. */
-function useKeys(on: (key: string) => void) {
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('textarea,input')) return
-      on(e.key)
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  })
-}
 
 // ---- classification: one label, or several
 
@@ -170,6 +116,10 @@ function QuestionForm(props: RowFormProps) {
 
 /** Where one answers about the images of a dataset of the API: a label (or several), descriptions, or questions. */
 export function ImageAnswerWorkspace({ owner, name, task }: { owner: string; name: string; task: ApiTask }) {
-  const form = (props: RowFormProps) => (task.type === 'image_caption' ? <CaptionForm {...props} /> : task.type === 'image_vqa' ? <QuestionForm {...props} /> : <ClassifyForm {...props} />)
+  const form = (props: RowFormProps) => {
+    if (isShapes(task.type)) return <ShapesForm {...props} />
+    if (task.type === 'image_keypoints') return <KeypointsForm {...props} />
+    return task.type === 'image_caption' ? <CaptionForm {...props} /> : task.type === 'image_vqa' ? <QuestionForm {...props} /> : <ClassifyForm {...props} />
+  }
   return <TaskShell owner={owner} name={name} task={task} form={form} />
 }
