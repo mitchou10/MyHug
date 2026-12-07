@@ -9,6 +9,7 @@ from typing import Any
 
 from app.models import (
     Annotation,
+    AnnotationCaption,
     AnnotationCell,
     AnnotationChoice,
     AnnotationLabel,
@@ -16,7 +17,6 @@ from app.models import (
     AnnotationTask,
     Dataset,
     DatasetColumn,
-    ImageCaption,
     ImageKeypoint,
     ImageObject,
     Proposal,
@@ -46,6 +46,7 @@ from app.services.errors import (
     TaskNotFound,
 )
 from app.services.image_files import ImageFiles, ImageRef
+from app.services.timed_files import Element, MediaRef, SeriesRef, TimedFiles
 from app.services.value_formats import matches
 
 # The kinds of task that can be made today: the others are known (the list of the interface) but come later.
@@ -64,10 +65,31 @@ IMPLEMENTED = (
     "image_segmentation",
     "image_polyline",
     "image_keypoints",
+    "audio_classification",
+    "audio_caption",
+    "video_classification",
+    "video_caption",
+    "timeseries_classification",
+    "timeseries_caption",
 )
 # The tasks on an image: the rows are the image files of the dataset.
 GEOMETRIC = ("image_detection", "image_segmentation", "image_polyline")
 IMAGES = ("image_classification", "image_caption", "image_vqa", *GEOMETRIC, "image_keypoints")
+# The tasks on a sound, a video or a series: one answer for the whole element. The rows are the sounds, the videos or
+# the series of the dataset.
+TIMED = (
+    "audio_classification",
+    "audio_caption",
+    "video_classification",
+    "video_caption",
+    "timeseries_classification",
+    "timeseries_caption",
+)
+# What the answers of an element hold: a label (or several), or captions.
+CHOOSING = ("image_classification", "audio_classification", "video_classification", "timeseries_classification")
+CAPTIONING = ("image_caption", "audio_caption", "video_caption", "timeseries_caption")
+# The tasks whose rows are not rows of a table: images, sounds, videos, series.
+ELEMENTS = (*IMAGES, *TIMED)
 MAX_CAPTIONS = 10
 MAX_CAPTION = 2000
 # Shapes: how many on an image, and how many points in one (a task may choose a lower or a higher limit).
@@ -225,7 +247,7 @@ class AnswerView:
     cells: list[AnnotationCell] = field(default_factory=list)
     cell_warnings: list[CellWarning] = field(default_factory=list)
     choices: list[AnnotationChoice] = field(default_factory=list)
-    captions: list[ImageCaption] = field(default_factory=list)
+    captions: list[AnnotationCaption] = field(default_factory=list)
     objects: list[ImageObject] = field(default_factory=list)
     keypoints: list[ImageKeypoint] = field(default_factory=list)
 
@@ -252,6 +274,9 @@ class RowToAnnotate:
     proposal: Proposal | None = None
     # An image task: the image of the row, where to fetch it and its size.
     image: ImageRef | None = None
+    # A sound or a video, or a series: what to play or draw.
+    media: MediaRef | None = None
+    series: SeriesRef | None = None
 
 
 @dataclass(frozen=True)
@@ -365,6 +390,7 @@ class AnnotationService:
         reading: DatasetVersionService,
         proposals: PreannotationRepository,
         images: ImageFiles,
+        timed: TimedFiles,
         *,
         max_tasks: int,
     ) -> None:
@@ -375,6 +401,7 @@ class AnnotationService:
         self._reading = reading
         self._proposals = proposals
         self._images = images
+        self._timed = timed
         self._max_tasks = max_tasks
 
     # ---- finding things
@@ -460,16 +487,25 @@ class AnnotationService:
             _, found = await self._images.latest(dataset)
             if not found:
                 raise InvalidTask("This dataset has no images yet: its files may still be read")
+        elif type in TIMED:
+            kind = type.split("_")[0]
+            if dataset.modality != kind:
+                raise InvalidTask(f"A task on {kind} needs a dataset of {kind}")
+            if text_column is not None:
+                raise InvalidTask(f"A task on {kind} reads the whole element: it has no text column")
+            _, found = await self._timed.latest(dataset, kind)
+            if not found:
+                raise InvalidTask(f"This dataset has no {kind} yet: its files may still be read")
         else:
-            if dataset.modality == "image":
-                raise InvalidTask("A dataset of images is annotated with tasks on images")
+            if dataset.modality in ("image", "audio", "video", "timeseries"):
+                raise InvalidTask(f"A dataset of {dataset.modality} is annotated with tasks on {dataset.modality}")
             columns = await self._text_columns(dataset)
             if type in TEXTUAL and text_column not in columns:
                 raise InvalidTask(f"The dataset has no column {text_column!r}")
         if type in (*TABULAR, *COLUMNAR) and text_column is not None:
             raise InvalidTask("A task on a table reads the whole row: it has no text column")
-        if multiple and type != "image_classification":
-            raise InvalidTask("Only a classification of images can allow several labels")
+        if multiple and type not in CHOOSING:
+            raise InvalidTask("Only a classification of images, sounds, videos or series can allow several labels")
         if max_points is not None and type not in GEOMETRIC:
             raise InvalidTask("Only a task of shapes has a limit of points")
         if max_points is not None and not 3 <= max_points <= MAX_POINTS_LIMIT:
@@ -478,7 +514,7 @@ class AnnotationService:
             raise InvalidTask("Only a regression has a scale")
         cleaned = self._checked_labels(type, labels)
         config: dict[str, Any] = {"text_column": text_column} if type in TEXTUAL else {}
-        if type == "image_classification":
+        if type in CHOOSING:
             config = {"multiple": multiple}
         if type in GEOMETRIC:
             config = {"max_points": max_points or MAX_POINTS}
@@ -509,10 +545,10 @@ class AnnotationService:
     def _checked_labels(type: str, labels: list[LabelInput]) -> list[tuple[LabelInput, dict[str, Any]]]:
         """The labels of a new task with what each one is given. Questions have none, and only an extraction of
         entities has kinds, types of value, formats and examples."""
-        if type in ("qa", "regression", "image_caption", "image_vqa") and labels:
+        if type in ("qa", "regression", "image_vqa", *CAPTIONING) and labels:
             raise InvalidTask("A task of this kind has no labels")
         if (
-            type in ("row_label", "cell_review", "column_schema", "image_classification", *GEOMETRIC, "image_keypoints")
+            type in ("row_label", "cell_review", "column_schema", *CHOOSING, *GEOMETRIC, "image_keypoints")
             and not labels
         ):
             raise InvalidTask(
@@ -662,10 +698,10 @@ class AnnotationService:
             if task.type != "cell_review":
                 raise InvalidTask("Only a review of cells has flagged rows")
             filter = "done"
-        if task.type in IMAGES:
+        if task.type in ELEMENTS:
             if filter != "all" or sort:
                 raise InvalidTask("Only the rows of a table can be filtered and sorted")
-            return await self._image_rows(actor, task, dataset, split, offset, limit)
+            return await self._element_rows(actor, task, dataset, split, offset, limit)
         if task.type in TABULAR:
             page = await self._table_rows(actor, task, dataset, split, offset, limit, filter, sort, descending)
             return await self._proposed(actor, task, role, page)
@@ -691,11 +727,17 @@ class AnnotationService:
         ]
         return await self._proposed(actor, task, role, RowsToAnnotate(page.split, page.splits, page.total, rows))
 
-    async def _image_rows(
+    async def _files(self, task: AnnotationTask, dataset: Dataset) -> tuple[Any, dict[str, list[Any]]]:
+        """The version and the elements of a task by split: the images, the sounds, the videos or the series."""
+        if task.type in IMAGES:
+            return await self._images.latest(dataset)
+        return await self._timed.latest(dataset, task.type.split("_")[0])
+
+    async def _element_rows(
         self, actor: Actor, task: AnnotationTask, dataset: Dataset, split: str | None, offset: int, limit: int
     ) -> RowsToAnnotate:
-        """A window of the images of a split, each with my answer."""
-        version, found = await self._images.latest(dataset)
+        """A window of the elements of a split (images, sounds, videos, series), each with my answer."""
+        version, found = await self._files(task, dataset)
         splits = list(found)
         if version is None or not splits:
             return RowsToAnnotate("", [], 0, [])
@@ -703,11 +745,24 @@ class AnnotationService:
         if chosen not in found:
             raise RowNotFound
         window = found[chosen][offset : offset + min(limit, MAX_ROWS_PAGE)]
-        refs = await self._images.refs(dataset, version, window)
         views = await self._views(
             await self._annotations.mine_in(task.id, actor.user_id, chosen, offset, offset + len(window))
         )
-        rows = [RowToAnnotate(chosen, offset + i, "", views.get(offset + i), image=ref) for i, ref in enumerate(refs)]
+        if task.type in IMAGES:
+            refs = await self._images.refs(dataset, version, window)
+            rows = [
+                RowToAnnotate(chosen, offset + i, "", views.get(offset + i), image=ref) for i, ref in enumerate(refs)
+            ]
+        elif task.type.startswith("timeseries"):
+            series = self._timed.series(window)
+            rows = [
+                RowToAnnotate(chosen, offset + i, "", views.get(offset + i), series=ref) for i, ref in enumerate(series)
+            ]
+        else:
+            media = await self._timed.media(dataset, version, window)
+            rows = [
+                RowToAnnotate(chosen, offset + i, "", views.get(offset + i), media=ref) for i, ref in enumerate(media)
+            ]
         return RowsToAnnotate(chosen, splits, len(found[chosen]), rows)
 
     async def _proposed(
@@ -919,8 +974,8 @@ class AnnotationService:
         names: list[str] = []
         cells: list[Any] = []
         schema: list[DatasetColumn] = []
-        if task.type in IMAGES:
-            text, number = await self._image_of(dataset, split, row_index)
+        if task.type in ELEMENTS:
+            text, number = await self._element_of(task, dataset, split, row_index)
         elif task.type in TABULAR:
             names, cells, number, row_key, schema = await self._row_of(actor, dataset, split, row_index)
             text = json.dumps(cells, ensure_ascii=False, default=str)  # what is fingerprinted: the whole row
@@ -934,14 +989,16 @@ class AnnotationService:
         flagged: list[AnnotationCell] = []
         cell_warnings: list[CellWarning] = []
         choices: list[AnnotationChoice] = []
-        captions: list[ImageCaption] = []
+        captions: list[AnnotationCaption] = []
         objects: list[ImageObject] = []
         keypoints: list[ImageKeypoint] = []
-        if task.type in IMAGES:
+        if task.type in ELEMENTS:
             if body.spans is not None or body.value is not None or body.cells is not None:
-                raise InvalidTask("An answer on an image holds labels, descriptions, questions, shapes or points")
+                raise InvalidTask("An answer on an element holds labels, descriptions, questions, shapes or points")
         elif body.labels is not None or body.captions is not None:
-            raise InvalidTask("Only an answer on an image holds several labels or descriptions")
+            raise InvalidTask(
+                "Only an answer on an image, a sound, a video or a series holds several labels or descriptions"
+            )
         if task.type not in GEOMETRIC and body.objects is not None:
             raise InvalidTask("Only a task of shapes is answered with shapes")
         if task.type != "image_keypoints" and body.keypoints is not None:
@@ -968,11 +1025,11 @@ class AnnotationService:
             ):
                 raise InvalidTask("Keypoints are answered with points")
             keypoints = self._keypoints(body.keypoints or [], labels)
-        elif task.type == "image_classification":
+        elif task.type in CHOOSING:
             if body.pairs is not None or body.captions is not None:
                 raise InvalidTask("A classification is answered with a label")
             label_id, choices = self._image_labels(task, body, labels, status)
-        elif task.type == "image_caption":
+        elif task.type in CAPTIONING:
             if body.label_id is not None or body.labels is not None or body.pairs is not None:
                 raise InvalidTask("An image is described with captions")
             captions = self._captions(body.captions, status)
@@ -1106,12 +1163,14 @@ class AnnotationService:
             )
         return out
 
-    async def _image_of(self, dataset: Dataset, split: str, row: int) -> tuple[str, int]:
-        """The fingerprint of the image of a row (what the answer saw), and the version it is in."""
-        version, found = await self._images.latest(dataset)
+    async def _element_of(self, task: AnnotationTask, dataset: Dataset, split: str, row: int) -> tuple[str, int]:
+        """The fingerprint of the element of a row (what the answer saw), and the version it is in."""
+        version, found = await self._files(task, dataset)
         if version is None or split not in found or not 0 <= row < len(found[split]):
             raise RowNotFound
         file = found[split][row]
+        if isinstance(file, Element):
+            return file.fingerprint, version.number
         return file.sha256 or file.storage_key, version.number
 
     @staticmethod
@@ -1139,14 +1198,14 @@ class AnnotationService:
         return body.label_id, []
 
     @staticmethod
-    def _captions(given: list[str] | None, status: str) -> list[ImageCaption]:
+    def _captions(given: list[str] | None, status: str) -> list[AnnotationCaption]:
         """The descriptions of an image: each one a line of text, at least one when submitted."""
         kept = [c.strip() for c in given or [] if c.strip()]
         if not kept and status == SUBMITTED:
             raise InvalidTask("Describe the image")
         if len(kept) > MAX_CAPTIONS or any(len(c) > MAX_CAPTION for c in kept):
             raise InvalidTask(f"An image has at most {MAX_CAPTIONS} descriptions of {MAX_CAPTION} characters")
-        return [ImageCaption(position=n, text=c) for n, c in enumerate(kept)]
+        return [AnnotationCaption(position=n, text=c) for n, c in enumerate(kept)]
 
     async def _linked(
         self, actor: Actor, task: AnnotationTask, split: str, row_index: int, proposal_id: uuid.UUID | None
@@ -1355,8 +1414,8 @@ class AnnotationService:
             described, columns, people = await self._annotations.column_counts(task.id, actor.user_id)
             total = len(await self._versions.columns(version.id)) if version else 0
             return Progress(total, described, described, columns, people, await self._annotations.usage(task.id))
-        if task.type in IMAGES:
-            total = sum(len(files) for files in (await self._images.latest(dataset))[1].values())
+        if task.type in ELEMENTS:
+            total = sum(len(files) for files in (await self._files(task, dataset))[1].values())
         else:
             total = sum(s.rows for s in splits_of(await self._versions.files(version.id))) if version else 0
         counts: Any = await self._annotations.counts(task.id, actor.user_id)

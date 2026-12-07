@@ -35,6 +35,7 @@ STATUS_CODES: dict[type[errors.ServiceError], int] = {
     errors.VersionNotFound: status.HTTP_404_NOT_FOUND,
     errors.DatasetFileNotFound: status.HTTP_404_NOT_FOUND,
     errors.NoParquetCopy: status.HTTP_404_NOT_FOUND,
+    errors.NoPreparedCopy: status.HTTP_404_NOT_FOUND,
     errors.VersionNotReady: status.HTTP_409_CONFLICT,
     errors.NotBeingProcessed: status.HTTP_409_CONFLICT,
     errors.DerivativeNotFound: status.HTTP_404_NOT_FOUND,

@@ -6,6 +6,7 @@ import type { Scale } from '../store'
  * table, a label per row or a number per row. On images: labels, descriptions or questions about each image.
  */
 export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints'
+  | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption'
 
 /** The tasks that read a whole row of a table, not one column of text. */
 export const isTabular = (type: ApiTaskType) => type === 'row_label' || type === 'regression' || type === 'cell_review'
@@ -13,10 +14,17 @@ export const isTabular = (type: ApiTaskType) => type === 'row_label' || type ===
 export const isColumnar = (type: ApiTaskType) => type === 'column_schema'
 /** The tasks on images: one row per image of the dataset. */
 export const isImage = (type: ApiTaskType) => type.startsWith('image_')
+/** The tasks on a sound, a video or a series: one answer for the whole element. */
+export const isTimed = (type: ApiTaskType) => type.startsWith('audio_') || type.startsWith('video_') || type.startsWith('timeseries_')
+/** The tasks that choose one label (or several) for the element, and the ones that describe it. */
+export const isChoosing = (type: ApiTaskType) => type.endsWith('_classification')
+export const isCaptioning = (type: ApiTaskType) => type.endsWith('_caption')
+/** The tasks whose rows are images, sounds, videos or series, not rows of a table. */
+export const isElement = (type: ApiTaskType) => isImage(type) || isTimed(type)
 /** The tasks where shapes are drawn on the image: boxes and polygons (detection), regions (segmentation), lines. */
 export const isShapes = (type: ApiTaskType) => type === 'image_detection' || type === 'image_segmentation' || type === 'image_polyline'
 /** The tasks that have no column of text to read. */
-export const hasNoText = (type: ApiTaskType) => isTabular(type) || isColumnar(type) || isImage(type)
+export const hasNoText = (type: ApiTaskType) => isTabular(type) || isColumnar(type) || isElement(type)
 
 /**
  * A label of a task. `kind`, `valueType`, `formats` and `examples` are for the extraction of entities only (the server gives
@@ -113,10 +121,17 @@ export interface ApiAnswer {
 export interface ApiProposal { id: string; runId: string; confidence: number | null; answer: ApiAnswer }
 
 /** A row to annotate: its text, or for a table its cells (in the order of the columns of the page). */
-export interface ApiRow { rowIndex: number; text: string; values: unknown[]; mine: ApiAnswer | null; proposal: ApiProposal | null; image: ApiImage | null }
+export interface ApiRow { rowIndex: number; text: string; values: unknown[]; mine: ApiAnswer | null; proposal: ApiProposal | null; image: ApiImage | null; media: ApiMedia | null; series: ApiSeries | null }
 
 /** The image of a row: where to fetch it, and its size in pixels (none when the file is not a readable PNG, JPEG or WebP). */
 export interface ApiImage { path: string; url: string; width: number | null; height: number | null }
+/** The sound or the video of a row: where to play it, what draws it (none while it is not ready) and what is known of it. */
+export interface ApiMedia {
+  path: string; url: string; peaksUrl: string | null; proxyUrl: string | null; durationS: number
+  sampleRate: number | null; channels: number | null; fps: number | null; width: number | null; height: number | null
+}
+/** The series of a row: what is known of it without reading its values. */
+export interface ApiSeries { id: string; key: string; points: number; timeColumn: string | null; start: string | null; end: string | null; freq: string | null; valueColumns: string[] }
 export interface ApiRows { split: string; splits: string[]; total: number; columns: string[]; rows: ApiRow[] }
 
 export interface ApiProgress {

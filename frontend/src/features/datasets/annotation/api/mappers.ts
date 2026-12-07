@@ -1,6 +1,6 @@
 import type { ValueType } from '../format'
 import type { Scale } from '../store'
-import type { ApiAnswer, ApiModelStats, ApiProposal, ApiRun, ApiStats, AnswerOrigin, ApiColumnDescription, ApiColumnSummary, ApiLabel, ApiSchema, ApiSchemaColumn, ApiProgress, ApiRows, ApiTask, AnswerStatus } from './types'
+import type { ApiAnswer, ApiModelStats, ApiProposal, ApiRun, ApiStats, AnswerOrigin, ApiColumnDescription, ApiColumnSummary, ApiLabel, ApiSchema, ApiSchemaColumn, ApiProgress, ApiRows, ApiMedia, ApiSeries, ApiTask, AnswerStatus } from './types'
 import type { WireAnswer, WireProposal, WireRun, WireStats, WireColumnDescription, WireColumnSummary, WireLabel, WireProgress, WireRows, WireSchema, WireSchemaColumn, WireTask } from './wire'
 
 export const toLabel = (wire: WireLabel): ApiLabel => ({
@@ -95,12 +95,20 @@ const toModelStats = (m: WireStats['models'][number]): ApiModelStats => ({
 })
 export const toStats = (wire: WireStats): ApiStats => ({ models: wire.models.map(toModelStats), mineOnly: wire.mine_only })
 
+const toMedia = (w: NonNullable<WireRows['rows'][number]['media']>): ApiMedia => ({
+  path: w.path, url: w.url, peaksUrl: w.peaks_url, proxyUrl: w.proxy_url, durationS: w.duration_s,
+  sampleRate: w.sample_rate, channels: w.channels, fps: w.fps, width: w.width, height: w.height,
+})
+const toSeries = (w: NonNullable<WireRows['rows'][number]['series']>): ApiSeries => ({
+  id: w.id, key: w.key, points: w.points, timeColumn: w.time_column, start: w.start, end: w.end, freq: w.freq, valueColumns: w.value_columns as string[],
+})
+
 export const toRows = (wire: WireRows): ApiRows => ({
   split: wire.split,
   splits: wire.splits,
   total: wire.total,
   columns: wire.columns,
-  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, values: r.values, mine: r.mine && toAnswer(r.mine), proposal: r.proposal && toProposal(r.proposal), image: r.image })),
+  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, values: r.values, mine: r.mine && toAnswer(r.mine), proposal: r.proposal && toProposal(r.proposal), image: r.image, media: r.media ? toMedia(r.media) : null, series: r.series ? toSeries(r.series) : null })),
 })
 
 export const toProgress = (wire: WireProgress): ApiProgress => ({

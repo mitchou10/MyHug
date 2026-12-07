@@ -24,6 +24,7 @@ from app.services.errors import (
     FileTooLarge,
     InvalidFilePath,
     NoParquetCopy,
+    NoPreparedCopy,
     NothingToCommit,
     SplitNotFound,
     TooManyFiles,
@@ -278,6 +279,32 @@ class DatasetVersionService:
         await self._versions.count_downloads(dataset.id)
         await self._versions.commit()
         return await self._store.presign_get(file.storage_key, self._signed_seconds, file.path.rsplit("/", 1)[-1])
+
+    async def stream(self, actor: Actor, owner: str, name: str, path: str, number: int | None) -> str:
+        """The signed address of a file to play or draw in a page (a sound, a video): it is not a download, so it is
+        not counted."""
+        dataset, _ = await self._access.get_readable(actor, owner, name)
+        version = await self._version_of(dataset, number)
+        file = await self._versions.file(version.id, clean_path(path))
+        if file is None or await self._store.head(file.storage_key) is None:
+            raise DatasetFileNotFound
+        return await self._store.presign_get(file.storage_key, self._signed_seconds)
+
+    async def download_prepared(
+        self, actor: Actor, owner: str, name: str, path: str, number: int | None, kind: str
+    ) -> str:
+        """The signed address of what the system made of a sound or a video: its peaks or its light copy.
+        NoPreparedCopy when it is not ready."""
+        dataset, _ = await self._access.get_readable(actor, owner, name)
+        version = await self._version_of(dataset, number)
+        file = await self._versions.file(version.id, clean_path(path))
+        if file is None:
+            raise DatasetFileNotFound
+        ready = await self._derivatives.ready_kind([file.storage_key], kind) if self._derivatives else {}
+        copy = ready.get(file.storage_key)
+        if copy is None or not copy.storage_key or await self._store.head(copy.storage_key) is None:
+            raise NoPreparedCopy
+        return await self._store.presign_get(copy.storage_key, self._signed_seconds)
 
     async def columnar(self, files: list[DatasetFile]) -> set[str]:
         """The paths of the files that can be read by ranges as Parquet: a Parquet file itself, or a table whose copy is

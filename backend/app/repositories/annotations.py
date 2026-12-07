@@ -5,13 +5,13 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.models import (
     Annotation,
+    AnnotationCaption,
     AnnotationCell,
     AnnotationChoice,
     AnnotationLabel,
     AnnotationSpan,
     AnnotationTask,
     ColumnAnnotation,
-    ImageCaption,
     ImageKeypoint,
     ImageObject,
     QaPair,
@@ -254,11 +254,11 @@ class AnnotationRepository(Repository):
         await self._db.flush()
 
     async def replace_image_content(
-        self, annotation_id: uuid.UUID, choices: list[AnnotationChoice], captions: list[ImageCaption]
+        self, annotation_id: uuid.UUID, choices: list[AnnotationChoice], captions: list[AnnotationCaption]
     ) -> None:
         """What the answer to an image holds besides a single label: several labels, several descriptions."""
         await self._db.execute(delete(AnnotationChoice).where(AnnotationChoice.annotation_id == annotation_id))
-        await self._db.execute(delete(ImageCaption).where(ImageCaption.annotation_id == annotation_id))
+        await self._db.execute(delete(AnnotationCaption).where(AnnotationCaption.annotation_id == annotation_id))
         for item in (*choices, *captions):
             item.annotation_id = annotation_id
             self._db.add(item)
@@ -310,13 +310,13 @@ class AnnotationRepository(Repository):
                 found.setdefault(choice.annotation_id, []).append(choice)
         return found
 
-    async def captions_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[ImageCaption]]:
-        found: dict[uuid.UUID, list[ImageCaption]] = {}
+    async def captions_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[AnnotationCaption]]:
+        found: dict[uuid.UUID, list[AnnotationCaption]] = {}
         if annotation_ids:
             result = await self._db.execute(
-                select(ImageCaption)
-                .where(ImageCaption.annotation_id.in_(annotation_ids))
-                .order_by(ImageCaption.position)
+                select(AnnotationCaption)
+                .where(AnnotationCaption.annotation_id.in_(annotation_ids))
+                .order_by(AnnotationCaption.position)
             )
             for caption in result.scalars():
                 found.setdefault(caption.annotation_id, []).append(caption)

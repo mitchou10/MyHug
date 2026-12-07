@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { useCreateTask } from './api/tasks'
-import { hasNoText, isShapes, type ApiTaskType } from './api/types'
+import { hasNoText, isCaptioning, isChoosing, isShapes, type ApiTaskType } from './api/types'
 import { LabelsEditor, labelsValid } from './LabelsEditor'
 import { emptyScale, ScaleForm, scaleValid, toScale } from './ScaleForm'
 import type { LabelDef } from './store'
@@ -19,19 +19,20 @@ const TABLE_TYPES: ApiTaskType[] = ['row_label', 'regression', 'cell_review', 'c
 const IMAGE_TYPES: ApiTaskType[] = ['image_classification', 'image_caption', 'image_vqa', 'image_detection', 'image_segmentation', 'image_polyline', 'image_keypoints']
 
 /** Makes a task on a dataset of the API: its kind, a name, the column that holds the text, and the labels (none for questions). */
-export function NewTaskDialog({ dataset, columns, tabular = false, image = false, open, onOpenChange }: { dataset: string; columns: string[]; tabular?: boolean; image?: boolean; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function NewTaskDialog({ dataset, columns, tabular = false, media, open, onOpenChange }: { dataset: string; columns: string[]; tabular?: boolean; media?: string; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation()
   const create = useCreateTask(dataset)
   const [name, setName] = useState('')
   const [column, setColumn] = useState('')
   const [labels, setLabels] = useState<LabelDef[]>([])
-  const first: ApiTaskType = image ? 'image_classification' : tabular ? 'row_label' : 'classification'
+  const image = media === 'image'
+  const first: ApiTaskType = media && !image ? (`${media}_classification` as ApiTaskType) : image ? 'image_classification' : tabular ? 'row_label' : 'classification'
   const [type, setType] = useState<ApiTaskType>(first)
   const [multiple, setMultiple] = useState(false)
   const [maxPoints, setMaxPoints] = useState('')
   const [scale, setScale] = useState(emptyScale)
-  const types = image ? IMAGE_TYPES : tabular ? [...TABLE_TYPES, ...TEXT_TYPES] : TEXT_TYPES
-  const needsLabels = !['qa', 'regression', 'image_caption', 'image_vqa'].includes(type)
+  const types = media && !image ? [`${media}_classification`, `${media}_caption`] as ApiTaskType[] : image ? IMAGE_TYPES : tabular ? [...TABLE_TYPES, ...TEXT_TYPES] : TEXT_TYPES
+  const needsLabels = !['qa', 'regression', 'image_vqa'].includes(type) && !isCaptioning(type)
   /** Two labels to choose from; one when they are what to look for (entities, problems, roles). */
   const minLabels = ['ner', 'cell_review', 'column_schema', 'image_detection', 'image_segmentation', 'image_polyline', 'image_keypoints'].includes(type) ? 1 : 2
   const textColumn = column || (columns.includes('text') ? 'text' : (columns[0] ?? ''))
@@ -43,7 +44,7 @@ export function NewTaskDialog({ dataset, columns, tabular = false, image = false
   const submit = () =>
     create.mutate(
       {
-        name: name.trim(), type, multiple: type === 'image_classification' && multiple, maxPoints: shapes && maxPoints.trim() ? limit : undefined, textColumn: hasNoText(type) ? undefined : textColumn, scale: type === 'regression' ? toScale(scale) : undefined,
+        name: name.trim(), type, multiple: isChoosing(type) && multiple, maxPoints: shapes && maxPoints.trim() ? limit : undefined, textColumn: hasNoText(type) ? undefined : textColumn, scale: type === 'regression' ? toScale(scale) : undefined,
         labels: !needsLabels ? [] : labels.map((l) => ({ name: l.name.trim(), description: l.description.trim(), kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples })),
       },
       { onSuccess: () => { setName(''); setColumn(''); setLabels([]); setScale(emptyScale); setType(first); setMultiple(false); setMaxPoints(''); onOpenChange(false) } },
@@ -80,10 +81,10 @@ export function NewTaskDialog({ dataset, columns, tabular = false, image = false
             </select>
             <p className="text-xs text-muted-foreground">{t('datasets.annotation.api.textColumnHint')}</p>
           </div>}
-          {type === 'image_classification' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} />{t('datasets.annotation.image.multiple')}</label>}
+          {isChoosing(type) && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} />{t('datasets.annotation.image.multiple')}</label>}
           {shapes && <div className="space-y-1.5"><Label htmlFor="nt-max">{t('datasets.annotation.image.maxPoints')}</Label><Input id="nt-max" inputMode="numeric" placeholder="500" value={maxPoints} aria-invalid={!limitValid} onChange={(e) => setMaxPoints(e.target.value)} /></div>}
           {type === 'image_keypoints' && <p className="text-xs text-muted-foreground">{t('datasets.annotation.image.keypointsHint')}</p>}
-          {['image_caption', 'image_vqa'].includes(type) ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : type === 'regression' ? <ScaleForm value={scale} onChange={setScale} /> : type === 'qa' ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : <LabelsEditor key={type} labels={labels} onChange={setLabels} showKind={type === 'ner'} min={minLabels} />}
+          {type === 'image_vqa' || isCaptioning(type) ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : type === 'regression' ? <ScaleForm value={scale} onChange={setScale} /> : type === 'qa' ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : <LabelsEditor key={type} labels={labels} onChange={setLabels} showKind={type === 'ner'} min={minLabels} />}
         </div>
         <ErrorNotice error={create.error} />
         <DialogFooter>

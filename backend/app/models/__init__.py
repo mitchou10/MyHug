@@ -1,13 +1,13 @@
 from app.models.access_token import AccessToken
 from app.models.annotation import (
     Annotation,
+    AnnotationCaption,
     AnnotationCell,
     AnnotationChoice,
     AnnotationLabel,
     AnnotationSpan,
     AnnotationTask,
     ColumnAnnotation,
-    ImageCaption,
     ImageKeypoint,
     ImageObject,
     QaPair,
@@ -61,7 +61,7 @@ __all__ = [
     "FeedbackMessage",
     "FeedbackStatus",
     "FeedbackType",
-    "ImageCaption",
+    "AnnotationCaption",
     "ImageKeypoint",
     "ImageObject",
     "Model",

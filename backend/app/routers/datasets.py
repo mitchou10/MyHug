@@ -131,15 +131,22 @@ async def download_file(
     service: DatasetVersionServiceDep,
     version: Annotated[int | None, Query(ge=1)] = None,
     format: Annotated[
-        Literal["raw", "parquet"],
-        Query(description="`parquet`: the file as Parquet (the copy the system made, or itself), to read by ranges"),
+        Literal["raw", "parquet", "stream", "proxy", "peaks"],
+        Query(
+            description="`parquet`: the file as Parquet (the copy the system made, or itself), to read by ranges. "
+            "`stream`: the file to play in a page (not counted as a download). `proxy`: the light copy of a video. "
+            "`peaks`: the peaks of a sound"
+        ),
     ] = "raw",
 ) -> RedirectResponse:
-    address = (
-        await service.download_parquet(actor, owner, name, path, version)
-        if format == "parquet"
-        else await service.download(actor, owner, name, path, version)
-    )
+    if format == "parquet":
+        address = await service.download_parquet(actor, owner, name, path, version)
+    elif format == "stream":
+        address = await service.stream(actor, owner, name, path, version)
+    elif format in ("proxy", "peaks"):
+        address = await service.download_prepared(actor, owner, name, path, version, format)
+    else:
+        address = await service.download(actor, owner, name, path, version)
     return RedirectResponse(address, status_code=status.HTTP_302_FOUND)
 
 

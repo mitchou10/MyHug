@@ -826,6 +826,16 @@
       "labelsHintOne": "At least 1 label, each with a different name.",
       "export": {
         "title": "Export:"
+      },
+      "timed": {
+        "videoAlt": "Video {{path}}",
+        "audioAlt": "Sound {{path}}",
+        "duration": "{{seconds}} s",
+        "seriesAlt": "Series {{key}}",
+        "series": "Series",
+        "points": "Points",
+        "period": "Period",
+        "columns": "Values"
       }
     },
     "loading": "Loading…",
