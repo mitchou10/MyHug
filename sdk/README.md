@@ -141,17 +141,18 @@ The platform runs no model. Yours does, and you send what it says; people then v
 in the annotation space. A proposal is **never an answer**: it is not counted or exported until a person validates it.
 
 ```python
-task = client.tasks.get("<task id>")          # or client.tasks.of("owner/name")
-run = task.start_run("acme/sentiment", "v2", expected=3000)   # only the people who can edit the dataset
+task = client.tasks.get("<task id>")  # or client.tasks.of("owner/name")
+run = task.start_run("acme/sentiment", "v2", expected=3000)  # only the people who can edit the dataset
 
 # A label by its name, a number with "value", the other tasks with "payload" as the API defines it.
 sent = run.send_proposals(
-    {"split": "train", "row_index": i, "label": label, "confidence": p} for i, (label, p) in enumerate(model.predict(rows))
+    {"split": "train", "row_index": i, "label": label, "confidence": p}
+    for i, (label, p) in enumerate(model.predict(rows))
 )
-sent.created, sent.replaced, sent.skipped, sent.rejected   # rejected: [(place, why)], the others are kept
+sent.created, sent.replaced, sent.skipped, sent.rejected  # rejected: [(place, why)], the others are kept
 
-run.finish()                                 # also run.stop(), run.resume(), run.refresh(), run.delete()
-task.stats().models                          # by version: decided, accepted, edited, rejected, score, mean_edit_score
+run.finish()  # also run.stop(), run.resume(), run.refresh(), run.delete()
+task.stats().models  # by version: decided, accepted, edited, rejected, score, mean_edit_score
 ```
 
 - Proposals go in **batches** (`batch_size=`, 1000 by default, 2000 at most). Sending a row again replaces what the run
