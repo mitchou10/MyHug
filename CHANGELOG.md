@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/mitchou10/MyHug/compare/v0.32.0...v0.33.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** tabular tasks, the schema of a dataset, row labels and regression ([398ae4b](https://github.com/mitchou10/MyHug/commit/398ae4bdb20f8c847a4eae5dc32bc9dbaf7cbecf)), closes [#86](https://github.com/mitchou10/MyHug/issues/86)
+
 ## [0.32.0](https://github.com/mitchou10/MyHug/compare/v0.31.0...v0.32.0) (2026-12-07)
 
 

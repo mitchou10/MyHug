@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.8.0...sdk-v0.9.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** tabular tasks, the schema of a dataset, row labels and regression ([398ae4b](https://github.com/mitchou10/MyHug/commit/398ae4bdb20f8c847a4eae5dc32bc9dbaf7cbecf)), closes [#86](https://github.com/mitchou10/MyHug/issues/86)
+
 ## [0.8.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.7.1...sdk-v0.8.0) (2026-12-07)
 
 

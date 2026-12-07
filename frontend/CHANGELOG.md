@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.17.0...frontend-v0.18.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** tabular tasks, the schema of a dataset, row labels and regression ([398ae4b](https://github.com/mitchou10/MyHug/commit/398ae4bdb20f8c847a4eae5dc32bc9dbaf7cbecf)), closes [#86](https://github.com/mitchou10/MyHug/issues/86)
+
 ## [0.17.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.16.0...frontend-v0.17.0) (2026-12-07)
 
 
