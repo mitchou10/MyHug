@@ -8,15 +8,17 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { useSchema } from './api/columns'
 import { useDeleteAnswer, useProgress, usePutAnswer, useTaskRows, type TableView } from './api/tasks'
 import type { ApiRow, ApiTask } from './api/types'
+import { CellReviewDialog } from './CellReviewDialog'
 import { color } from './ui'
 
 /** The rows of a table are read by windows of this many. */
 export const TABLE_PAGE = 50
 
 /** What I say about one row, saved as soon as it is said: a label chosen, or a number given. */
-function AnswerCell({ task, split, row }: { task: ApiTask; split: string; row: ApiRow }) {
+function AnswerCell({ task, split, row, onReview }: { task: ApiTask; split: string; row: ApiRow; onReview: () => void }) {
   const { t } = useTranslation()
   const put = usePutAnswer(task.id)
   const remove = useDeleteAnswer(task.id)
@@ -36,6 +38,14 @@ function AnswerCell({ task, split, row }: { task: ApiTask; split: string; row: A
         </select>
         <ErrorNotice error={put.error ?? remove.error} className="text-xs text-destructive" />
       </div>
+    )
+  }
+
+  if (task.type === 'cell_review') {
+    return (
+      <Button size="sm" variant={row.mine ? 'default' : 'outline'} disabled={busy} aria-label={t('datasets.annotation.api.table.reviewOf', { n: row.rowIndex + 1 })} onClick={onReview}>
+        {row.mine ? t('datasets.annotation.api.table.flaggedCount', { count: row.mine.cells.length }) : t('datasets.annotation.api.table.review')}
+      </Button>
     )
   }
 
@@ -67,6 +77,9 @@ export function TableWorkspace({ owner, name, task }: { owner: string; name: str
   const [view, setView] = useState<TableView>({ filter: 'all', sort: null, descending: false })
   const rows = useTaskRows(task.id, split, page * TABLE_PAGE, view, TABLE_PAGE)
   const progress = useProgress(task.id)
+  const reviewing = task.type === 'cell_review'
+  const schema = useSchema(`${owner}/${name}`, reviewing)
+  const [reviewed, setReviewed] = useState<number | null>(null)
   const data = rows.data
   const total = data?.total ?? 0
   const current = data?.split ?? split ?? ''
@@ -96,7 +109,7 @@ export function TableWorkspace({ owner, name, task }: { owner: string; name: str
           <Button key={s} size="sm" variant={s === current ? 'default' : 'outline'} aria-pressed={s === current} onClick={() => { setSplit(s); setPage(0) }}>{s}</Button>
         ))}
         <div className="ml-auto flex items-center gap-1" role="group" aria-label={t('datasets.annotation.api.table.show')}>
-          {(['all', 'todo', 'done'] as const).map((f) => (
+          {(reviewing ? ['all', 'todo', 'flagged'] as const : ['all', 'todo', 'done'] as const).map((f) => (
             <Button key={f} size="sm" variant={view.filter === f ? 'default' : 'outline'} aria-pressed={view.filter === f} onClick={() => change({ filter: f })}>{t(`datasets.annotation.api.table.filter.${f}`)}</Button>
           ))}
         </div>
@@ -126,8 +139,16 @@ export function TableWorkspace({ owner, name, task }: { owner: string; name: str
               {data.rows.map((row) => (
                 <tr key={`${current}:${row.rowIndex}`} className={cn('border-t align-top', row.mine?.status === 'submitted' && 'bg-primary/5')}>
                   <td className="px-3 py-2 text-xs text-muted-foreground">{row.rowIndex + 1}</td>
-                  {row.values.map((v, i) => <td key={i} className="max-w-xs truncate px-3 py-2" title={String(v ?? '')}>{v === null || v === undefined ? '' : String(v)}</td>)}
-                  <td className="px-3 py-2"><AnswerCell key={`${row.mine?.updatedAt ?? ''}:${row.mine?.value ?? ''}:${row.mine?.labelId ?? ''}`} task={task} split={current} row={row} /></td>
+                  {row.values.map((v, i) => {
+                    const flaggedCell = row.mine?.cells.find((c) => c.column === data.columns[i])
+                    return (
+                      <td key={i} className="max-w-xs truncate px-3 py-2" style={flaggedCell ? color(flaggedCell.issueLabelId) : undefined}
+                        title={flaggedCell?.correctedValue ? `${String(v ?? '')} → ${flaggedCell.correctedValue}` : String(v ?? '')}>
+                        {v === null || v === undefined ? '' : String(v)}
+                      </td>
+                    )
+                  })}
+                  <td className="px-3 py-2"><AnswerCell key={`${row.mine?.updatedAt ?? ''}:${row.mine?.value ?? ''}:${row.mine?.labelId ?? ''}`} task={task} split={current} row={row} onReview={() => setReviewed(row.rowIndex)} /></td>
                 </tr>
               ))}
             </tbody>
@@ -140,6 +161,9 @@ export function TableWorkspace({ owner, name, task }: { owner: string; name: str
           <span>{t('datasets.annotation.api.table.range', { from: page * TABLE_PAGE + 1, to: Math.min(total, (page + 1) * TABLE_PAGE), total })}</span>
           <Button size="sm" variant="ghost" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>{t('datasets.annotation.api.next')}</Button>
         </div>
+      )}
+      {reviewing && data && reviewed !== null && data.rows.find((r) => r.rowIndex === reviewed) && (
+        <CellReviewDialog key={reviewed} task={task} split={current} row={data.rows.find((r) => r.rowIndex === reviewed)!} columns={data.columns} schema={schema.data?.columns ?? []} onClose={() => setReviewed(null)} />
       )}
     </Container>
   )

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.models import AnnotationLabel
 from app.services.annotations import (
     AnswerView,
+    CellInput,
     LabelInput,
     PairInput,
     Progress,
@@ -97,7 +98,7 @@ class TaskIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Name
-    type: Literal["classification", "ner", "qa", "row_label", "regression"] = Field(
+    type: Literal["classification", "ner", "qa", "row_label", "regression", "cell_review", "column_schema"] = Field(
         description="The kind of answer: a label, passages marked with labels, questions with their answers, a label "
         "for a whole row of a table, or a number. Others will come."
     )
@@ -177,6 +178,17 @@ class PairIn(BaseModel):
     reason: str | None = Field(None, max_length=2000)
 
 
+class CellIn(BaseModel):
+    """A cell flagged in a row: the column (by its name), what is wrong with it, and what it should be."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    column: str = Field(min_length=1, max_length=255)
+    issue_label_id: uuid.UUID
+    corrected_value: str | None = Field(None, max_length=5000, description="Text: the right value may not be a number")
+    reason: str | None = Field(None, max_length=2000)
+
+
 class AnswerIn(BaseModel):
     """What a person says about a row. Which fields are used depends on the task: `label_id` for a classification,
     `spans` for an extraction, `pairs` for questions and answers. The server copies the passages from the text of the
@@ -189,6 +201,7 @@ class AnswerIn(BaseModel):
     value: float | None = Field(None, allow_inf_nan=False, description="The number of a regression")
     spans: list[SpanIn] | None = Field(None, max_length=500)
     pairs: list[PairIn] | None = Field(None, max_length=50)
+    cells: list[CellIn] | None = Field(None, max_length=1000, description="A review of cells: the cells flagged")
     status: Literal["draft", "submitted"] = "submitted"
 
 
@@ -214,6 +227,24 @@ class PairOut(BaseModel):
     answer_span: Range | None
     sources: list[SourceOut]
     reason: str | None
+
+
+class CellOut(BaseModel):
+    column: str
+    position: int
+    issue_label_id: uuid.UUID
+    original_value: str | None
+    corrected_value: str | None
+    reason: str | None
+
+
+class CellWarningOut(BaseModel):
+    """A corrected value that does not follow the formats of its column: kept as written, and told."""
+
+    column: str
+    value: str
+    formats: list[str]
+    code: Literal["format_mismatch"] = "format_mismatch"
 
 
 class WarningOut(BaseModel):
@@ -242,6 +273,9 @@ class AnswerOut(BaseModel):
     spans: list[SpanOut]
     pairs: list[PairOut]
     warnings: list[WarningOut]
+    # A review of cells: the cells flagged in the row, and the corrected values that break the formats of their column.
+    cells: list[CellOut]
+    cell_warnings: list[CellWarningOut]
 
     @classmethod
     def of(cls, view: AnswerView) -> "AnswerOut":
@@ -280,11 +314,31 @@ class AnswerOut(BaseModel):
                 WarningOut(label_id=w.label_id, start=w.start, end=w.end, value=w.value, message=w.message)
                 for w in view.warnings
             ],
+            cells=[
+                CellOut(
+                    column=c.column_name,
+                    position=c.column_position,
+                    issue_label_id=c.issue_label_id,
+                    original_value=c.original_value,
+                    corrected_value=c.corrected_value,
+                    reason=c.reason,
+                )
+                for c in view.cells
+            ],
+            cell_warnings=[
+                CellWarningOut(column=w.column, value=w.value, formats=w.formats) for w in view.cell_warnings
+            ],
         )
 
     @staticmethod
     def span_inputs(spans: list[SpanIn] | None) -> list[SpanInput] | None:
         return None if spans is None else [SpanInput(s.label_id, s.start, s.end, s.value, s.reason) for s in spans]
+
+    @staticmethod
+    def cell_inputs(cells: list[CellIn] | None) -> list[CellInput] | None:
+        if cells is None:
+            return None
+        return [CellInput(c.column, c.issue_label_id, c.corrected_value, c.reason) for c in cells]
 
     @staticmethod
     def pair_inputs(pairs: list[PairIn] | None) -> list[PairInput] | None:

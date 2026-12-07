@@ -5,10 +5,14 @@ import type { Scale } from '../store'
  * The kinds of task the API holds: a label per text, passages marked with labels, questions with their answers, and, on a
  * table, a label per row or a number per row.
  */
-export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression'
+export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema'
 
 /** The tasks that read a whole row of a table, not one column of text. */
-export const isTabular = (type: ApiTaskType) => type === 'row_label' || type === 'regression'
+export const isTabular = (type: ApiTaskType) => type === 'row_label' || type === 'regression' || type === 'cell_review'
+/** The task that describes the columns of a table: nothing is answered row by row. */
+export const isColumnar = (type: ApiTaskType) => type === 'column_schema'
+/** The tasks that have no column of text to read. */
+export const hasNoText = (type: ApiTaskType) => isTabular(type) || isColumnar(type)
 
 /**
  * A label of a task. `kind`, `valueType`, `formats` and `examples` are for the extraction of entities only (the server gives
@@ -54,6 +58,11 @@ export interface ApiPair { question: string; answer: string; answerSpan: ApiRang
 /** A value that does not follow the formats of its label: the server kept it as written, and tells. */
 export interface ApiWarning extends ApiRange { labelId: string; value: string; message: string }
 
+/** A cell I flagged in a row: what is wrong, what it should be. `originalValue` is the copy the server made of it. */
+export interface ApiCell { column: string; position: number; issueLabelId: string; originalValue: string | null; correctedValue: string | null; reason: string | null }
+/** A corrected value that does not follow the formats of its column: kept as written, and told. */
+export interface ApiCellWarning { column: string; value: string; formats: string[] }
+
 /** My answer to one row. `source`: `human`, or the model whose proposal it started from. */
 export interface ApiAnswer {
   split: string
@@ -69,6 +78,8 @@ export interface ApiAnswer {
   spans: ApiSpan[]
   pairs: ApiPair[]
   warnings: ApiWarning[]
+  cells: ApiCell[]
+  cellWarnings: ApiCellWarning[]
 }
 
 /** A row to annotate: its text, or for a table its cells (in the order of the columns of the page). */
@@ -83,3 +94,32 @@ export interface ApiProgress {
   annotators: number
   byLabel: { labelId: string; answers: number }[]
 }
+
+/** A column of the schema of a dataset: what the files say (`dtype`) and what someone said it should hold. */
+export interface ApiSchemaColumn {
+  id: string
+  position: number
+  name: string
+  dtype: string
+  valueType: ValueType
+  formats: string[]
+  unit: string | null
+  description: string
+  role: string | null
+  isRowKey: boolean
+}
+export interface ApiSchema { version: number; columns: ApiSchemaColumn[]; nullTokens: string[]; canEdit: boolean }
+
+/** What a person said of a column (a task that describes the columns). */
+export interface ApiColumnDescription {
+  column: string
+  annotator: string
+  annotatorUsername: string
+  roleLabelId: string | null
+  valueType: ValueType
+  formats: string[]
+  unit: string | null
+  description: string
+  updatedAt: string
+}
+export interface ApiColumnSummary { column: ApiSchemaColumn; proposals: ApiColumnDescription[]; disagreements: string[] }

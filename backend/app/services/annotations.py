@@ -7,7 +7,17 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from app.models import Annotation, AnnotationLabel, AnnotationSpan, AnnotationTask, Dataset, QaPair, QaSource
+from app.models import (
+    Annotation,
+    AnnotationCell,
+    AnnotationLabel,
+    AnnotationSpan,
+    AnnotationTask,
+    Dataset,
+    DatasetColumn,
+    QaPair,
+    QaSource,
+)
 from app.models.annotation import CLOSED, DRAFT, ENTITY, HUMAN, LABEL_KINDS, OPEN, SUBMITTED, TASK_TYPES, VALUE_TYPES
 from app.models.dataset_member import ANNOTATOR
 from app.repositories.annotations import AnnotationRepository
@@ -28,9 +38,11 @@ from app.services.errors import (
 from app.services.value_formats import matches
 
 # The kinds of task that can be made today: the others are known (the list of the interface) but come later.
-IMPLEMENTED = ("classification", "ner", "qa", "row_label", "regression")
+IMPLEMENTED = ("classification", "ner", "qa", "row_label", "regression", "cell_review", "column_schema")
 # The tasks on a table: they read the whole row, not one column of text.
-TABULAR = ("row_label", "regression")
+TABULAR = ("row_label", "regression", "cell_review")
+# The task that describes the columns of a table: it has no rows to answer.
+COLUMNAR = ("column_schema",)
 TEXTUAL = ("classification", "ner", "qa")
 # Who may answer: the people who may edit, and the members given the role of annotator.
 ANNOTATORS = (*EDITORS, ANNOTATOR)
@@ -39,7 +51,8 @@ MAX_ROWS_PAGE = 100
 MAX_TABLE_PAGE = 200
 # Sorting reads a whole split: not beyond this many rows.
 MAX_SORT_ROWS = 20_000
-FILTERS = ("all", "todo", "done")
+MAX_CELL = 5000  # the longest corrected value
+FILTERS = ("all", "todo", "done", "flagged")
 MAX_SPANS = 500
 MAX_PAIRS = 50
 MAX_SOURCES = 20
@@ -92,6 +105,16 @@ class PairInput:
 
 
 @dataclass(frozen=True)
+class CellInput:
+    """A cell of a row that is flagged: which column, what is wrong, and what it should be."""
+
+    column: str
+    issue_label_id: uuid.UUID
+    corrected_value: str | None = None
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
 class AnswerBody:
     """What an answer holds, by kind of task: a label (classification), passages (extraction), pairs (questions)."""
 
@@ -101,6 +124,8 @@ class AnswerBody:
     pairs: list[PairInput] | None = None
     # Regression: the number given.
     value: Decimal | None = None
+    # Review of the cells of a table: the cells flagged in the row.
+    cells: list[CellInput] | None = None
 
 
 @dataclass(frozen=True)
@@ -121,11 +146,22 @@ class ValueWarning:
 
 
 @dataclass(frozen=True)
+class CellWarning:
+    """A corrected value that does not follow the formats of its column: kept as written, and told."""
+
+    column: str
+    value: str
+    formats: list[str]
+
+
+@dataclass(frozen=True)
 class AnswerView:
     annotation: Annotation
     spans: list[AnnotationSpan]
     pairs: list[PairView]
     warnings: list[ValueWarning]
+    cells: list[AnnotationCell] = field(default_factory=list)
+    cell_warnings: list[CellWarning] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -279,6 +315,10 @@ class AnnotationService:
             raise TaskNotFound  # a private dataset looks like it does not exist
         return task, dataset, role
 
+    async def load(self, actor: Actor, task_id: uuid.UUID) -> tuple[AnnotationTask, Dataset, str | None]:
+        """A task the actor can see, its dataset and what the actor is for it (for the services next to this one)."""
+        return await self._load(actor, task_id)
+
     async def _view(self, task: AnnotationTask, dataset: Dataset, role: str | None) -> TaskView:
         return TaskView(
             task,
@@ -339,7 +379,7 @@ class AnnotationService:
         columns = await self._text_columns(dataset)
         if type in TEXTUAL and text_column not in columns:
             raise InvalidTask(f"The dataset has no column {text_column!r}")
-        if type in TABULAR and text_column is not None:
+        if type in (*TABULAR, *COLUMNAR) and text_column is not None:
             raise InvalidTask("A task on a table reads the whole row: it has no text column")
         if scale is not None and type != "regression":
             raise InvalidTask("Only a regression has a scale")
@@ -374,8 +414,8 @@ class AnnotationService:
         entities has kinds, types of value, formats and examples."""
         if type in ("qa", "regression") and labels:
             raise InvalidTask("A task of this kind has no labels")
-        if type == "row_label" and not labels:
-            raise InvalidTask("A task of labels for the rows needs labels")
+        if type in ("row_label", "cell_review", "column_schema") and not labels:
+            raise InvalidTask("A task of this kind needs labels: the labels of the rows, the problems or the roles")
         if len(labels) > MAX_LABELS:
             raise InvalidTask(f"A task has at most {MAX_LABELS} labels")
         if type != "ner" and not all(_plain(label) for label in labels):
@@ -512,6 +552,13 @@ class AnnotationService:
         task, dataset, _ = await self._load(actor, task_id)
         if filter not in FILTERS:
             raise InvalidTask(f"The filter is one of: {', '.join(FILTERS)}")
+        if task.type in COLUMNAR:
+            raise InvalidTask("This task describes the columns: it has no rows to answer")
+        if filter == "flagged":
+            # The rows where I flagged a cell are the ones I answered: a review is never answered with nothing.
+            if task.type != "cell_review":
+                raise InvalidTask("Only a review of cells has flagged rows")
+            filter = "done"
         if task.type in TABULAR:
             return await self._table_rows(actor, task, dataset, split, offset, limit, filter, sort, descending)
         if filter != "all" or sort:
@@ -540,8 +587,11 @@ class AnnotationService:
         ids = [a.id for a in mine.values()]
         spans = await self._annotations.spans_of(ids)
         pairs = await self._annotations.pairs_of(ids)
+        cells = await self._annotations.cells_of(ids)
         return {
-            i: AnswerView(a, spans.get(a.id, []), [PairView(p, s) for p, s in pairs.get(a.id, [])], [])
+            i: AnswerView(
+                a, spans.get(a.id, []), [PairView(p, s) for p, s in pairs.get(a.id, [])], [], cells.get(a.id, [])
+            )
             for i, a in mine.items()
         }
 
@@ -670,18 +720,20 @@ class AnnotationService:
 
     async def _row_of(
         self, actor: Actor, dataset: Dataset, split: str, row: int
-    ) -> tuple[list[str], list[Any], int, str | None]:
-        """A whole row of a table: its columns, its cells, the version number, and its key if the dataset has one."""
+    ) -> tuple[list[str], list[Any], int, str | None, list[DatasetColumn]]:
+        """A whole row of a table: its columns, its cells, the version number, its key if the dataset has one, and what
+        the schema of the dataset says of its columns."""
         page = await self._read(actor, dataset, split, row, 1)
         if page.split != split or not page.rows:
             raise RowNotFound
         names = [c.name for c in page.columns]
         version = await self._versions.latest(dataset.id)
         key = None
-        if version is not None:
-            keys = [c.name for c in await self._versions.columns(version.id) if c.is_row_key and c.name in names]
-            key = None if not keys else str(page.rows[0][names.index(keys[0])])
-        return names, page.rows[0], version.number if version else 0, key
+        schema = await self._versions.columns(version.id) if version is not None else []
+        keys = [c.name for c in schema if c.is_row_key and c.name in names]
+        if keys:
+            key = str(page.rows[0][names.index(keys[0])])
+        return names, page.rows[0], version.number if version else 0, key, schema
 
     async def answer(
         self, actor: Actor, task_id: uuid.UUID, split: str, row_index: int, *, body: AnswerBody, status: str
@@ -698,8 +750,11 @@ class AnnotationService:
             raise InvalidTask("An answer is a draft or submitted")
         labels = {label.id: label for label in await self._annotations.labels(task.id)}
         row_key: str | None = None
+        names: list[str] = []
+        cells: list[Any] = []
+        schema: list[DatasetColumn] = []
         if task.type in TABULAR:
-            _, cells, number, row_key = await self._row_of(actor, dataset, split, row_index)
+            names, cells, number, row_key, schema = await self._row_of(actor, dataset, split, row_index)
             text = json.dumps(cells, ensure_ascii=False, default=str)  # what is fingerprinted: the whole row
         else:
             text, number = await self._text_of(actor, task, dataset, split, row_index)
@@ -708,8 +763,12 @@ class AnnotationService:
         spans: list[AnnotationSpan] = []
         pairs: list[tuple[QaPair, list[QaSource]]] = []
         warnings: list[ValueWarning] = []
+        flagged: list[AnnotationCell] = []
+        cell_warnings: list[CellWarning] = []
         if task.type != "regression" and body.value is not None:
             raise InvalidTask("Only a regression is answered with a number")
+        if task.type != "cell_review" and body.cells is not None:
+            raise InvalidTask("Only a review of cells is answered with cells")
         if task.type in ("classification", "row_label"):
             if body.spans is not None or body.pairs is not None:
                 raise InvalidTask("A classification is answered with a label")
@@ -731,6 +790,10 @@ class AnnotationService:
             if body.label_id is not None or body.spans is not None or body.pairs is not None:
                 raise InvalidTask("A regression is answered with a number")
             value = self._checked_value(task, body.value, status)
+        elif task.type == "cell_review":
+            if body.label_id is not None or body.spans is not None or body.pairs is not None:
+                raise InvalidTask("A review is answered with the cells that are flagged")
+            flagged, cell_warnings = self._cells(body.cells or [], names, cells, labels, schema, status)
         annotation = await self._annotations.put(
             {
                 "task_id": task.id,
@@ -749,8 +812,56 @@ class AnnotationService:
             }
         )
         await self._annotations.replace_content(annotation.id, spans, pairs)
+        await self._annotations.replace_cells(annotation.id, flagged)
         await self._annotations.commit()
-        return AnswerView(annotation, spans, [PairView(p, s) for p, s in pairs], warnings)
+        return AnswerView(annotation, spans, [PairView(p, s) for p, s in pairs], warnings, flagged, cell_warnings)
+
+    @staticmethod
+    def _cells(
+        given: list[CellInput],
+        names: list[str],
+        row: list[Any],
+        labels: dict[uuid.UUID, AnnotationLabel],
+        schema: list[DatasetColumn],
+        status: str,
+    ) -> tuple[list[AnnotationCell], list[CellWarning]]:
+        """The cells flagged in a row. The columns are found by name, the copy of the cell comes from the row, and a
+        corrected value that breaks the formats of its column is kept and told (the server checks, the screen shows)."""
+        if not given and status == SUBMITTED:
+            raise InvalidTask("Flag at least one cell")
+        if len({c.column for c in given}) != len(given):
+            raise InvalidTask("A column is flagged once in a row")
+        by_name = {c.name: c for c in schema}
+        cells: list[AnnotationCell] = []
+        warnings: list[CellWarning] = []
+        for item in sorted(given, key=lambda c: names.index(c.column) if c.column in names else 0):
+            if item.column not in names:
+                raise InvalidTask(f"The dataset has no column {item.column!r}")
+            if item.issue_label_id not in labels:
+                raise LabelNotFound
+            position = names.index(item.column)
+            original = row[position]
+            corrected = (item.corrected_value or "").strip() or None
+            if corrected is not None and len(corrected) > MAX_CELL:
+                raise InvalidTask(f"A corrected value has at most {MAX_CELL} characters")
+            cells.append(
+                AnnotationCell(
+                    column_name=item.column,
+                    column_position=position,
+                    issue_label_id=item.issue_label_id,
+                    original_value=None if original is None else str(original),
+                    corrected_value=corrected,
+                    reason=(item.reason or "").strip() or None,
+                )
+            )
+            column = by_name.get(item.column)
+            if (
+                corrected is not None
+                and column is not None
+                and not matches(corrected, column.formats, column.value_type)
+            ):
+                warnings.append(CellWarning(item.column, corrected, list(column.formats)))
+        return cells, warnings
 
     @staticmethod
     def _checked_value(task: AnnotationTask, given: Decimal | None, status: str) -> Decimal | None:
@@ -860,6 +971,11 @@ class AnnotationService:
     async def progress(self, actor: Actor, task_id: uuid.UUID) -> Progress:
         task, dataset, _ = await self._load(actor, task_id)
         version = await self._versions.latest(dataset.id)
+        if task.type in COLUMNAR:
+            # Nothing is answered row by row: what counts is the columns that were described.
+            described, columns, people = await self._annotations.column_counts(task.id, actor.user_id)
+            total = len(await self._versions.columns(version.id)) if version else 0
+            return Progress(total, described, described, columns, people, await self._annotations.usage(task.id))
         total = sum(s.rows for s in splits_of(await self._versions.files(version.id))) if version else 0
         counts: Any = await self._annotations.counts(task.id, actor.user_id)
         mine, submitted, rows, people = counts

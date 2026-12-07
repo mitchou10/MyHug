@@ -1067,6 +1067,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My descriptions of the columns */
+        get: operations["my_columns_api_tasks__task_id__columns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/columns/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What everybody said of each column, and where they disagree
+         * @description Only the people who can edit the dataset.
+         */
+        get: operations["summary_api_tasks__task_id__columns_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/columns/{column_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Describe a column (or change my description): the same call twice changes nothing */
+        put: operations["put_column_api_tasks__task_id__columns__column_name__put"];
+        post?: never;
+        /** Take back my description of a column */
+        delete: operations["delete_column_api_tasks__task_id__columns__column_name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/columns/{column_name}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a proposal as the schema of the column in the dataset
+         * @description Only the people who can edit the dataset. It is the only way for an annotation to change the schema of reference of a dataset.
+         */
+        post: operations["apply_column_api_tasks__task_id__columns__column_name__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets/{owner}/{name}/schema": {
         parameters: {
             query?: never;
@@ -1290,6 +1365,11 @@ export interface components {
             /** Pairs */
             pairs?: components["schemas"]["PairIn"][] | null;
             /**
+             * Cells
+             * @description A review of cells: the cells flagged
+             */
+            cells?: components["schemas"]["CellIn"][] | null;
+            /**
              * Status
              * @default submitted
              * @enum {string}
@@ -1325,6 +1405,10 @@ export interface components {
             pairs: components["schemas"]["PairOut"][];
             /** Warnings */
             warnings: components["schemas"]["WarningOut"][];
+            /** Cells */
+            cells: components["schemas"]["CellOut"][];
+            /** Cell Warnings */
+            cell_warnings: components["schemas"]["CellWarningOut"][];
         };
         /**
          * ApiIn
@@ -1348,6 +1432,14 @@ export interface components {
              * @default
              */
             output_path: string;
+        };
+        /** ApplyIn */
+        ApplyIn: {
+            /**
+             * Annotator
+             * @description Whose proposal becomes the schema of the column
+             */
+            annotator: string;
         };
         /** AttachmentOut */
         AttachmentOut: {
@@ -1422,6 +1514,62 @@ export interface components {
             file: string;
         };
         /**
+         * CellIn
+         * @description A cell flagged in a row: the column (by its name), what is wrong with it, and what it should be.
+         */
+        CellIn: {
+            /** Column */
+            column: string;
+            /**
+             * Issue Label Id
+             * Format: uuid
+             */
+            issue_label_id: string;
+            /**
+             * Corrected Value
+             * @description Text: the right value may not be a number
+             */
+            corrected_value?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** CellOut */
+        CellOut: {
+            /** Column */
+            column: string;
+            /** Position */
+            position: number;
+            /**
+             * Issue Label Id
+             * Format: uuid
+             */
+            issue_label_id: string;
+            /** Original Value */
+            original_value: string | null;
+            /** Corrected Value */
+            corrected_value: string | null;
+            /** Reason */
+            reason: string | null;
+        };
+        /**
+         * CellWarningOut
+         * @description A corrected value that does not follow the formats of its column: kept as written, and told.
+         */
+        CellWarningOut: {
+            /** Column */
+            column: string;
+            /** Value */
+            value: string;
+            /** Formats */
+            formats: string[];
+            /**
+             * Code
+             * @default format_mismatch
+             * @constant
+             */
+            code: "format_mismatch";
+        };
+        /**
          * CodeIn
          * @description The code a version points to: a repository on an allowed host (GitHub, GitLab), and where to start in it. Only a
          *     link: nothing is fetched or cloned when it is sent.
@@ -1489,12 +1637,71 @@ export interface components {
              */
             message: string;
         };
+        /**
+         * ColumnDescriptionIn
+         * @description What a person says a column is. A role is one of the labels of the task.
+         */
+        ColumnDescriptionIn: {
+            /** Role Label Id */
+            role_label_id?: string | null;
+            /**
+             * Value Type
+             * @default text
+             * @enum {string}
+             */
+            value_type: "text" | "date" | "number" | "identifier" | "amount";
+            /** Formats */
+            formats?: string[];
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+        };
+        /** ColumnDescriptionOut */
+        ColumnDescriptionOut: {
+            /** Column */
+            column: string;
+            /** Annotator */
+            annotator: string;
+            /** Annotator Username */
+            annotator_username: string;
+            /** Role Label Id */
+            role_label_id: string | null;
+            /** Value Type */
+            value_type: string;
+            /** Formats */
+            formats: string[];
+            /** Unit */
+            unit: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** ColumnOut */
         ColumnOut: {
             /** Name */
             name: string;
             /** Dtype */
             dtype: string;
+        };
+        /** ColumnSummaryOut */
+        ColumnSummaryOut: {
+            /** @description The column as the schema of the dataset has it now */
+            column: components["schemas"]["SchemaColumnOut"];
+            /** Proposals */
+            proposals: components["schemas"]["ColumnDescriptionOut"][];
+            /**
+             * Disagreements
+             * @description The fields on which the proposals differ
+             */
+            disagreements: string[];
         };
         /**
          * CreatedAccessTokenOut
@@ -3190,7 +3397,7 @@ export interface components {
              * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, or a number. Others will come.
              * @enum {string}
              */
-            type: "classification" | "ner" | "qa" | "row_label" | "regression";
+            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema";
             /**
              * Text Column
              * @description The column that holds the text to annotate. Required for a text, none for a table.
@@ -6146,8 +6353,8 @@ export interface operations {
                 split?: string | null;
                 offset?: number;
                 limit?: number;
-                /** @description A table only: the rows I answered, or not yet */
-                filter?: "all" | "todo" | "done";
+                /** @description A table only: the rows I answered, or not yet; `flagged`: where I flagged a cell */
+                filter?: "all" | "todo" | "done" | "flagged";
                 /** @description A table only: the column to sort by */
                 sort?: string | null;
                 descending?: boolean;
@@ -6266,6 +6473,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProgressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_columns_api_tasks__task_id__columns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColumnDescriptionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_tasks__task_id__columns_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColumnSummaryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_column_api_tasks__task_id__columns__column_name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                column_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ColumnDescriptionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColumnDescriptionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_column_api_tasks__task_id__columns__column_name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                column_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_column_api_tasks__task_id__columns__column_name__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                column_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaColumnOut"];
                 };
             };
             /** @description Validation Error */

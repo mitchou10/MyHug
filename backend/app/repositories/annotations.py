@@ -3,7 +3,16 @@ import uuid
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.models import Annotation, AnnotationLabel, AnnotationSpan, AnnotationTask, QaPair, QaSource
+from app.models import (
+    Annotation,
+    AnnotationCell,
+    AnnotationLabel,
+    AnnotationSpan,
+    AnnotationTask,
+    ColumnAnnotation,
+    QaPair,
+    QaSource,
+)
 from app.repositories.base import Repository
 
 
@@ -62,8 +71,19 @@ class AnnotationRepository(Repository):
             .where(Annotation.task_id == task_id)
             .group_by(AnnotationSpan.label_id)
         )
+        flagged = await self._db.execute(
+            select(AnnotationCell.issue_label_id, func.count(func.distinct(AnnotationCell.annotation_id)))
+            .join(Annotation, Annotation.id == AnnotationCell.annotation_id)
+            .where(Annotation.task_id == task_id)
+            .group_by(AnnotationCell.issue_label_id)
+        )
+        roles = await self._db.execute(
+            select(ColumnAnnotation.role_label_id, func.count())
+            .where(ColumnAnnotation.task_id == task_id, ColumnAnnotation.role_label_id.is_not(None))
+            .group_by(ColumnAnnotation.role_label_id)
+        )
         usage: dict[uuid.UUID, int] = {}
-        for label_id, count in [*chosen.all(), *marked.all()]:
+        for label_id, count in [*chosen.all(), *marked.all(), *flagged.all(), *roles.all()]:
             if label_id is not None:
                 usage[label_id] = usage.get(label_id, 0) + count
         return usage
@@ -232,3 +252,72 @@ class AnnotationRepository(Repository):
         for pair in pairs:
             found.setdefault(pair.annotation_id, []).append((pair, sources.get(pair.id, [])))
         return found
+
+    # ---- the cells a person flagged in a row of a table
+
+    async def cells_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[AnnotationCell]]:
+        if not annotation_ids:
+            return {}
+        result = await self._db.execute(
+            select(AnnotationCell)
+            .where(AnnotationCell.annotation_id.in_(annotation_ids))
+            .order_by(AnnotationCell.column_position)
+        )
+        found: dict[uuid.UUID, list[AnnotationCell]] = {}
+        for cell in result.scalars():
+            found.setdefault(cell.annotation_id, []).append(cell)
+        return found
+
+    async def replace_cells(self, annotation_id: uuid.UUID, cells: list[AnnotationCell]) -> None:
+        """The cells flagged in a row are replaced as a whole, like the rest of an answer."""
+        await self._db.execute(delete(AnnotationCell).where(AnnotationCell.annotation_id == annotation_id))
+        for cell in cells:
+            cell.annotation_id = annotation_id
+            self._db.add(cell)
+
+    # ---- the columns an annotator described
+
+    async def column_annotations(self, task_id: uuid.UUID, *, annotator: str | None = None) -> list[ColumnAnnotation]:
+        query = select(ColumnAnnotation).where(ColumnAnnotation.task_id == task_id)
+        if annotator is not None:
+            query = query.where(ColumnAnnotation.annotator == annotator)
+        result = await self._db.execute(query.order_by(ColumnAnnotation.column_name, ColumnAnnotation.created_at))
+        return list(result.scalars())
+
+    async def put_column(self, values: dict) -> ColumnAnnotation:
+        """My description of a column: made, or replaced."""
+        keys = ["task_id", "annotator", "column_name"]
+        changed = {k: v for k, v in values.items() if k not in keys}
+        result = await self._db.execute(
+            pg_insert(ColumnAnnotation)
+            .values(**values)
+            .on_conflict_do_update(constraint="uq_column_annotations_column", set_=changed)
+            .returning(ColumnAnnotation)
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one()
+
+    async def remove_column(self, task_id: uuid.UUID, annotator: str, column_name: str) -> bool:
+        removed = await self._db.execute(
+            delete(ColumnAnnotation)
+            .where(
+                ColumnAnnotation.task_id == task_id,
+                ColumnAnnotation.annotator == annotator,
+                ColumnAnnotation.column_name == column_name,
+            )
+            .returning(ColumnAnnotation.id)
+        )
+        return removed.first() is not None
+
+    async def column_counts(self, task_id: uuid.UUID, annotator: str) -> tuple[int, int, int]:
+        """My descriptions, the columns that have at least one, and how many people described columns."""
+        mine = await self._db.execute(
+            select(func.count()).where(ColumnAnnotation.task_id == task_id, ColumnAnnotation.annotator == annotator)
+        )
+        columns = await self._db.execute(
+            select(func.count(func.distinct(ColumnAnnotation.column_name))).where(ColumnAnnotation.task_id == task_id)
+        )
+        people = await self._db.execute(
+            select(func.count(func.distinct(ColumnAnnotation.annotator))).where(ColumnAnnotation.task_id == task_id)
+        )
+        return mine.scalar_one(), columns.scalar_one(), people.scalar_one()

@@ -24,8 +24,9 @@ export function EditTaskDialog({ task, open, onOpenChange }: { task: ApiTask; op
   const [scale, setScale] = useState(() => (task.scale ? toDraft(task.scale) : null))
   const usage = Object.fromEntries((progress.data?.byLabel ?? []).map((b) => [b.labelId, b.answers]))
   const ner = task.type === 'ner'
+  const minLabels = ['ner', 'cell_review', 'column_schema'].includes(task.type) ? 1 : 2
   const noLabels = task.type === 'qa' || task.type === 'regression'
-  const valid = !!name.trim() && (noLabels || labelsValid(labels, ner ? 1 : 2)) && (!scale || scaleValid(toScale(scale)))
+  const valid = !!name.trim() && (noLabels || labelsValid(labels, minLabels)) && (!scale || scaleValid(toScale(scale)))
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (o) { setName(task.name); setStatus(task.status); setLabels(toDefs(task)); setScale(task.scale ? toDraft(task.scale) : null) } onOpenChange(o) }}>
@@ -47,7 +48,7 @@ export function EditTaskDialog({ task, open, onOpenChange }: { task: ApiTask; op
             <Button type="button" variant="outline" size="sm" onClick={() => setStatus(status === 'open' ? 'closed' : 'open')}>{t(`datasets.annotation.api.${status === 'open' ? 'close' : 'reopen'}`)}</Button>
           </div>
           {scale && <ScaleForm value={scale} onChange={setScale} />}
-          {!noLabels && <LabelsEditor labels={labels} onChange={setLabels} usage={usage} showKind={ner} min={ner ? 1 : 2} />}
+          {!noLabels && <LabelsEditor labels={labels} onChange={setLabels} usage={usage} showKind={ner} min={minLabels} />}
         </div>
         <ErrorNotice error={save.error} />
         <DialogFooter>

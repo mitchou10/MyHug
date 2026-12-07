@@ -4476,14 +4476,15 @@
               "enum": [
                 "all",
                 "todo",
-                "done"
+                "done",
+                "flagged"
               ],
               "type": "string",
-              "description": "A table only: the rows I answered, or not yet",
+              "description": "A table only: the rows I answered, or not yet; `flagged`: where I flagged a cell",
               "default": "all",
               "title": "Filter"
             },
-            "description": "A table only: the rows I answered, or not yet"
+            "description": "A table only: the rows I answered, or not yet; `flagged`: where I flagged a cell"
           },
           {
             "name": "sort",
@@ -4689,6 +4690,269 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProgressOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/columns": {
+      "get": {
+        "tags": [
+          "annotation"
+        ],
+        "summary": "My descriptions of the columns",
+        "operationId": "my_columns_api_tasks__task_id__columns_get",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ColumnDescriptionOut"
+                  },
+                  "title": "Response My Columns Api Tasks  Task Id  Columns Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/columns/summary": {
+      "get": {
+        "tags": [
+          "annotation"
+        ],
+        "summary": "What everybody said of each column, and where they disagree",
+        "description": "Only the people who can edit the dataset.",
+        "operationId": "summary_api_tasks__task_id__columns_summary_get",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ColumnSummaryOut"
+                  },
+                  "title": "Response Summary Api Tasks  Task Id  Columns Summary Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/columns/{column_name}": {
+      "put": {
+        "tags": [
+          "annotation"
+        ],
+        "summary": "Describe a column (or change my description): the same call twice changes nothing",
+        "operationId": "put_column_api_tasks__task_id__columns__column_name__put",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "column_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Column Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ColumnDescriptionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ColumnDescriptionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "annotation"
+        ],
+        "summary": "Take back my description of a column",
+        "operationId": "delete_column_api_tasks__task_id__columns__column_name__delete",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "column_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Column Name"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/columns/{column_name}/apply": {
+      "post": {
+        "tags": [
+          "annotation"
+        ],
+        "summary": "Take a proposal as the schema of the column in the dataset",
+        "description": "Only the people who can edit the dataset. It is the only way for an annotation to change the schema of reference of a dataset.",
+        "operationId": "apply_column_api_tasks__task_id__columns__column_name__apply_post",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "column_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Column Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaColumnOut"
                 }
               }
             }
@@ -5595,6 +5859,22 @@
             ],
             "title": "Pairs"
           },
+          "cells": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CellIn"
+                },
+                "type": "array",
+                "maxItems": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cells",
+            "description": "A review of cells: the cells flagged"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -5691,6 +5971,20 @@
             },
             "type": "array",
             "title": "Warnings"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/CellOut"
+            },
+            "type": "array",
+            "title": "Cells"
+          },
+          "cell_warnings": {
+            "items": {
+              "$ref": "#/components/schemas/CellWarningOut"
+            },
+            "type": "array",
+            "title": "Cell Warnings"
           }
         },
         "type": "object",
@@ -5706,7 +6000,9 @@
           "value",
           "spans",
           "pairs",
-          "warnings"
+          "warnings",
+          "cells",
+          "cell_warnings"
         ],
         "title": "AnswerOut"
       },
@@ -5736,6 +6032,23 @@
         "type": "object",
         "title": "ApiIn",
         "description": "The API of a service that is not an MLflow server. The relay sends `POST {address}{path}` with the JSON\n`{input_field: <the input>}`, and gives back what is at `output_path` in the answer."
+      },
+      "ApplyIn": {
+        "properties": {
+          "annotator": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Annotator",
+            "description": "Whose proposal becomes the schema of the column"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "annotator"
+        ],
+        "title": "ApplyIn"
       },
       "AttachmentOut": {
         "properties": {
@@ -5934,6 +6247,147 @@
         ],
         "title": "Body_put_avatar_api_me_avatar_put"
       },
+      "CellIn": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Column"
+          },
+          "issue_label_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Issue Label Id"
+          },
+          "corrected_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected Value",
+            "description": "Text: the right value may not be a number"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "column",
+          "issue_label_id"
+        ],
+        "title": "CellIn",
+        "description": "A cell flagged in a row: the column (by its name), what is wrong with it, and what it should be."
+      },
+      "CellOut": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "issue_label_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Issue Label Id"
+          },
+          "original_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Value"
+          },
+          "corrected_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected Value"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "position",
+          "issue_label_id",
+          "original_value",
+          "corrected_value",
+          "reason"
+        ],
+        "title": "CellOut"
+      },
+      "CellWarningOut": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Formats"
+          },
+          "code": {
+            "type": "string",
+            "const": "format_mismatch",
+            "title": "Code",
+            "default": "format_mismatch"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "value",
+          "formats"
+        ],
+        "title": "CellWarningOut",
+        "description": "A corrected value that does not follow the formats of its column: kept as written, and told."
+      },
       "CodeIn": {
         "properties": {
           "url": {
@@ -6121,6 +6575,137 @@
         "title": "CodeVersionIn",
         "description": "A version that is only a link to the code."
       },
+      "ColumnDescriptionIn": {
+        "properties": {
+          "role_label_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Label Id"
+          },
+          "value_type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "date",
+              "number",
+              "identifier",
+              "amount"
+            ],
+            "title": "Value Type",
+            "default": "text"
+          },
+          "formats": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Formats"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Description",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ColumnDescriptionIn",
+        "description": "What a person says a column is. A role is one of the labels of the task."
+      },
+      "ColumnDescriptionOut": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "annotator": {
+            "type": "string",
+            "title": "Annotator"
+          },
+          "annotator_username": {
+            "type": "string",
+            "title": "Annotator Username"
+          },
+          "role_label_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Label Id"
+          },
+          "value_type": {
+            "type": "string",
+            "title": "Value Type"
+          },
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Formats"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "annotator",
+          "annotator_username",
+          "role_label_id",
+          "value_type",
+          "formats",
+          "unit",
+          "description",
+          "updated_at"
+        ],
+        "title": "ColumnDescriptionOut"
+      },
       "ColumnOut": {
         "properties": {
           "name": {
@@ -6138,6 +6723,36 @@
           "dtype"
         ],
         "title": "ColumnOut"
+      },
+      "ColumnSummaryOut": {
+        "properties": {
+          "column": {
+            "$ref": "#/components/schemas/SchemaColumnOut",
+            "description": "The column as the schema of the dataset has it now"
+          },
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnDescriptionOut"
+            },
+            "type": "array",
+            "title": "Proposals"
+          },
+          "disagreements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Disagreements",
+            "description": "The fields on which the proposals differ"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "proposals",
+          "disagreements"
+        ],
+        "title": "ColumnSummaryOut"
       },
       "CreatedAccessTokenOut": {
         "properties": {
@@ -10742,7 +11357,9 @@
               "ner",
               "qa",
               "row_label",
-              "regression"
+              "regression",
+              "cell_review",
+              "column_schema"
             ],
             "title": "Type",
             "description": "The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, or a number. Others will come."

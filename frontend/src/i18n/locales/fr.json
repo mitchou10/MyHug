@@ -755,12 +755,48 @@
           "filter": {
             "all": "Toutes les lignes",
             "todo": "À faire",
-            "done": "Faites"
+            "done": "Faites",
+            "flagged": "Signalées"
           },
           "noneHere": "Aucune ligne ici.",
           "sortBy": "Trier par {{column}}",
           "answer": "Ma réponse",
-          "range": "Lignes {{from}}–{{to}} sur {{total}}"
+          "range": "Lignes {{from}}–{{to}} sur {{total}}",
+          "review": "Réviser",
+          "reviewOf": "Revue de la ligne {{n}}",
+          "reviewHint": "Pour chaque cellule qui pose problème, dites lequel et ce qu'elle devrait être. Les cellules sans problème restent comme elles sont.",
+          "noProblem": "Pas de problème",
+          "problemWith": "Problème de {{column}}",
+          "correctedOf": "Valeur corrigée de {{column}}",
+          "corrected": "Valeur corrigée",
+          "reasonFor": "Raison pour {{column}}",
+          "now": "Actuellement : {{value}}",
+          "removeReview": "Retirer ma revue",
+          "flaggedCount": "{{count}} signalée(s)"
+        },
+        "columns": {
+          "described": "Décrite",
+          "role": "Rôle",
+          "noRole": "— aucun rôle —",
+          "remove": "Retirer ma description",
+          "saveOf": "Enregistrer {{column}}",
+          "list": "Colonnes",
+          "hint": "Dites ce qu'est chaque colonne : son rôle, le type de ses valeurs, leurs formats, l'unité et ce qu'elle signifie. Ceux qui éditent le dataset choisissent la description qui devient son schéma.",
+          "progress": "{{done}} / {{total}} colonnes décrites par vous",
+          "proposals": "Propositions",
+          "proposalsHint": "Ce que chacun a dit de chaque colonne. Appliquez-en une pour en faire le schéma de la colonne dans le dataset.",
+          "noProposal": "Personne n'a encore décrit de colonne.",
+          "apply": "Appliquer",
+          "applyOf": "Appliquer la proposition de {{user}} à {{column}}",
+          "disagree": "Elles diffèrent : {{fields}}",
+          "reference": "Schéma actuel : {{type}} · rôle {{role}}",
+          "field": {
+            "role_label_id": "rôle",
+            "value_type": "type",
+            "formats": "formats",
+            "unit": "unité",
+            "description": "description"
+          }
         }
       },
       "labelsHintOne": "1 label minimum, chacun avec un nom différent."

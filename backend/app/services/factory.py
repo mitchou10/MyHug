@@ -18,6 +18,7 @@ from app.repositories.model_versions import ModelVersionRepository
 from app.repositories.models import ModelRepository
 from app.repositories.storage_references import StorageReferenceRepository
 from app.services.annotations import AnnotationService
+from app.services.column_annotations import ColumnAnnotationService
 from app.services.dataset_access import DatasetAccess
 from app.services.dataset_derivatives import DatasetDerivatives
 from app.services.dataset_members import DatasetMemberService
@@ -82,6 +83,10 @@ def build_annotations(db: AsyncSession, store: ObjectStore) -> AnnotationService
         build_dataset_versions(db, store, NoJobs()),
         max_tasks=settings.ANNOTATION_TASKS_MAX,
     )
+
+
+def build_column_annotations(db: AsyncSession, store: ObjectStore) -> ColumnAnnotationService:
+    return ColumnAnnotationService(build_annotations(db, store), AnnotationRepository(db), DatasetVersionRepository(db))
 
 
 def build_dataset_schema(db: AsyncSession) -> DatasetSchemaService:

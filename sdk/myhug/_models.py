@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
@@ -80,6 +80,21 @@ class ApiIn(BaseModel):
     ] = ""
 
 
+class ApplyIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    annotator: Annotated[
+        str,
+        Field(
+            description="Whose proposal becomes the schema of the column",
+            max_length=255,
+            min_length=1,
+            title="Annotator",
+        ),
+    ]
+
+
 class AttachmentOut(BaseModel):
     id: Annotated[UUID, Field(title="Id")]
     filename: Annotated[str, Field(title="Filename")]
@@ -137,6 +152,49 @@ class BodyPutAvatarApiMeAvatarPut(BaseModel):
             title="File",
         ),
     ]
+
+
+class CorrectedValue(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="Text: the right value may not be a number",
+            max_length=5000,
+            title="Corrected Value",
+        ),
+    ]
+
+
+class CellIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    column: Annotated[str, Field(max_length=255, min_length=1, title="Column")]
+    issue_label_id: Annotated[UUID, Field(title="Issue Label Id")]
+    corrected_value: Annotated[
+        CorrectedValue | None,
+        Field(
+            description="Text: the right value may not be a number",
+            title="Corrected Value",
+        ),
+    ] = None
+    reason: Annotated[Reason | None, Field(title="Reason")] = None
+
+
+class CellOut(BaseModel):
+    column: Annotated[str, Field(title="Column")]
+    position: Annotated[int, Field(title="Position")]
+    issue_label_id: Annotated[UUID, Field(title="Issue Label Id")]
+    original_value: Annotated[str | None, Field(title="Original Value")]
+    corrected_value: Annotated[str | None, Field(title="Corrected Value")]
+    reason: Annotated[str | None, Field(title="Reason")]
+
+
+class CellWarningOut(BaseModel):
+    column: Annotated[str, Field(title="Column")]
+    value: Annotated[str, Field(title="Value")]
+    formats: Annotated[list[str], Field(title="Formats")]
+    code: Annotated[Literal["format_mismatch"], Field(title="Code")] = "format_mismatch"
 
 
 class Ref(RootModel[str]):
@@ -217,6 +275,47 @@ class CodeOut(BaseModel):
 class CodeVersionIn(BaseModel):
     code: CodeIn
     message: Annotated[str | None, Field(max_length=500, title="Message")] = ""
+
+
+class ValueType(StrEnum):
+    text = "text"
+    date = "date"
+    number = "number"
+    identifier = "identifier"
+    amount = "amount"
+
+
+class Format(RootModel[str]):
+    root: Annotated[str, Field(max_length=500)]
+
+
+class Unit(RootModel[str]):
+    root: Annotated[str, Field(max_length=50, title="Unit")]
+
+
+class ColumnDescriptionIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    role_label_id: Annotated[UUID | None, Field(title="Role Label Id")] = None
+    value_type: Annotated[ValueType | None, Field(title="Value Type")] = ValueType.text
+    formats: Annotated[list[Format] | None, Field(max_length=20, title="Formats")] = (
+        None
+    )
+    unit: Annotated[Unit | None, Field(title="Unit")] = None
+    description: Annotated[str | None, Field(max_length=1000, title="Description")] = ""
+
+
+class ColumnDescriptionOut(BaseModel):
+    column: Annotated[str, Field(title="Column")]
+    annotator: Annotated[str, Field(title="Annotator")]
+    annotator_username: Annotated[str, Field(title="Annotator Username")]
+    role_label_id: Annotated[UUID | None, Field(title="Role Label Id")]
+    value_type: Annotated[str, Field(title="Value Type")]
+    formats: Annotated[list[str], Field(title="Formats")]
+    unit: Annotated[str | None, Field(title="Unit")]
+    description: Annotated[str, Field(title="Description")]
+    updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
 
 
 class ColumnOut(BaseModel):
@@ -485,7 +584,7 @@ class InputColumn(RootModel[str]):
     ]
 
 
-class Format(StrEnum):
+class Format1(StrEnum):
     jsonl = "jsonl"
     csv = "csv"
     parquet = "parquet"
@@ -746,15 +845,7 @@ class Kind2(StrEnum):
     semantic = "semantic"
 
 
-class ValueType(StrEnum):
-    text = "text"
-    date = "date"
-    number = "number"
-    identifier = "identifier"
-    amount = "amount"
-
-
-class Format1(RootModel[str]):
+class Format2(RootModel[str]):
     root: Annotated[str, Field(max_length=500)]
 
 
@@ -770,7 +861,7 @@ class LabelIn(BaseModel):
     description: Annotated[str | None, Field(max_length=1000, title="Description")] = ""
     kind: Annotated[Kind2 | None, Field(title="Kind")] = Kind2.entity
     value_type: Annotated[ValueType | None, Field(title="Value Type")] = ValueType.text
-    formats: Annotated[list[Format1] | None, Field(max_length=20, title="Formats")] = (
+    formats: Annotated[list[Format2] | None, Field(max_length=20, title="Formats")] = (
         None
     )
     examples: Annotated[
@@ -797,8 +888,8 @@ class Description3(RootModel[str]):
     root: Annotated[str, Field(max_length=1000, title="Description")]
 
 
-class Formats(RootModel[list[Format1]]):
-    root: Annotated[list[Format1], Field(max_length=20, title="Formats")]
+class Formats(RootModel[list[Format2]]):
+    root: Annotated[list[Format2], Field(max_length=20, title="Formats")]
 
 
 class Examples(RootModel[list[Example]]):
@@ -1184,7 +1275,7 @@ class Range(BaseModel):
     end: Annotated[int, Field(ge=1, title="End")]
 
 
-class Unit(RootModel[str]):
+class Unit1(RootModel[str]):
     root: Annotated[str, Field(max_length=100, title="Unit")]
 
 
@@ -1209,12 +1300,12 @@ class ScaleIn(BaseModel):
             title="Step",
         ),
     ] = 1
-    unit: Annotated[Unit | None, Field(title="Unit")] = None
+    unit: Annotated[Unit1 | None, Field(title="Unit")] = None
     min_label: Annotated[MinLabel | None, Field(title="Min Label")] = None
     max_label: Annotated[MaxLabel | None, Field(title="Max Label")] = None
 
 
-class Unit1(RootModel[str]):
+class Unit2(RootModel[str]):
     root: Annotated[str, Field(max_length=50, title="Unit")]
 
 
@@ -1236,10 +1327,10 @@ class SchemaColumnIn(BaseModel):
         ),
     ]
     value_type: Annotated[ValueType | None, Field(title="Value Type")] = ValueType.text
-    formats: Annotated[list[Format1] | None, Field(max_length=20, title="Formats")] = (
+    formats: Annotated[list[Format2] | None, Field(max_length=20, title="Formats")] = (
         None
     )
-    unit: Annotated[Unit1 | None, Field(title="Unit")] = None
+    unit: Annotated[Unit2 | None, Field(title="Unit")] = None
     description: Annotated[str | None, Field(max_length=1000, title="Description")] = ""
     role: Annotated[Role4 | None, Field(title="Role")] = None
     is_row_key: Annotated[
@@ -1383,6 +1474,8 @@ class Type(StrEnum):
     qa = "qa"
     row_label = "row_label"
     regression = "regression"
+    cell_review = "cell_review"
+    column_schema = "column_schema"
 
 
 class TextColumn(RootModel[str]):
@@ -1601,6 +1694,32 @@ class Spans(RootModel[list[SpanIn]]):
     root: Annotated[list[SpanIn], Field(max_length=500, title="Spans")]
 
 
+class Cells(RootModel[list[CellIn]]):
+    root: Annotated[
+        list[CellIn],
+        Field(
+            description="A review of cells: the cells flagged",
+            max_length=1000,
+            title="Cells",
+        ),
+    ]
+
+
+class ColumnSummaryOut(BaseModel):
+    column: Annotated[
+        SchemaColumnOut,
+        Field(description="The column as the schema of the dataset has it now"),
+    ]
+    proposals: Annotated[list[ColumnDescriptionOut], Field(title="Proposals")]
+    disagreements: Annotated[
+        list[str],
+        Field(
+            description="The fields on which the proposals differ",
+            title="Disagreements",
+        ),
+    ]
+
+
 class DatasetOut(BaseModel):
     id: Annotated[UUID, Field(title="Id")]
     owner: Annotated[str, Field(title="Owner")]
@@ -1717,7 +1836,7 @@ class EvaluationStartIn(BaseModel):
             title="Prediction Column",
         ),
     ] = "prediction"
-    format: Annotated[Format, Field(title="Format")]
+    format: Annotated[Format1, Field(title="Format")]
     size: Annotated[
         int,
         Field(
@@ -1833,6 +1952,10 @@ class AnswerIn(BaseModel):
     ] = None
     spans: Annotated[Spans | None, Field(title="Spans")] = None
     pairs: Annotated[Pairs | None, Field(title="Pairs")] = None
+    cells: Annotated[
+        Cells | None,
+        Field(description="A review of cells: the cells flagged", title="Cells"),
+    ] = None
     status: Annotated[Status | None, Field(title="Status")] = Status.submitted
 
 
@@ -1849,6 +1972,8 @@ class AnswerOut(BaseModel):
     spans: Annotated[list[SpanOut], Field(title="Spans")]
     pairs: Annotated[list[PairOut], Field(title="Pairs")]
     warnings: Annotated[list[WarningOut], Field(title="Warnings")]
+    cells: Annotated[list[CellOut], Field(title="Cells")]
+    cell_warnings: Annotated[list[CellWarningOut], Field(title="Cell Warnings")]
 
 
 class RowOut(BaseModel):
