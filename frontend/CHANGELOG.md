@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.2](https://github.com/mitchou10/MyHug/compare/frontend-v0.15.1...frontend-v0.15.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **frontend:** update cross-spawn to 7.1.2 ([5da47b3](https://github.com/mitchou10/MyHug/commit/5da47b3c43e065301de44051e25812ef7b1a6863))
+
 ## [0.15.1](https://github.com/mitchou10/MyHug/compare/frontend-v0.15.0...frontend-v0.15.1) (2026-12-07)
 
 

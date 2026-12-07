@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.30.0](https://github.com/mitchou10/MyHug/compare/v0.29.1...v0.30.0) (2026-12-07)
+
+
+### Features
+
+* **helm:** chart to deploy MyHug ([0e0e0ed](https://github.com/mitchou10/MyHug/commit/0e0e0ed3c3a2b2352af889c5107dd95f477f1bc1))
+
+
+### Bug Fixes
+
+* **frontend:** update cross-spawn to 7.1.2 ([5da47b3](https://github.com/mitchou10/MyHug/commit/5da47b3c43e065301de44051e25812ef7b1a6863))
+
 ## [0.29.1](https://github.com/mitchou10/MyHug/compare/v0.29.0...v0.29.1) (2026-12-07)
 
 
