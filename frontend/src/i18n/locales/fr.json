@@ -823,7 +823,10 @@
           }
         }
       },
-      "labelsHintOne": "1 label minimum, chacun avec un nom différent."
+      "labelsHintOne": "1 label minimum, chacun avec un nom différent.",
+      "export": {
+        "title": "Exporter :"
+      }
     },
     "loading": "Chargement…",
     "more": "Afficher {{count}} de plus",

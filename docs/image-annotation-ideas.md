@@ -212,6 +212,13 @@ Les exports convertissent les coordonnées normalisées en pixels avec la largeu
 > vérifie la géométrie (3 points au moins pour un polygone, 2 pour une ligne, `max_points` par forme, 500 par défaut,
 > 500 formes par image, 100 instances). Une image sans forme est une réponse valable. Le champ `kind` vaut `polygon`
 > ou `polyline`; `attributes`, `text` et `value` (OCR) ne sont pas encore là.
+>
+> **Réalisé (#91)** : `GET /api/tasks/{id}/export?format=&annotator=`, réservé aux personnes qui peuvent modifier le
+> jeu. Formats : classification `parquet` ou `jsonl`; légendes et questions `jsonl`; détection `coco`, `yolo` ou `voc`;
+> segmentation `coco` ou `masks` (PNG, 0 = fond, i + 1 = i-ème étiquette); lignes `geojson`; points clés `coco`.
+> Le serveur fabrique tout depuis les réponses envoyées (pas les brouillons): une réponse par image (la première, ou
+> celle de `annotator`), et seulement si l'image n'a pas changé depuis. Les coordonnées sont converties en pixels
+> avec la taille lue dans le fichier (422 si elle est inconnue). Limite : pas d'agrégation entre annotateurs (#96).
 
 ## 5. Assistance par un modèle (plus tard)
 

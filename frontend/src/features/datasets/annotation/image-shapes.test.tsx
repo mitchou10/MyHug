@@ -128,3 +128,12 @@ it('places the points of two instances and saves them in order', async () => {
   ])
   expect(await screen.findByText(/train\/b\.jpg/)).toBeInTheDocument() // the answer is sent: on to the next image
 })
+
+it('offers the formats an editor can export a task to, and not to the others', async () => {
+  const user = userEvent.setup()
+  const b = await open('/datasets/bob/signs')
+  await user.click(await screen.findByRole('tab', { name: 'Annotation' }))
+  const card = (await screen.findByText('Detect')).closest('[data-slot="card"]') as HTMLElement
+  const formats = within(card).getAllByRole('link').filter((a) => a.hasAttribute('download'))
+  expect(formats.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(['coco', 'yolo', 'voc'].map((f) => [f, `/api/tasks/${b.task('Detect').wire.id}/export?format=${f}`]))
+})

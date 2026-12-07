@@ -18,6 +18,12 @@ import { NewTaskDialog } from './NewTaskDialog'
 /** The kinds of data whose text can be annotated for now (the others have their own issues). */
 const CLASSIFIABLE = ['text', 'tabular', 'image']
 
+/** What the answers on the images of a task can be exported to (the server makes the file: the first format is its default). */
+const EXPORTS: Partial<Record<ApiTask['type'], string[]>> = {
+  image_classification: ['parquet', 'jsonl'], image_caption: ['jsonl'], image_vqa: ['jsonl'],
+  image_detection: ['coco', 'yolo', 'voc'], image_segmentation: ['coco', 'masks'], image_polyline: ['geojson'], image_keypoints: ['coco'],
+}
+
 function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; onEdit: () => void }) {
   const { t } = useTranslation()
   const [pre, setPre] = useState(false)
@@ -44,6 +50,12 @@ function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; o
           {/* A model proposes an answer per row: the tasks answered row by row. */}
           {!isColumnar(task.type) && !isImage(task.type) && task.canAnnotate && <Button size="sm" variant="outline" onClick={() => setPre(true)}><Sparkles />{t('datasets.annotation.pre.button')}</Button>}
         </div>
+        {task.canEdit && EXPORTS[task.type] && (
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {t('datasets.annotation.export.title')}
+            {EXPORTS[task.type]!.map((f) => <a key={f} href={`/api/tasks/${task.id}/export?format=${f}`} download className="font-medium text-foreground underline underline-offset-2">{f}</a>)}
+          </p>
+        )}
         {pre && <ApiPreannotationDialog task={task} open onOpenChange={(o) => !o && setPre(false)} />}
       </CardContent>
     </Card>

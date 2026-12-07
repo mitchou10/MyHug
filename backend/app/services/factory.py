@@ -18,6 +18,7 @@ from app.repositories.model_versions import ModelVersionRepository
 from app.repositories.models import ModelRepository
 from app.repositories.preannotations import PreannotationRepository
 from app.repositories.storage_references import StorageReferenceRepository
+from app.services.annotation_export import AnnotationExportService
 from app.services.annotations import AnnotationService
 from app.services.column_annotations import ColumnAnnotationService
 from app.services.dataset_access import DatasetAccess
@@ -87,6 +88,12 @@ def build_annotations(db: AsyncSession, store: ObjectStore) -> AnnotationService
         PreannotationRepository(db),
         ImageFiles(versions, store),
         max_tasks=settings.ANNOTATION_TASKS_MAX,
+    )
+
+
+def build_annotation_exports(db: AsyncSession, store: ObjectStore) -> AnnotationExportService:
+    return AnnotationExportService(
+        build_annotations(db, store), AnnotationRepository(db), ImageFiles(DatasetVersionRepository(db), store)
     )
 
 

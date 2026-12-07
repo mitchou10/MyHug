@@ -823,7 +823,10 @@
           }
         }
       },
-      "labelsHintOne": "At least 1 label, each with a different name."
+      "labelsHintOne": "At least 1 label, each with a different name.",
+      "export": {
+        "title": "Export:"
+      }
     },
     "loading": "Loading…",
     "more": "Show {{count}} more",
