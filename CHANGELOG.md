@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.34.0](https://github.com/mitchou10/MyHug/compare/v0.33.0...v0.34.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** review of cells and description of the columns of a table ([abfe44f](https://github.com/mitchou10/MyHug/commit/abfe44f8bcaa3adeacc7619d873829d61acafb59)), closes [#87](https://github.com/mitchou10/MyHug/issues/87) [#88](https://github.com/mitchou10/MyHug/issues/88)
+* **preannotation:** proposals, decisions and statistics on the backend ([3a3ac2f](https://github.com/mitchou10/MyHug/commit/3a3ac2fafe6612cc0071aab6974feaca5dee2abf)), closes [#84](https://github.com/mitchou10/MyHug/issues/84)
+
 ## [0.33.0](https://github.com/mitchou10/MyHug/compare/v0.32.0...v0.33.0) (2026-12-07)
 
 
