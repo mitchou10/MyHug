@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/mitchou10/MyHug/compare/backend-v0.22.0...backend-v0.23.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** tabular tasks, the schema of a dataset, row labels and regression ([398ae4b](https://github.com/mitchou10/MyHug/commit/398ae4bdb20f8c847a4eae5dc32bc9dbaf7cbecf)), closes [#86](https://github.com/mitchou10/MyHug/issues/86)
+
 ## [0.22.0](https://github.com/mitchou10/MyHug/compare/backend-v0.21.1...backend-v0.22.0) (2026-12-07)
 
 
