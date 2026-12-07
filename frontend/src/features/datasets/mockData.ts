@@ -15,10 +15,14 @@ export interface Dataset {
   downloads: number
   likes: number
   updatedAt: string
-  files: { path: string; sizeMb: number }[]
+  files: { path: string; sizeMb: number; rows?: number }[]
   columns: string[]
   sample: (string | number)[][]
   card: string
+  /** Set when the dataset comes from the API (the others are the simulated ones). */
+  fromApi?: boolean
+  canEdit?: boolean
+  visibility?: 'public' | 'private'
   /** Tabular only: what each column is supposed to contain. */
   schema?: { name: string; valueType: 'text' | 'date' | 'number' | 'identifier' | 'amount'; formats?: string[]; unit?: string }[]
   /** Time series only: the series to annotate (the sample above is a table, not a list of series). */

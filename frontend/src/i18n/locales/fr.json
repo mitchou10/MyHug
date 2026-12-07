@@ -711,8 +711,39 @@
           "ts-classifier-v1": "Classe une série (tendance, saisonnalité, rupture).",
           "forecaster-v1": "Estime la prévisibilité d'une série."
         }
+      },
+      "api": {
+        "newHint": "Toute personne qui voit le dataset pourra l’annoter.",
+        "textColumn": "Colonne du texte",
+        "textColumnHint": "La colonne dont chaque annotateur lit le texte pour lui donner un label.",
+        "notYet": "L’annotation des datasets de type {{modality}} n’est pas encore disponible.",
+        "by": "Par {{user}} · {{count}} annotateurs",
+        "mine": "Vous : {{done}} / {{total}}",
+        "answered": "Répondu",
+        "labels": "Labels",
+        "remove": "Retirer ma réponse",
+        "jump": "Aller à la ligne",
+        "go": "Aller",
+        "previous": "Précédent",
+        "next": "Suivant",
+        "position": "Ligne {{n}} sur {{total}}",
+        "noRows": "Ce dataset n’a pas encore de ligne à annoter.",
+        "close": "Fermer la tâche",
+        "reopen": "Rouvrir la tâche",
+        "status": {
+          "open": "Ouverte",
+          "closed": "Fermée"
+        },
+        "statusHint": {
+          "open": "Les annotateurs peuvent répondre.",
+          "closed": "La tâche est fermée : personne ne peut répondre, les réponses sont conservées."
+        }
       }
-    }
+    },
+    "loading": "Chargement…",
+    "more": "Afficher {{count}} de plus",
+    "filesRows": "{{count}} lignes",
+    "notFound": "Ce dataset n’existe pas."
   },
   "models": {
     "title": "Modèles",

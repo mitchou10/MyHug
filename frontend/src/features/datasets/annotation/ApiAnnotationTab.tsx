@@ -1,0 +1,74 @@
+import { Lock, Pencil, Plus, Users } from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { ErrorNotice } from '@/components/ErrorNotice'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { formatCount } from '../format'
+import type { Dataset } from '../mockData'
+import { useProgress, useTasks } from './api/tasks'
+import type { ApiTask } from './api/types'
+import { EditTaskDialog } from './EditTaskDialog'
+import { NewTaskDialog } from './NewTaskDialog'
+
+/** The kinds of data whose text can be classified for now (the others have their own issues). */
+const CLASSIFIABLE = ['text', 'tabular']
+
+function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; onEdit: () => void }) {
+  const { t } = useTranslation()
+  const progress = useProgress(task.id)
+  const total = progress.data?.total ?? 0
+  const mine = progress.data?.mineSubmitted ?? 0
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center justify-between gap-2">{task.name}<Badge variant="secondary">{t('datasets.annotation.tasks.classification.title')}</Badge></CardTitle>
+        <CardDescription className="flex items-center gap-1"><Users className="size-3" />{t('datasets.annotation.api.by', { user: task.createdByUsername, count: progress.data?.annotators ?? 0 })}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div>
+          <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${total ? Math.min(100, (mine / total) * 100) : 0}%` }} /></div>
+          <p className="mt-1 text-xs text-muted-foreground">{t('datasets.annotation.api.mine', { done: formatCount(mine), total: formatCount(total) })}</p>
+        </div>
+        {task.status === 'closed' && <Badge variant="outline"><Lock className="size-3" />{t('datasets.annotation.api.status.closed')}</Badge>}
+        <div className="flex flex-wrap gap-1">{task.labels.map((l) => <Badge key={l.id} variant="outline" title={l.description}>{l.name}</Badge>)}</div>
+        <div className="flex gap-2">
+          <Button size="sm" className="flex-1" render={<Link to={`/datasets/${address}/annotate/${task.id}`} />}>{t('datasets.annotation.start')}</Button>
+          {task.canEdit && <Button size="sm" variant="outline" onClick={onEdit}><Pencil />{t('datasets.annotation.edit')}</Button>}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The tasks of annotation of a dataset of the API: read from the server, made and changed by the people who can edit it. */
+export function ApiAnnotationTab({ dataset: d }: { dataset: Dataset }) {
+  const { t } = useTranslation()
+  const address = `${d.owner}/${d.name}`
+  const supported = CLASSIFIABLE.includes(d.modality)
+  const tasks = useTasks(address, supported)
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
+  const edited = tasks.data?.find((x) => x.id === editing)
+
+  if (!supported) return <p className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">{t('datasets.annotation.api.notYet', { modality: t(`datasets.modalities.${d.modality}`).toLowerCase() })}</p>
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{t('datasets.annotation.intro')}</p>
+        {d.canEdit && <Button size="sm" onClick={() => setOpen(true)}><Plus />{t('datasets.annotation.new')}</Button>}
+      </div>
+      {tasks.isError && <ErrorNotice error={tasks.error} />}
+      {tasks.isPending && <Skeleton className="h-40 rounded-xl" />}
+      {tasks.data?.length === 0 && <p className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">{t('datasets.annotation.empty')}</p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {tasks.data?.map((task) => <TaskCard key={task.id} task={task} address={address} onEdit={() => setEditing(task.id)} />)}
+      </div>
+      {edited && <EditTaskDialog key={edited.id} task={edited} open onOpenChange={(o) => !o && setEditing(null)} />}
+      <NewTaskDialog dataset={address} columns={d.columns} open={open} onOpenChange={setOpen} />
+    </div>
+  )
+}

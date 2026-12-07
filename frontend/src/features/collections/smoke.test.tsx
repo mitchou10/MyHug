@@ -72,7 +72,7 @@ describe('collections', () => {
   it('adds a dataset to a collection from its page', async () => {
     const user = userEvent.setup()
     at('/datasets/lab/sales-timeseries')
-    await user.click(screen.getByRole('button', { name: /ajouter à une collection|add to a collection/i }))
+    await user.click(await screen.findByRole('button', { name: /ajouter à une collection|add to a collection/i })) // the page reads the API first, then falls back to the simulated dataset
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText(/^(Titre|Title)$/), 'Séries de ventes')
     await user.click(within(dialog).getByRole('button', { name: /créer|create/i }))

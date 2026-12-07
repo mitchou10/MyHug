@@ -1,37 +1,50 @@
-import { render } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
+import { AuthProvider } from '@/auth/AuthProvider'
+import { ada, stubBackend, testQueryClient } from '@/test/render'
 import { AnnotationRoute } from './annotation/AnnotationRoute'
 import { getState } from './annotation/store'
 import { DATASETS } from './mockData'
 import { DatasetDetailPage } from './pages/DatasetDetailPage'
 import { DatasetsPage } from './pages/DatasetsPage'
 
-/** Every screen must at least draw: a crash on one of them leaves a blank page. */
+/**
+ * Every screen must at least draw: a crash on one of them leaves a blank page. The simulated datasets (the annotation of
+ * images, sounds, videos and series still runs on them) are reached through the 404 of the API, as in the app.
+ */
 function at(path: string) {
+  stubBackend(ada)
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/datasets" element={<DatasetsPage />} />
-        <Route path="/datasets/:owner/:name" element={<DatasetDetailPage />} />
-        <Route path="/datasets/:owner/:name/annotate/:projectId" element={<AnnotationRoute />} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={testQueryClient()}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/datasets" element={<DatasetsPage />} />
+            <Route path="/datasets/:owner/:name" element={<DatasetDetailPage />} />
+            <Route path="/datasets/:owner/:name/annotate/:projectId" element={<AnnotationRoute />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
   )
 }
 
+const drawn = async (path: string) => {
+  const { container } = at(path)
+  await waitFor(() => expect(container.textContent?.length).toBeGreaterThan(50))
+}
+
 describe('datasets screens', () => {
-  it('draws the list', () => {
-    expect(at('/datasets').container.textContent).toContain('movie-reviews-fr')
+  it('says so when the API has no dataset', async () => {
+    at('/datasets')
+    expect(await screen.findByText('No dataset matches your search.')).toBeTruthy()
   })
 
-  it.each(DATASETS.map((d) => [d.owner + '/' + d.name]))('draws the page of %s', (key) => {
-    expect(at(`/datasets/${key}`).container.textContent?.length).toBeGreaterThan(50)
-  })
+  it.each(DATASETS.map((d) => [d.owner + '/' + d.name]))('draws the page of %s', (key) => drawn(`/datasets/${key}`))
 
-  it.each(getState().projects.map((p) => [p.id + ' ' + p.task, p.datasetKey, p.id]))('draws the workspace of %s', (_label, key, id) => {
-    expect(at(`/datasets/${key}/annotate/${id}`).container.textContent?.length).toBeGreaterThan(50)
-  })
+  it.each(getState().projects.map((p) => [p.id + ' ' + p.task, p.datasetKey, p.id]))('draws the workspace of %s', (_label, key, id) => drawn(`/datasets/${key}/annotate/${id}`))
 })
 
 describe('pre-annotation', () => {

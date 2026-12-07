@@ -7,16 +7,22 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatCount } from '../format'
 import type { Dataset } from '../mockData'
+import { ApiAnnotationTab } from './ApiAnnotationTab'
 import { EditLabelsDialog } from './EditLabelsDialog'
 import { NewProjectDialog } from './NewProjectDialog'
 import { PreannotationDialog } from './PreannotationDialog'
 import { CURRENT_USER, useAnnotations, type AnnotationProject } from './store'
 
-/** The annotation tasks of a dataset: anyone who can see the dataset can annotate. */
-export function AnnotationTab({ dataset: d }: { dataset: Dataset }) {
+/** The annotation tasks of a dataset: anyone who can see the dataset can annotate. A dataset of the API has its tasks on the server; the simulated ones keep the simulation. */
+export function AnnotationTab({ dataset }: { dataset: Dataset }) {
+  return dataset.fromApi ? <ApiAnnotationTab dataset={dataset} /> : <DemoAnnotationTab dataset={dataset} />
+}
+
+function DemoAnnotationTab({ dataset: d }: { dataset: Dataset }) {
   const { t } = useTranslation()
   const key = `${d.owner}/${d.name}`
   const { projects, answers, proposals, runs } = useAnnotations()
+
   const mine = projects.filter((p) => p.datasetKey === key)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<AnnotationProject | null>(null)

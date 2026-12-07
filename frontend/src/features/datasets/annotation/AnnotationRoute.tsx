@@ -1,6 +1,10 @@
 import { useParams } from 'react-router'
 import { NotFoundPage } from '@/pages/NotFoundPage'
-import { getDataset } from '../mockData'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Container } from '@/components/Container'
+import { useDatasetOrDemo } from '../api/datasets'
+import { useTask } from './api/tasks'
+import { ClassificationWorkspace } from './ClassificationWorkspace'
 import { AnnotationWorkspace } from './AnnotationWorkspace'
 import { AudioWorkspace } from './AudioWorkspace'
 import { VideoWorkspace } from './VideoWorkspace'
@@ -13,8 +17,13 @@ import { useAnnotations } from './store'
 /** Picks the workspace that fits the task: a text at a time, or a grid for a table. */
 export function AnnotationRoute() {
   const { owner, name, projectId } = useParams()
-  const d = getDataset(owner, name)
+  const found = useDatasetOrDemo(owner, name)
+  const d = found.dataset
+  const apiTask = useTask(projectId, !!d?.fromApi)
   const project = useAnnotations().projects.find((p) => p.id === projectId)
+  if (found.isLoading || (d?.fromApi && apiTask.isPending)) return <Container className="max-w-4xl py-6"><Skeleton className="h-64 rounded-xl" /></Container>
+  // A task of the API (classification of a text): it reads and writes the server. The other kinds still run on the simulation.
+  if (d?.fromApi && apiTask.data) return <ClassificationWorkspace owner={d.owner} name={d.name} task={apiTask.data} />
   if (!d || !project) return <NotFoundPage />
   if (d.modality === 'timeseries') return <TimeSeriesWorkspace dataset={d} project={project} />
   if (d.modality === 'video') return project.task === 'video_tracking' ? <TrackingWorkspace dataset={d} project={project} /> : <VideoWorkspace dataset={d} project={project} />

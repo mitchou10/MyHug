@@ -1,0 +1,10 @@
+import type { components } from '@/lib/schema'
+
+/** The shapes the backend sends (snake_case): generated from its OpenAPI schema (`pnpm generate:api`). Only the mappers read them. */
+type S = components['schemas']
+
+export type WireTask = S['TaskOut']
+export type WireLabel = S['LabelOut']
+export type WireAnswer = S['AnswerOut']
+export type WireRows = S['app__schemas__annotation__RowsOut']
+export type WireProgress = S['ProgressOut']

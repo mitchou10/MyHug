@@ -11,14 +11,22 @@ import { InCollections } from '@/features/collections/components/InCollections'
 import { AnnotationTab } from '../annotation/AnnotationTab'
 import { DatasetViewer } from '../components/DatasetViewer'
 import { formatCount, formatSize } from '../format'
-import { getDataset } from '../mockData'
+import { ErrorNotice } from '@/components/ErrorNotice'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ApiError } from '@/lib/api'
+import { useDatasetOrDemo, useDatasetSample } from '../api/datasets'
 
 /** One dataset: card (README), data preview, files. */
 export function DatasetDetailPage() {
   const { t } = useTranslation()
   const { owner, name } = useParams()
-  const d = getDataset(owner, name)
-  if (!d) return <NotFoundPage />
+  const found = useDatasetOrDemo(owner, name)
+  const rows = useDatasetSample(owner, name, null, 50, !!found.dataset?.fromApi)
+  if (found.isLoading) return <Container className="max-w-6xl py-6"><Skeleton className="h-64 rounded-xl" /></Container>
+  if (found.failed) return found.error instanceof ApiError && found.error.status === 404 ? <NotFoundPage /> : <Container className="py-6"><ErrorNotice error={found.error} /></Container>
+  if (!found.dataset) return <NotFoundPage />
+  // A dataset of the API shows its first rows, read from the server; a simulated one keeps its own.
+  const d = found.dataset.fromApi && rows.data ? { ...found.dataset, sample: rows.data.sample, columns: rows.data.columns } : found.dataset
 
   const meta: [string, string][] = [
     [t('datasets.meta.modality'), t(`datasets.modalities.${d.modality}`)],
@@ -71,7 +79,7 @@ export function DatasetDetailPage() {
               <div key={f.path} className="flex items-center gap-2 px-4 py-2.5 text-sm">
                 <FileText className="size-4 text-muted-foreground" />
                 <span className="flex-1 break-all">{f.path}</span>
-                <span className="text-muted-foreground">{formatSize(f.sizeMb)}</span>
+                <span className="text-muted-foreground">{f.rows !== undefined ? t('datasets.filesRows', { count: f.rows }) : formatSize(f.sizeMb)}</span>
               </div>
             ))}
           </TabsContent>

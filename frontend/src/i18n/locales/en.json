@@ -711,8 +711,39 @@
           "ts-classifier-v1": "Classifies a series (trend, seasonality, shift).",
           "forecaster-v1": "Estimates how predictable a series is."
         }
+      },
+      "api": {
+        "newHint": "Everyone who can see the dataset will be able to annotate it.",
+        "textColumn": "Column of the text",
+        "textColumnHint": "The column whose text each annotator reads and labels.",
+        "notYet": "The annotation of {{modality}} datasets is not available yet.",
+        "by": "By {{user}} · {{count}} annotators",
+        "mine": "You: {{done}} / {{total}}",
+        "answered": "Answered",
+        "labels": "Labels",
+        "remove": "Remove my answer",
+        "jump": "Go to row",
+        "go": "Go",
+        "previous": "Previous",
+        "next": "Next",
+        "position": "Row {{n}} of {{total}}",
+        "noRows": "This dataset has no row to annotate yet.",
+        "close": "Close the task",
+        "reopen": "Open the task again",
+        "status": {
+          "open": "Open",
+          "closed": "Closed"
+        },
+        "statusHint": {
+          "open": "Annotators can answer.",
+          "closed": "The task is closed: nobody can answer, and answers are kept."
+        }
       }
-    }
+    },
+    "loading": "Loading…",
+    "more": "Show {{count}} more",
+    "filesRows": "{{count}} rows",
+    "notFound": "This dataset does not exist."
   },
   "models": {
     "title": "Models",
