@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/mitchou10/MyHug/compare/backend-v0.21.1...backend-v0.22.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** extract entities and answer questions on a text ([cd748c4](https://github.com/mitchou10/MyHug/commit/cd748c4ec6d34be10285f82730f0e0d2f0c808aa)), closes [#83](https://github.com/mitchou10/MyHug/issues/83)
+
 ## [0.21.1](https://github.com/mitchou10/MyHug/compare/backend-v0.21.0...backend-v0.21.1) (2026-12-07)
 
 
