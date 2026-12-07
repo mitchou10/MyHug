@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.19.0...frontend-v0.20.0) (2026-12-07)
+
+
+### Features
+
+* **preannotation:** the frontend and the SDK read the API ([c867c75](https://github.com/mitchou10/MyHug/commit/c867c758fb89f26c5ac7b16b5637166e66d999bb)), closes [#85](https://github.com/mitchou10/MyHug/issues/85)
+
 ## [0.19.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.18.0...frontend-v0.19.0) (2026-12-07)
 
 
