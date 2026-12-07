@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.23.0...frontend-v0.24.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** preparation of sounds, videos and series ([72338f0](https://github.com/mitchou10/MyHug/commit/72338f0b2ad55aaecd9df2e6084f3da28776a5a2)), closes [#92](https://github.com/mitchou10/MyHug/issues/92)
+
 ## [0.23.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.22.0...frontend-v0.23.0) (2026-12-07)
 
 

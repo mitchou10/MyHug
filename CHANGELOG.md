@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.0](https://github.com/mitchou10/MyHug/compare/v0.38.0...v0.39.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** preparation of sounds, videos and series ([72338f0](https://github.com/mitchou10/MyHug/commit/72338f0b2ad55aaecd9df2e6084f3da28776a5a2)), closes [#92](https://github.com/mitchou10/MyHug/issues/92)
+
 ## [0.38.0](https://github.com/mitchou10/MyHug/compare/v0.37.0...v0.38.0) (2026-12-07)
 
 
