@@ -1,0 +1,254 @@
+fullnameOverride: myhug
+
+global:
+  # One Ingress for the whole application: `/api` goes to the backend, everything else to the frontend.
+  # The real host (and `tls`) belong to the environment file.
+  ingress:
+    enabled: true
+    annotations:
+      # The datasets and the models are sent in parts straight to the object storage (signed addresses), so
+      # the body of a request to the backend stays small.
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+      nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    hosts:
+    - name: "myhug.example.org"
+      paths:
+      - path: "/api"
+        pathType: "Prefix"
+        backend:
+          serviceName: "myhug-backend"
+          portNumber: 8000
+      - path: "/"
+        pathType: "Prefix"
+        backend:
+          serviceName: "myhug-frontend"
+          portNumber: 8080
+
+# The secrets are never in the values: they are created beforehand (Vault, sealed secret...) under these names.
+#   myhug-backend : OIDC_CLIENT_SECRET, WORKER_API_KEY, NOTIFICATION_API_KEYS, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#   myhug-worker  : WORKER_API_KEY
+#   myhug-db-infos: DATABASE_URL (postgresql+asyncpg://...)
+#   myhug-mlflow  : AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#   myhug-db-appuser: username, password (the owner of the database, CNPG `initdb.secret`)
+
+backend:
+  image:
+    registry: "ghcr.io"
+    repository: "mitchou10/myhug-backend"
+    pullPolicy: "IfNotPresent"
+  replicaCount: 2
+  # uvicorn listens on 8000, not on the chart default (8080).
+  containerPort: 8000
+  service:
+    port: 8000
+  # The probes of the chart point at the anchor of the default port: they are declared again with the right one.
+  probes:
+    startupProbe:
+      httpGet:
+        path: "/api/health"
+        port: 8000
+      initialDelaySeconds: 0
+      successThreshold: 1
+      failureThreshold: 10
+      periodSeconds: 10
+      timeoutSeconds: 5
+    readinessProbe:
+      httpGet:
+        path: "/api/health"
+        port: 8000
+      periodSeconds: 10
+      timeoutSeconds: 5
+    livenessProbe:
+      httpGet:
+        path: "/api/health"
+        port: 8000
+      periodSeconds: 20
+      timeoutSeconds: 5
+  serviceAccount:
+    enabled: true
+    create: true
+  envFrom:
+  - secretRef:
+      name: "myhug-backend"
+  - secretRef:
+      name: "myhug-db-infos"
+  env:
+    # Any OIDC provider fits. The environment file gives the issuer and the public addresses.
+    OIDC_CLIENT_ID: "app-backend"
+    AWS_REGION: "us-east-1"
+    AWS_BUCKET: "app"
+    REDIS_URL: "redis://myhug-redis:6379/0"
+    MLFLOW_TRACKING_URI: "http://myhug-mlflow:5000"
+    SESSION_COOKIE_SECURE: "true"
+
+frontend:
+  image:
+    registry: "ghcr.io"
+    repository: "mitchou10/myhug-frontend"
+    pullPolicy: "IfNotPresent"
+  replicaCount: 2
+  service:
+    port: 8080
+  serviceAccount:
+    enabled: true
+    create: true
+  env:
+    BACKEND_URL: "http://myhug-backend:8000"
+
+# Celery worker: no HTTP server, so no probe. It reads the queue in Redis and calls the backend with its key.
+worker:
+  image:
+    registry: "ghcr.io"
+    repository: "mitchou10/myhug-worker"
+    pullPolicy: "IfNotPresent"
+  replicaCount: 1
+  serviceAccount:
+    enabled: true
+    create: true
+  service:
+    enabled: false
+  probes:
+    startupProbe: null
+    readinessProbe: null
+    livenessProbe: null
+  envFrom:
+  - secretRef:
+      name: "myhug-worker"
+  env:
+    REDIS_URL: "redis://myhug-redis:6379/0"
+    BACKEND_URL: "http://myhug-backend:8000"
+
+# The clock of the safety nets of the worker: ONE only, never several (hence no autoscaling, one replica).
+beat:
+  image:
+    registry: "ghcr.io"
+    repository: "mitchou10/myhug-worker"
+    pullPolicy: "IfNotPresent"
+  replicaCount: 1
+  serviceAccount:
+    enabled: true
+    create: true
+  service:
+    enabled: false
+  probes:
+    startupProbe: null
+    readinessProbe: null
+    livenessProbe: null
+  command: ["celery"]
+  args: ["-A", "worker.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+  envFrom:
+  - secretRef:
+      name: "myhug-worker"
+  env:
+    REDIS_URL: "redis://myhug-redis:6379/0"
+    BACKEND_URL: "http://myhug-backend:8000"
+
+# MLflow keeps the versions and the artifacts of the models: community chart, as a dependency. It has no login of its
+# own, so it is never published (no ingress): only the backend calls it. Its state is in the `mlflow` database of the
+# CNPG cluster (made by `cnpg.databases` below) and in the bucket (under `mlflow/`): nothing to keep in a volume.
+# Switched on and off with the tag below (the schema of the chart refuses an `enabled` key).
+tags:
+  mlflow: true
+
+mlflow:
+  fullnameOverride: myhug-mlflow
+  backendStore:
+    databaseMigration: true
+    databaseConnectionCheck: true
+    postgres:
+      enabled: true
+      host: "myhug-pg-cluster-rw"
+      port: 5432
+      database: "mlflow"
+      driver: "psycopg2"
+    existingDatabaseSecret:
+      name: "myhug-db-appuser"
+      usernameKey: "username"
+      passwordKey: "password"
+  # The artifacts go through the server: the clients need no storage keys.
+  artifactRoot:
+    proxiedArtifactStorage: true
+    s3:
+      enabled: true
+      bucket: "app"
+      path: "mlflow"
+      existingSecret:
+        name: "myhug-mlflow"
+        keyOfAccessKeyId: "AWS_ACCESS_KEY_ID"
+        keyOfSecretAccessKey: "AWS_SECRET_ACCESS_KEY"
+  extraArgs:
+    allowedHosts: "myhug-mlflow:5000"
+  extraEnvVars:
+    MLFLOW_S3_ENDPOINT_URL: "http://myhug-rustfs:9000"
+    AWS_DEFAULT_REGION: "us-east-1"
+
+jobs:
+  # Brings the database to the latest migration before the new code serves traffic.
+  migration:
+    hook:
+      enabled: true
+      types:
+      - "post-install"
+      - "post-upgrade"
+      weight: 0
+      deletePolicy: "before-hook-creation,hook-succeeded"
+    image:
+      registry: "ghcr.io"
+      repository: "mitchou10/myhug-backend"
+      pullPolicy: "IfNotPresent"
+    command: ["alembic"]
+    args: ["upgrade", "head"]
+    envFrom:
+    - secretRef:
+        name: "myhug-db-infos"
+    serviceAccount:
+      enabled: true
+      create: true
+    backoffLimit: 2
+    activeDeadlineSeconds: 900
+    resources:
+      limits:
+        cpu: "500m"
+        memory: "256Mi"
+      requests:
+        cpu: "250m"
+        memory: "128Mi"
+
+# Where the jobs wait for a worker. Nothing is lost if it restarts: the backend knows what is left to read.
+redis:
+  enabled: true
+  fullnameOverride: myhug-redis
+  architecture: standalone
+  auth:
+    enabled: false
+
+postgres:
+  enabled: false
+
+# An S3-compatible storage is expected outside the chart in production; RustFS is for tests.
+rustfs:
+  enabled: false
+  fullnameOverride: myhug-rustfs
+
+cnpg:
+  enabled: true
+  fullnameOverride: "myhug-pg-cluster"
+  mode: "standalone"
+  cluster:
+    imageName: "ghcr.io/cloudnative-pg/postgresql:17.7"
+    resources:
+      requests:
+        cpu: "250m"
+        memory: "512Mi"
+      limits:
+        cpu: "500m"
+        memory: "1Gi"
+    initdb:
+      database: "app"
+      owner: "app"
+      secret:
+        name: "myhug-db-appuser"
+  # MLflow's own database, next to the one of the backend (both keep an `alembic_version` table: never the same one).
+  databases:
+  - name: "mlflow"
+    owner: "app"

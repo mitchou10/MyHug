@@ -1,0 +1,23 @@
+{{- if .Values.enabled }}
+{{- if .Values.beat.metrics.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "beat-metrics") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "beat-metrics")) | nindent 4 }}
+  {{- if .Values.beat.metrics.service.labels }}
+    {{- toYaml .Values.beat.metrics.service.labels | nindent 4 }}
+  {{- end }}
+  {{- if .Values.beat.metrics.service.annotations }}
+  annotations: {{- toYaml .Values.beat.metrics.service.annotations | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.beat.metrics.service.type | default "ClusterIP" }}
+  ports:
+  - port: {{ .Values.beat.metrics.service.port }}
+    targetPort: {{ .Values.beat.metrics.service.targetPort }}
+    protocol: TCP
+    name: {{ .Values.beat.metrics.service.portName | default "metrics" }}
+  selector: {{- include "helper.selectorLabels" (dict "root" . "componentName" "beat") | nindent 4 }}
+{{- end }}
+{{- end }}

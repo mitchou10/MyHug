@@ -1,0 +1,12 @@
+{{- /*
+Values validation only - this template intentionally renders no resource. It exists so
+for combinations where the workload templates themselves would render nothing (e.g. an unknown
+`deploymentType`, which would otherwise silently produce a release with no workload at all).
+Add one `include` line per component when you add components to this chart.
+*/ -}}
+{{- if .Values.enabled }}
+{{- include "helper.component.validate" (dict "name" "backend" "component" .Values.backend) }}
+{{- include "helper.component.validate" (dict "name" "frontend" "component" .Values.frontend) }}
+{{- include "helper.component.validate" (dict "name" "worker" "component" .Values.worker) }}
+{{- include "helper.component.validate" (dict "name" "beat" "component" .Values.beat) }}
+{{- end }}

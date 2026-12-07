@@ -1,0 +1,18 @@
+{{- if .Values.enabled }}
+{{- if eq .Values.beat.deploymentType "DaemonSet" }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "beat") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "beat")) | nindent 4 }}
+spec:
+  revisionHistoryLimit: {{ .Values.beat.revisionHistoryLimit | default 10 }}
+  selector:
+    matchLabels: {{- include "helper.selectorLabels" (dict "root" . "componentName" "beat") | nindent 6 }}
+  {{- with .Values.beat.updateStrategy }}
+  updateStrategy: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  template:
+    {{- include "helper.component.podTemplate" (dict "root" . "name" "beat" "component" .Values.beat) | nindent 4 }}
+{{- end }}
+{{- end }}

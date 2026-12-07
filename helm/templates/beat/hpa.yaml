@@ -1,0 +1,36 @@
+{{- if .Values.enabled }}
+{{- /* DaemonSet is excluded on purpose: it has no scale subresource, so an HPA targeting one is
+rejected by the API server. `helper.component.validate` already fails on that combination - this
+guard just keeps the template honest if the validation is ever relaxed. */ -}}
+{{- if and .Values.beat.autoscaling.enabled (ne .Values.beat.deploymentType "DaemonSet") }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "beat") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "beat")) | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: {{ .Values.beat.deploymentType }}
+    name: {{ include "helper.componentFullname" (dict "root" . "componentName" "beat") }}
+  minReplicas: {{ .Values.beat.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.beat.autoscaling.maxReplicas }}
+  metrics:
+  {{- if .Values.beat.autoscaling.targetCPUUtilizationPercentage }}
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: {{ .Values.beat.autoscaling.targetCPUUtilizationPercentage }}
+  {{- end }}
+  {{- if .Values.beat.autoscaling.targetMemoryUtilizationPercentage }}
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: {{ .Values.beat.autoscaling.targetMemoryUtilizationPercentage }}
+  {{- end }}
+{{- end }}
+{{- end }}
