@@ -560,7 +560,11 @@
           "answer": "Answer",
           "add": "Add a question",
           "hint": "Write as many questions as you need about the image."
-        }
+        },
+        "multiple": "An image may have several labels",
+        "single": "Choose the label of the image.",
+        "alt": "Image {{path}}",
+        "several": "Choose every label that applies."
       },
       "multiLabel": {
         "title": "Several labels per item",

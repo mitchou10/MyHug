@@ -15,18 +15,22 @@ import type { LabelDef } from './store'
 const TEXT_TYPES: ApiTaskType[] = ['classification', 'ner', 'qa']
 /** What a table can also be asked: a label or a number for each row. */
 const TABLE_TYPES: ApiTaskType[] = ['row_label', 'regression', 'cell_review', 'column_schema']
+/** And an image: labels, descriptions or questions. */
+const IMAGE_TYPES: ApiTaskType[] = ['image_classification', 'image_caption', 'image_vqa']
 
 /** Makes a task on a dataset of the API: its kind, a name, the column that holds the text, and the labels (none for questions). */
-export function NewTaskDialog({ dataset, columns, tabular = false, open, onOpenChange }: { dataset: string; columns: string[]; tabular?: boolean; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function NewTaskDialog({ dataset, columns, tabular = false, image = false, open, onOpenChange }: { dataset: string; columns: string[]; tabular?: boolean; image?: boolean; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation()
   const create = useCreateTask(dataset)
   const [name, setName] = useState('')
   const [column, setColumn] = useState('')
   const [labels, setLabels] = useState<LabelDef[]>([])
-  const [type, setType] = useState<ApiTaskType>(tabular ? 'row_label' : 'classification')
+  const first: ApiTaskType = image ? 'image_classification' : tabular ? 'row_label' : 'classification'
+  const [type, setType] = useState<ApiTaskType>(first)
+  const [multiple, setMultiple] = useState(false)
   const [scale, setScale] = useState(emptyScale)
-  const types = tabular ? [...TABLE_TYPES, ...TEXT_TYPES] : TEXT_TYPES
-  const needsLabels = type !== 'qa' && type !== 'regression'
+  const types = image ? IMAGE_TYPES : tabular ? [...TABLE_TYPES, ...TEXT_TYPES] : TEXT_TYPES
+  const needsLabels = !['qa', 'regression', 'image_caption', 'image_vqa'].includes(type)
   /** Two labels to choose from; one when they are what to look for (entities, problems, roles). */
   const minLabels = ['ner', 'cell_review', 'column_schema'].includes(type) ? 1 : 2
   const textColumn = column || (columns.includes('text') ? 'text' : (columns[0] ?? ''))
@@ -35,10 +39,10 @@ export function NewTaskDialog({ dataset, columns, tabular = false, open, onOpenC
   const submit = () =>
     create.mutate(
       {
-        name: name.trim(), type, textColumn: hasNoText(type) ? undefined : textColumn, scale: type === 'regression' ? toScale(scale) : undefined,
+        name: name.trim(), type, multiple: type === 'image_classification' && multiple, textColumn: hasNoText(type) ? undefined : textColumn, scale: type === 'regression' ? toScale(scale) : undefined,
         labels: !needsLabels ? [] : labels.map((l) => ({ name: l.name.trim(), description: l.description.trim(), kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples })),
       },
-      { onSuccess: () => { setName(''); setColumn(''); setLabels([]); setScale(emptyScale); setType(tabular ? 'row_label' : 'classification'); onOpenChange(false) } },
+      { onSuccess: () => { setName(''); setColumn(''); setLabels([]); setScale(emptyScale); setType(first); setMultiple(false); onOpenChange(false) } },
     )
 
   return (
@@ -72,7 +76,8 @@ export function NewTaskDialog({ dataset, columns, tabular = false, open, onOpenC
             </select>
             <p className="text-xs text-muted-foreground">{t('datasets.annotation.api.textColumnHint')}</p>
           </div>}
-          {type === 'regression' ? <ScaleForm value={scale} onChange={setScale} /> : type === 'qa' ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : <LabelsEditor key={type} labels={labels} onChange={setLabels} showKind={type === 'ner'} min={minLabels} />}
+          {type === 'image_classification' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} />{t('datasets.annotation.image.multiple')}</label>}
+          {['image_caption', 'image_vqa'].includes(type) ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : type === 'regression' ? <ScaleForm value={scale} onChange={setScale} /> : type === 'qa' ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : <LabelsEditor key={type} labels={labels} onChange={setLabels} showKind={type === 'ner'} min={minLabels} />}
         </div>
         <ErrorNotice error={create.error} />
         <DialogFooter>

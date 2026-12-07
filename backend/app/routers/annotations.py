@@ -44,6 +44,7 @@ async def create_task(owner: str, name: str, data: TaskIn, actor: ActorDep, serv
         text_column=data.text_column,
         labels=[label.to_input() for label in data.labels],
         scale=data.scale.to_input() if data.scale else None,
+        multiple=data.multiple,
     )
     return TaskOut.from_view(view)
 
@@ -150,6 +151,8 @@ async def put_answer(
         pairs=AnswerOut.pair_inputs(data.pairs),
         cells=AnswerOut.cell_inputs(data.cells),
         value=Decimal(str(data.value)) if data.value is not None else None,
+        labels=data.labels,
+        captions=data.captions,
     )
     view = await service.answer(
         actor,

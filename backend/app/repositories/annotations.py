@@ -6,10 +6,12 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.models import (
     Annotation,
     AnnotationCell,
+    AnnotationChoice,
     AnnotationLabel,
     AnnotationSpan,
     AnnotationTask,
     ColumnAnnotation,
+    ImageCaption,
     QaPair,
     QaSource,
 )
@@ -82,8 +84,14 @@ class AnnotationRepository(Repository):
             .where(ColumnAnnotation.task_id == task_id, ColumnAnnotation.role_label_id.is_not(None))
             .group_by(ColumnAnnotation.role_label_id)
         )
+        several = await self._db.execute(
+            select(AnnotationChoice.label_id, func.count(func.distinct(AnnotationChoice.annotation_id)))
+            .join(Annotation, Annotation.id == AnnotationChoice.annotation_id)
+            .where(Annotation.task_id == task_id)
+            .group_by(AnnotationChoice.label_id)
+        )
         usage: dict[uuid.UUID, int] = {}
-        for label_id, count in [*chosen.all(), *marked.all(), *flagged.all(), *roles.all()]:
+        for label_id, count in [*chosen.all(), *marked.all(), *flagged.all(), *roles.all(), *several.all()]:
             if label_id is not None:
                 usage[label_id] = usage.get(label_id, 0) + count
         return usage
@@ -213,6 +221,41 @@ class AnnotationRepository(Repository):
                 source.pair_id = pair.id
                 self._db.add(source)
         await self._db.flush()
+
+    async def replace_image_content(
+        self, annotation_id: uuid.UUID, choices: list[AnnotationChoice], captions: list[ImageCaption]
+    ) -> None:
+        """What the answer to an image holds besides a single label: several labels, several descriptions."""
+        await self._db.execute(delete(AnnotationChoice).where(AnnotationChoice.annotation_id == annotation_id))
+        await self._db.execute(delete(ImageCaption).where(ImageCaption.annotation_id == annotation_id))
+        for item in (*choices, *captions):
+            item.annotation_id = annotation_id
+            self._db.add(item)
+        await self._db.flush()
+
+    async def choices_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[AnnotationChoice]]:
+        found: dict[uuid.UUID, list[AnnotationChoice]] = {}
+        if annotation_ids:
+            result = await self._db.execute(
+                select(AnnotationChoice)
+                .where(AnnotationChoice.annotation_id.in_(annotation_ids))
+                .order_by(AnnotationChoice.position)
+            )
+            for choice in result.scalars():
+                found.setdefault(choice.annotation_id, []).append(choice)
+        return found
+
+    async def captions_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[ImageCaption]]:
+        found: dict[uuid.UUID, list[ImageCaption]] = {}
+        if annotation_ids:
+            result = await self._db.execute(
+                select(ImageCaption)
+                .where(ImageCaption.annotation_id.in_(annotation_ids))
+                .order_by(ImageCaption.position)
+            )
+            for caption in result.scalars():
+                found.setdefault(caption.annotation_id, []).append(caption)
+        return found
 
     async def spans_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[AnnotationSpan]]:
         found: dict[uuid.UUID, list[AnnotationSpan]] = {}

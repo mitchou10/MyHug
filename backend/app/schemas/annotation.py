@@ -98,10 +98,22 @@ class TaskIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Name
-    type: Literal["classification", "ner", "qa", "row_label", "regression", "cell_review", "column_schema"] = Field(
+    type: Literal[
+        "classification",
+        "ner",
+        "qa",
+        "row_label",
+        "regression",
+        "cell_review",
+        "column_schema",
+        "image_classification",
+        "image_caption",
+        "image_vqa",
+    ] = Field(
         description="The kind of answer: a label, passages marked with labels, questions with their answers, a label "
-        "for a whole row of a table, or a number. Others will come."
+        "for a whole row of a table, a number, or, on images, labels, descriptions or questions. Others will come."
     )
+    multiple: bool = Field(False, description="A classification of images only: an image may have several labels")
     text_column: str | None = Field(
         None,
         min_length=1,
@@ -202,6 +214,12 @@ class AnswerIn(BaseModel):
     spans: list[SpanIn] | None = Field(None, max_length=500)
     pairs: list[PairIn] | None = Field(None, max_length=50)
     cells: list[CellIn] | None = Field(None, max_length=1000, description="A review of cells: the cells flagged")
+    labels: list[uuid.UUID] | None = Field(
+        None, max_length=200, description="A classification of images that allows several labels"
+    )
+    captions: list[Annotated[str, Field(max_length=2000)]] | None = Field(
+        None, max_length=10, description="The descriptions of an image"
+    )
     status: Literal["draft", "submitted"] = "submitted"
     proposal_id: uuid.UUID | None = Field(
         None,
@@ -342,6 +360,9 @@ class AnswerOut(BaseModel):
     # A review of cells: the cells flagged in the row, and the corrected values that break the formats of their column.
     cells: list[CellOut]
     cell_warnings: list[CellWarningOut]
+    # An image: the labels (several allowed) and the descriptions.
+    labels: list[uuid.UUID]
+    captions: list[str]
 
     @classmethod
     def of(cls, view: AnswerView) -> "AnswerOut":
@@ -396,6 +417,8 @@ class AnswerOut(BaseModel):
             cell_warnings=[
                 CellWarningOut(column=w.column, value=w.value, formats=w.formats) for w in view.cell_warnings
             ],
+            labels=[c.label_id for c in view.choices],
+            captions=[c.text for c in view.captions],
         )
 
     @staticmethod
@@ -424,6 +447,15 @@ class AnswerOut(BaseModel):
         ]
 
 
+class ImageOut(BaseModel):
+    """The image of a row of a task on images."""
+
+    path: str = Field(description="Its path in the dataset")
+    url: str = Field(description="Where to fetch it: the API answers with a redirection to a signed address")
+    width: int | None = Field(description="In pixels; none for a file that is not a readable PNG, JPEG or WebP")
+    height: int | None
+
+
 class RowOut(BaseModel):
     row_index: int
     # The text to annotate. Empty for a table: it has its `values` instead.
@@ -433,6 +465,8 @@ class RowOut(BaseModel):
     mine: AnswerOut | None
     # What a model proposed, when I have neither answered nor decided on it yet.
     proposal: ProposalOut | None
+    # A task on images: the image of the row.
+    image: ImageOut | None
 
 
 class RowsOut(BaseModel):
@@ -457,6 +491,9 @@ class RowsOut(BaseModel):
                     values=r.values,
                     mine=AnswerOut.of(r.mine) if r.mine else None,
                     proposal=ProposalOut.of(r.proposal) if r.proposal else None,
+                    image=ImageOut(path=r.image.path, url=r.image.url, width=r.image.width, height=r.image.height)
+                    if r.image
+                    else None,
                 )
                 for r in page.rows
             ],

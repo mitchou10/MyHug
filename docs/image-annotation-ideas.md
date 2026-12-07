@@ -202,6 +202,11 @@ qui permet de dessiner sans charger l'image côté serveur.
 
 Les exports convertissent les coordonnées normalisées en pixels avec la largeur et la hauteur de l'image.
 
+> **Réalisé (#89)** : `image_classification` (une ou plusieurs étiquettes, table `annotation_choices`),
+> `image_caption` (table `image_captions`) et `image_vqa` (réutilise `qa_pairs`). Les lignes d'un jeu d'images
+> sont ses fichiers image (triés par chemin, répartis par split) ; la taille est lue dans l'en-tête du fichier
+> (PNG, JPEG, WebP) au premier accès. Limite : pas encore de pré-annotation pour les images.
+
 ## 5. Assistance par un modèle (plus tard)
 
 Prévue dans le modèle de données (`annotations.source = 'model'`), pas dans l'interface. Les outils d'image qui y gagnent

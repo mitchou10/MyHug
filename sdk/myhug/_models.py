@@ -59,6 +59,30 @@ class Reason(RootModel[str]):
     root: Annotated[str, Field(max_length=2000, title="Reason")]
 
 
+class Labels(RootModel[list[UUID]]):
+    root: Annotated[
+        list[UUID],
+        Field(
+            description="A classification of images that allows several labels",
+            max_length=200,
+            title="Labels",
+        ),
+    ]
+
+
+class Caption(RootModel[str]):
+    root: Annotated[str, Field(max_length=2000)]
+
+
+class Captions(RootModel[list[Caption]]):
+    root: Annotated[
+        list[Caption],
+        Field(
+            description="The descriptions of an image", max_length=10, title="Captions"
+        ),
+    ]
+
+
 class Status(StrEnum):
     draft = "draft"
     submitted = "submitted"
@@ -823,6 +847,25 @@ class HardwareOut(BaseModel):
 
 class HealthOut(BaseModel):
     status: Annotated[str, Field(title="Status")]
+
+
+class ImageOut(BaseModel):
+    path: Annotated[str, Field(description="Its path in the dataset", title="Path")]
+    url: Annotated[
+        str,
+        Field(
+            description="Where to fetch it: the API answers with a redirection to a signed address",
+            title="Url",
+        ),
+    ]
+    width: Annotated[
+        int | None,
+        Field(
+            description="In pixels; none for a file that is not a readable PNG, JPEG or WebP",
+            title="Width",
+        ),
+    ]
+    height: Annotated[int | None, Field(title="Height")]
 
 
 class Seconds(RootModel[float]):
@@ -1650,6 +1693,9 @@ class Type(StrEnum):
     regression = "regression"
     cell_review = "cell_review"
     column_schema = "column_schema"
+    image_classification = "image_classification"
+    image_caption = "image_caption"
+    image_vqa = "image_vqa"
 
 
 class TextColumn(RootModel[str]):
@@ -1672,10 +1718,17 @@ class TaskIn(BaseModel):
     type: Annotated[
         Type,
         Field(
-            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, or a number. Others will come.",
+            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions or questions. Others will come.",
             title="Type",
         ),
     ]
+    multiple: Annotated[
+        bool | None,
+        Field(
+            description="A classification of images only: an image may have several labels",
+            title="Multiple",
+        ),
+    ] = False
     text_column: Annotated[
         TextColumn | None,
         Field(
@@ -2161,6 +2214,17 @@ class AnswerIn(BaseModel):
         Cells | None,
         Field(description="A review of cells: the cells flagged", title="Cells"),
     ] = None
+    labels: Annotated[
+        Labels | None,
+        Field(
+            description="A classification of images that allows several labels",
+            title="Labels",
+        ),
+    ] = None
+    captions: Annotated[
+        Captions | None,
+        Field(description="The descriptions of an image", title="Captions"),
+    ] = None
     status: Annotated[Status | None, Field(title="Status")] = Status.submitted
     proposal_id: Annotated[
         UUID | None,
@@ -2192,6 +2256,8 @@ class AnswerOut(BaseModel):
     warnings: Annotated[list[WarningOut], Field(title="Warnings")]
     cells: Annotated[list[CellOut], Field(title="Cells")]
     cell_warnings: Annotated[list[CellWarningOut], Field(title="Cell Warnings")]
+    labels: Annotated[list[UUID], Field(title="Labels")]
+    captions: Annotated[list[str], Field(title="Captions")]
 
 
 class ProposalIn(BaseModel):
@@ -2217,6 +2283,7 @@ class RowOut(BaseModel):
     values: Annotated[list[Any], Field(title="Values")]
     mine: AnswerOut | None
     proposal: ProposalOut | None
+    image: ImageOut | None
 
 
 class AppSchemasAnnotationRowsOut(BaseModel):
