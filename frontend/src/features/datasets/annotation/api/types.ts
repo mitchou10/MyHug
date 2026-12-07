@@ -3,16 +3,18 @@ import type { Scale } from '../store'
 
 /**
  * The kinds of task the API holds: a label per text, passages marked with labels, questions with their answers, and, on a
- * table, a label per row or a number per row.
+ * table, a label per row or a number per row. On images: labels, descriptions or questions about each image.
  */
-export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema'
+export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa'
 
 /** The tasks that read a whole row of a table, not one column of text. */
 export const isTabular = (type: ApiTaskType) => type === 'row_label' || type === 'regression' || type === 'cell_review'
 /** The task that describes the columns of a table: nothing is answered row by row. */
 export const isColumnar = (type: ApiTaskType) => type === 'column_schema'
+/** The tasks on images: one row per image of the dataset, nothing drawn on it. */
+export const isImage = (type: ApiTaskType) => type === 'image_classification' || type === 'image_caption' || type === 'image_vqa'
 /** The tasks that have no column of text to read. */
-export const hasNoText = (type: ApiTaskType) => isTabular(type) || isColumnar(type)
+export const hasNoText = (type: ApiTaskType) => isTabular(type) || isColumnar(type) || isImage(type)
 
 /**
  * A label of a task. `kind`, `valueType`, `formats` and `examples` are for the extraction of entities only (the server gives
@@ -40,6 +42,8 @@ export interface ApiTask {
   textColumn: string
   /** A regression: the numbers that may be given. */
   scale: Scale | null
+  /** A classification of images: an image may have several labels. */
+  multiple: boolean
   labels: ApiLabel[]
   createdByUsername: string
   createdAt: string
@@ -85,6 +89,9 @@ export interface ApiAnswer {
   warnings: ApiWarning[]
   cells: ApiCell[]
   cellWarnings: ApiCellWarning[]
+  /** An image: its labels (when the task allows several) and its descriptions. */
+  labels: string[]
+  captions: string[]
 }
 
 /**
@@ -94,7 +101,10 @@ export interface ApiAnswer {
 export interface ApiProposal { id: string; runId: string; confidence: number | null; answer: ApiAnswer }
 
 /** A row to annotate: its text, or for a table its cells (in the order of the columns of the page). */
-export interface ApiRow { rowIndex: number; text: string; values: unknown[]; mine: ApiAnswer | null; proposal: ApiProposal | null }
+export interface ApiRow { rowIndex: number; text: string; values: unknown[]; mine: ApiAnswer | null; proposal: ApiProposal | null; image: ApiImage | null }
+
+/** The image of a row: where to fetch it, and its size in pixels (none when the file is not a readable PNG, JPEG or WebP). */
+export interface ApiImage { path: string; url: string; width: number | null; height: number | null }
 export interface ApiRows { split: string; splits: string[]; total: number; columns: string[]; rows: ApiRow[] }
 
 export interface ApiProgress {

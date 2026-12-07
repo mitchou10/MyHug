@@ -27,6 +27,7 @@ export const toTask = (wire: WireTask): ApiTask => ({
   status: wire.status as ApiTask['status'],
   textColumn: String((wire.config as { text_column?: unknown }).text_column ?? ''),
   scale: scaleOf(wire.config as Record<string, unknown>),
+  multiple: Boolean((wire.config as { multiple?: unknown }).multiple),
   labels: wire.labels.map(toLabel).sort((a, b) => a.position - b.position),
   createdByUsername: wire.created_by_username,
   createdAt: wire.created_at,
@@ -51,6 +52,8 @@ export const toAnswer = (wire: WireAnswer): ApiAnswer => ({
   warnings: wire.warnings.map((w) => ({ labelId: w.label_id, start: w.start, end: w.end, value: w.value, message: w.message })),
   cells: wire.cells.map((c) => ({ column: c.column, position: c.position, issueLabelId: c.issue_label_id, originalValue: c.original_value, correctedValue: c.corrected_value, reason: c.reason })),
   cellWarnings: wire.cell_warnings.map((w) => ({ column: w.column, value: w.value, formats: w.formats })),
+  labels: wire.labels,
+  captions: wire.captions,
 })
 
 /** A proposal as an answer to start a form from: the passages have no copy of their text here, the form does not need it. */
@@ -70,6 +73,8 @@ export const toProposal = (wire: WireProposal): ApiProposal => {
       warnings: [],
       cells: (p.cells ?? []).map((c, i) => ({ column: c.column, position: i, issueLabelId: c.issue_label_id, originalValue: null, correctedValue: c.corrected_value ?? null, reason: c.reason ?? null })),
       cellWarnings: [],
+      labels: [],
+      captions: [],
     },
   }
 }
@@ -90,7 +95,7 @@ export const toRows = (wire: WireRows): ApiRows => ({
   splits: wire.splits,
   total: wire.total,
   columns: wire.columns,
-  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, values: r.values, mine: r.mine && toAnswer(r.mine), proposal: r.proposal && toProposal(r.proposal) })),
+  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, values: r.values, mine: r.mine && toAnswer(r.mine), proposal: r.proposal && toProposal(r.proposal), image: r.image })),
 })
 
 export const toProgress = (wire: WireProgress): ApiProgress => ({

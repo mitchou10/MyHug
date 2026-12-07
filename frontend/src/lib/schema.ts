@@ -1487,6 +1487,16 @@ export interface components {
              */
             cells?: components["schemas"]["CellIn"][] | null;
             /**
+             * Labels
+             * @description A classification of images that allows several labels
+             */
+            labels?: string[] | null;
+            /**
+             * Captions
+             * @description The descriptions of an image
+             */
+            captions?: string[] | null;
+            /**
              * Status
              * @default submitted
              * @enum {string}
@@ -1543,6 +1553,10 @@ export interface components {
             cells: components["schemas"]["CellOut"][];
             /** Cell Warnings */
             cell_warnings: components["schemas"]["CellWarningOut"][];
+            /** Labels */
+            labels: string[];
+            /** Captions */
+            captions: string[];
         };
         /**
          * ApiIn
@@ -2655,6 +2669,29 @@ export interface components {
             status: string;
         };
         /**
+         * ImageOut
+         * @description The image of a row of a task on images.
+         */
+        ImageOut: {
+            /**
+             * Path
+             * @description Its path in the dataset
+             */
+            path: string;
+            /**
+             * Url
+             * @description Where to fetch it: the API answers with a redirection to a signed address
+             */
+            url: string;
+            /**
+             * Width
+             * @description In pixels; none for a file that is not a readable PNG, JPEG or WebP
+             */
+            width: number | null;
+            /** Height */
+            height: number | null;
+        };
+        /**
          * InferenceIn
          * @description How the predictions were made: how long it took, and on what.
          */
@@ -3468,6 +3505,7 @@ export interface components {
             values: unknown[];
             mine: components["schemas"]["AnswerOut"] | null;
             proposal: components["schemas"]["ProposalOut"] | null;
+            image: components["schemas"]["ImageOut"] | null;
         };
         /** RunIn */
         RunIn: {
@@ -3771,10 +3809,16 @@ export interface components {
             name: string;
             /**
              * Type
-             * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, or a number. Others will come.
+             * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions or questions. Others will come.
              * @enum {string}
              */
-            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema";
+            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa";
+            /**
+             * Multiple
+             * @description A classification of images only: an image may have several labels
+             * @default false
+             */
+            multiple: boolean;
             /**
              * Text Column
              * @description The column that holds the text to annotate. Required for a text, none for a table.

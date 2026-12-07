@@ -14,11 +14,13 @@ const fail = (status: number, detail: string) => new Reply(status, { detail })
 const TEXTUAL = ['classification', 'ner', 'qa']
 const TABULAR = ['row_label', 'regression', 'cell_review']
 const COLUMNAR = ['column_schema']
+const IMAGES = ['image_classification', 'image_caption', 'image_vqa']
 
 /** What a task keeps besides its labels: the column of its text, or the scale of a regression. */
 const configOf = (task: SeedTask): Record<string, unknown> =>
   task.type === 'regression' ? { step: 1, unit: null, min_label: null, max_label: null, ...task.scale }
-    : [...TABULAR, ...COLUMNAR].includes(task.type ?? '') ? {} : { text_column: task.textColumn ?? 'text' }
+    : task.type === 'image_classification' ? { multiple: task.multiple ?? false }
+      : [...TABULAR, ...COLUMNAR, ...IMAGES].includes(task.type ?? '') ? {} : { text_column: task.textColumn ?? 'text' }
 
 const scaleError = (s: { min?: unknown; max?: unknown; step?: unknown } | undefined) =>
   !s || typeof s.min !== 'number' || typeof s.max !== 'number' || s.min >= s.max || ((s.step ?? 1) as number) <= 0 ? 'The scale is not valid' : null
@@ -72,7 +74,9 @@ export interface SeedDataset {
 export interface SeedTask {
   dataset: string
   name: string
-  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema'
+  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa'
+  /** A classification of images: an image may have several labels. */
+  multiple?: boolean
   /** A regression: the numbers that may be given. */
   scale?: { min: number; max: number; step?: number; unit?: string }
   labels?: string[]
@@ -230,13 +234,16 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (rest === '/tasks' && method === 'POST') {
         if (!canEdit(s)) return fail(403, 'You cannot change this dataset')
         const data = body()
+        if (IMAGES.includes(data.type) && s.wire.modality !== 'image') return fail(422, 'A task on images needs a dataset of images')
+        if (!IMAGES.includes(data.type) && s.wire.modality === 'image') return fail(422, 'A dataset of images is annotated with tasks on images')
         if (TEXTUAL.includes(data.type) && !s.wire.columns!.some((c) => c.name === data.text_column)) return fail(422, `The dataset has no column '${data.text_column}'`)
-        if (![...TEXTUAL, ...TABULAR, ...COLUMNAR].includes(data.type)) return fail(422, 'Unknown kind of task')
-        if (['qa', 'regression'].includes(data.type) && data.labels?.length) return fail(422, 'A task of this kind has no labels')
-        if (['row_label', 'cell_review', 'column_schema'].includes(data.type) && !data.labels?.length) return fail(422, 'A task of this kind needs labels')
-        if ([...TABULAR, ...COLUMNAR].includes(data.type) && data.text_column) return fail(422, 'A task on a table has no text column')
+        if (![...TEXTUAL, ...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type)) return fail(422, 'Unknown kind of task')
+        if (['qa', 'regression', 'image_caption', 'image_vqa'].includes(data.type) && data.labels?.length) return fail(422, 'A task of this kind has no labels')
+        if (['row_label', 'cell_review', 'column_schema', 'image_classification'].includes(data.type) && !data.labels?.length) return fail(422, 'A task of this kind needs labels')
+        if (data.multiple && data.type !== 'image_classification') return fail(422, 'Only a classification of images can allow several labels')
+        if ([...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type) && data.text_column) return fail(422, 'A task on a table has no text column')
         if (data.type === 'regression' && scaleError(data.scale)) return fail(422, 'The scale is not valid')
-        const wire = api.addTask({ dataset: `${s.wire.owner}/${s.wire.name}`, name: data.name, type: data.type, textColumn: data.text_column, scale: data.scale && { ...data.scale, min_label: data.scale.min_label ?? null, max_label: data.scale.max_label ?? null }, labels: [], createdBy: user.username })
+        const wire = api.addTask({ dataset: `${s.wire.owner}/${s.wire.name}`, name: data.name, type: data.type, textColumn: data.text_column, multiple: data.multiple, scale: data.scale && { ...data.scale, min_label: data.scale.min_label ?? null, max_label: data.scale.max_label ?? null }, labels: [], createdBy: user.username })
         const task = stored.find((t) => t.wire.id === wire.id)!
         task.wire.labels = (data.labels as (Partial<WireLabel> & { name: string })[]).map((l, position) => labelOf(uuid(), position, l))
         return new Reply(201, taskView(task))
@@ -273,7 +280,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         split: proposal.split, row_index: proposal.row_index, status: 'submitted', source: 'human', origin: 'model_accepted', proposal_id: proposal.id, label_id: p.label_id ?? null, reason: p.reason ?? null, value: p.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(owner.answers.size).padStart(2, '0')}Z`,
         spans: (p.spans ?? []).map((x) => ({ label_id: x.label_id, start: x.start, end: x.end, text: '', value: x.value ?? null, reason: x.reason ?? null })),
         pairs: (p.pairs ?? []).map((x) => ({ question: x.question, answer: x.answer ?? '', answer_span: x.answer_span ?? null, sources: [], reason: x.reason ?? null })),
-        warnings: [], cells: (p.cells ?? []).map((x, i) => ({ column: x.column, position: i, issue_label_id: x.issue_label_id, original_value: null, corrected_value: x.corrected_value ?? null, reason: x.reason ?? null })), cell_warnings: [],
+        warnings: [], cells: (p.cells ?? []).map((x, i) => ({ column: x.column, position: i, issue_label_id: x.issue_label_id, original_value: null, corrected_value: x.corrected_value ?? null, reason: x.reason ?? null })), cell_warnings: [], labels: [], captions: [],
       }
       owner.answers.set(`${proposal.split}/${proposal.row_index}`, answer)
       decide(owner, proposal, 'accepted', 0, data.decision_ms ?? null)
@@ -420,6 +427,15 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       const limit = Number(params.get('limit') ?? 20)
       const offset = Number(params.get('offset') ?? 0)
       const all = dataset.rows[split] ?? []
+      if (IMAGES.includes(task.wire.type)) {
+        if (params.get('filter') && params.get('filter') !== 'all') return fail(422, 'Only the rows of a table can be filtered and sorted')
+        const [owner, name] = task.wire.dataset.split('/')
+        const rows = all.slice(offset, offset + limit).map((row, i) => ({
+          row_index: offset + i, text: '', values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: null,
+          image: { path: String(row[0]), url: `/api/datasets/${owner}/${name}/files/${row[0]}?version=1`, width: (row[1] as number | undefined) ?? null, height: (row[2] as number | undefined) ?? null },
+        }))
+        return new Reply(200, { split, splits: splitsOf(dataset), total: all.length, columns: [], rows })
+      }
       if (TABULAR.includes(task.wire.type)) {
         if (limit > 200) return fail(422, 'A window has at most 200 rows')
         const filter = params.get('filter') === 'flagged' ? (task.wire.type === 'cell_review' ? 'done' : 'invalid') : (params.get('filter') ?? 'all')
@@ -440,11 +456,11 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
           })
           picked = [...present, ...picked.filter((p) => missing(p.row[c]))]
         }
-        const rows = picked.slice(offset, offset + limit).map((p) => ({ row_index: p.index, text: '', values: p.row, mine: task.answers.get(`${split}/${p.index}`) ?? null, proposal: proposalOf(task, split, p.index) }))
+        const rows = picked.slice(offset, offset + limit).map((p) => ({ row_index: p.index, text: '', values: p.row, mine: task.answers.get(`${split}/${p.index}`) ?? null, proposal: proposalOf(task, split, p.index), image: null }))
         return new Reply(200, { split, splits: splitsOf(dataset), total: picked.length, columns, rows })
       }
       if (params.get('filter') && params.get('filter') !== 'all') return fail(422, 'Only the rows of a table can be filtered and sorted')
-      const rows = all.slice(offset, offset + limit).map((row, i) => ({ row_index: offset + i, text: textOf(task, dataset, row), values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: proposalOf(task, split, offset + i) }))
+      const rows = all.slice(offset, offset + limit).map((row, i) => ({ row_index: offset + i, text: textOf(task, dataset, row), values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: proposalOf(task, split, offset + i), image: null }))
       return new Reply(200, { split, splits: splitsOf(dataset), total: all.length, columns: [], rows })
     }
 
@@ -459,7 +475,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       const text = TABULAR.includes(task.wire.type) ? '' : textOf(task, dataset, rowCells)
       const type = task.wire.type
       if (data.label_id && !task.wire.labels.some((l) => l.id === data.label_id)) return fail(422, 'This label does not exist')
-      if (!['classification', 'row_label'].includes(type) && data.label_id) return fail(422, 'This task has no single label')
+      if (!['classification', 'row_label', 'image_classification'].includes(type) && data.label_id) return fail(422, 'This task has no single label')
       if (type !== 'regression' && data.value !== undefined && data.value !== null) return fail(422, 'Only a regression is answered with a number')
       if (type === 'regression') {
         const { min, max } = task.wire.config as { min: number; max: number }
@@ -468,7 +484,9 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       }
       if (type !== 'ner' && data.spans) return fail(422, 'This task has no spans')
       if (type !== 'cell_review' && data.cells) return fail(422, 'Only a review of cells is answered with cells')
-      if (type !== 'qa' && data.pairs) return fail(422, 'This task has no questions')
+      if (!['qa', 'image_vqa'].includes(type) && data.pairs) return fail(422, 'This task has no questions')
+      if (type !== 'image_classification' && data.labels) return fail(422, 'Only an answer on an image holds several labels')
+      if (type !== 'image_caption' && data.captions) return fail(422, 'Only an answer on an image holds descriptions')
       const inText = (r: { start: number; end: number }) => Number.isInteger(r.start) && Number.isInteger(r.end) && r.start >= 0 && r.end > r.start && r.end <= text.length
       const warnings: WireAnswer['warnings'] = []
       const spans: WireAnswer['spans'] = []
@@ -485,6 +503,33 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
           if (spans.some((x) => x.label_id === sp.label_id && x.start === sp.start && x.end === sp.end)) return fail(422, 'A passage has the same label twice')
           spans.push({ label_id: sp.label_id, start: sp.start, end: sp.end, text: text.slice(sp.start, sp.end), value: sp.value ?? null, reason: sp.reason ?? null })
           if (sp.value && !matchesFormats(sp.value, lab.formats, lab.value_type)) warnings.push({ label_id: sp.label_id, start: sp.start, end: sp.end, value: sp.value, message: `The value does not follow ${lab.formats.join(' | ')}` })
+        }
+      }
+      const choices: string[] = []
+      const captions: string[] = []
+      if (type === 'image_classification') {
+        const multiple = Boolean((task.wire.config as { multiple?: boolean }).multiple)
+        if (multiple && data.label_id) return fail(422, 'This task allows several labels: send `labels`')
+        if (!multiple && data.labels) return fail(422, 'This task takes one label: send `label_id`')
+        const given = [...new Set((data.labels ?? []) as string[])]
+        if (given.some((id) => !task.wire.labels.some((l) => l.id === id))) return fail(422, 'This label does not exist')
+        if (multiple && !given.length && (data.status ?? 'submitted') === 'submitted') return fail(422, 'A submitted answer needs at least one label')
+        if (!multiple && !data.label_id && (data.status ?? 'submitted') === 'submitted') return fail(422, 'A submitted answer needs a label')
+        choices.push(...given)
+      }
+      if (type === 'image_caption') {
+        const given = ((data.captions ?? []) as string[]).map((c) => c.trim()).filter(Boolean)
+        if (!given.length && (data.status ?? 'submitted') === 'submitted') return fail(422, 'Describe the image')
+        if (given.length > 10) return fail(422, 'An image has at most 10 descriptions')
+        captions.push(...given)
+      }
+      if (type === 'image_vqa') {
+        const given = (data.pairs ?? []) as { question: string; answer?: string }[]
+        if (!given.length) return fail(422, 'Ask at least one question')
+        for (const p of given) {
+          if (!p.question.trim()) return fail(422, 'A question cannot be empty')
+          if (!(p.answer ?? '').trim()) return fail(422, 'A question needs an answer')
+          pairs.push({ question: p.question.trim(), answer: (p.answer ?? '').trim(), answer_span: null, sources: [], reason: null })
         }
       }
       if (type === 'qa') {
@@ -517,7 +562,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (['classification', 'row_label'].includes(type) && !data.label_id && (data.status ?? 'submitted') === 'submitted') return fail(422, 'An answer needs a label')
       const answer: WireAnswer = {
         split: decodeURIComponent(annotation[1]), row_index: Number(annotation[2]), status: data.status ?? 'submitted', source: 'human', origin: 'human', proposal_id: null, label_id: data.label_id ?? null,
-        reason: data.reason ?? null, value: data.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`, spans, pairs, warnings, cells, cell_warnings: cellWarnings,
+        reason: data.reason ?? null, value: data.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`, spans, pairs, warnings, cells, cell_warnings: cellWarnings, labels: choices, captions,
       }
       const linked = data.proposal_id ? task.proposals.find((p) => p.id === data.proposal_id && `${p.split}/${p.row_index}` === key) : undefined
       if (data.proposal_id && !linked) return fail(404, 'This proposal does not exist')

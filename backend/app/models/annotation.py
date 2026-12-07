@@ -280,3 +280,28 @@ class ColumnAnnotation(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class AnnotationChoice(Base):
+    """A label chosen for an image that may have several (multi-label classification). A single label stays in
+    `annotations.label_id`, as for a text: only a task that allows several uses this table."""
+
+    __tablename__ = "annotation_choices"
+    __table_args__ = (UniqueConstraint("annotation_id", "label_id", name="uq_annotation_choices_label"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    annotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"), index=True)
+    label_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_labels.id"))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ImageCaption(Base):
+    """A description of an image, in the annotator's own words. An answer holds one or several, in order."""
+
+    __tablename__ = "image_captions"
+    __table_args__ = (UniqueConstraint("annotation_id", "position", name="uq_image_captions_position"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    annotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)

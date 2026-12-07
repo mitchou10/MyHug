@@ -2,10 +2,12 @@ from app.models.access_token import AccessToken
 from app.models.annotation import (
     Annotation,
     AnnotationCell,
+    AnnotationChoice,
     AnnotationLabel,
     AnnotationSpan,
     AnnotationTask,
     ColumnAnnotation,
+    ImageCaption,
     QaPair,
     QaSource,
 )
@@ -35,6 +37,7 @@ __all__ = [
     "AccessToken",
     "Annotation",
     "AnnotationCell",
+    "AnnotationChoice",
     "AnnotationLabel",
     "AnnotationSpan",
     "AnnotationTask",
@@ -54,6 +57,7 @@ __all__ = [
     "FeedbackMessage",
     "FeedbackStatus",
     "FeedbackType",
+    "ImageCaption",
     "Model",
     "ModelEndpoint",
     "ModelEvaluation",

@@ -29,6 +29,7 @@ from app.services.dataset_uploads import DatasetUploadService
 from app.services.dataset_versions import DatasetVersionService
 from app.services.datasets import DatasetService
 from app.services.evaluation_processing import EvaluationProcessing
+from app.services.image_files import ImageFiles
 from app.services.model_access import ModelAccess
 from app.services.model_code import ModelCodeResolution
 from app.services.model_evaluations import ModelEvaluationService
@@ -84,6 +85,7 @@ def build_annotations(db: AsyncSession, store: ObjectStore) -> AnnotationService
         versions,
         build_dataset_versions(db, store, NoJobs()),
         PreannotationRepository(db),
+        ImageFiles(versions, store),
         max_tasks=settings.ANNOTATION_TASKS_MAX,
     )
 
