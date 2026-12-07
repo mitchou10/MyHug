@@ -115,15 +115,25 @@ class TaskIn(BaseModel):
         "image_segmentation",
         "image_polyline",
         "image_keypoints",
+        "audio_classification",
+        "audio_caption",
+        "video_classification",
+        "video_caption",
+        "timeseries_classification",
+        "timeseries_caption",
     ] = Field(
         description="The kind of answer: a label, passages marked with labels, questions with their answers, a label "
         "for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, "
-        "segmentation, lines) or points. Others will come."
+        "segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. "
+        "Others will come."
     )
     max_points: int | None = Field(
         None, ge=3, le=5000, description="A task of shapes only: the most points in one shape (500 when not given)"
     )
-    multiple: bool = Field(False, description="A classification of images only: an image may have several labels")
+    multiple: bool = Field(
+        False,
+        description="A classification of images, sounds, videos or series only: an element may have several labels",
+    )
     text_column: str | None = Field(
         None,
         min_length=1,
@@ -531,6 +541,34 @@ class ImageOut(BaseModel):
     height: int | None
 
 
+class MediaOut(BaseModel):
+    """The sound or the video of a row of a task on sounds or videos."""
+
+    path: str = Field(description="Its path in the dataset")
+    url: str = Field(description="Where to play it: a redirection to a signed address that answers to ranges")
+    peaks_url: str | None = Field(description="The peaks of a sound, to draw its waveform; none while not ready")
+    proxy_url: str | None = Field(description="The light copy of a video, to play on; none while not ready")
+    duration_s: float
+    sample_rate: int | None
+    channels: int | None
+    fps: float | None
+    width: int | None
+    height: int | None
+
+
+class SeriesOut(BaseModel):
+    """The series of a row of a task on series."""
+
+    id: uuid.UUID
+    key: str
+    points: int
+    time_column: str | None
+    start: datetime | None
+    end: datetime | None
+    freq: str | None = Field(description="The step between two points as an ISO 8601 duration, when it is constant")
+    value_columns: list[Any]
+
+
 class RowOut(BaseModel):
     row_index: int
     # The text to annotate. Empty for a table: it has its `values` instead.
@@ -542,6 +580,9 @@ class RowOut(BaseModel):
     proposal: ProposalOut | None
     # A task on images: the image of the row.
     image: ImageOut | None
+    # A task on sounds or videos: the sound or the video of the row. A task on series: the series.
+    media: MediaOut | None = None
+    series: SeriesOut | None = None
 
 
 class RowsOut(BaseModel):
@@ -569,6 +610,8 @@ class RowsOut(BaseModel):
                     image=ImageOut(path=r.image.path, url=r.image.url, width=r.image.width, height=r.image.height)
                     if r.image
                     else None,
+                    media=MediaOut(**vars(r.media)) if r.media else None,
+                    series=SeriesOut(**vars(r.series)) if r.series else None,
                 )
                 for r in page.rows
             ],

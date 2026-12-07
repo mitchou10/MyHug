@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { isShapes, type ApiTask } from './api/types'
+import { isCaptioning, isShapes, type ApiTask } from './api/types'
 import { Footer, Picture, useAnswer, useKeys } from './imageParts'
 import { KeypointsForm, ShapesForm } from './ImageShapesForms'
 import { TaskShell, type RowFormProps } from './TaskShell'
@@ -114,12 +114,12 @@ function QuestionForm(props: RowFormProps) {
   )
 }
 
-/** Where one answers about the images of a dataset of the API: a label (or several), descriptions, or questions. */
+/** Where one answers about the images, sounds, videos or series of a dataset of the API: a label (or several), descriptions, questions, shapes or points. */
 export function ImageAnswerWorkspace({ owner, name, task }: { owner: string; name: string; task: ApiTask }) {
   const form = (props: RowFormProps) => {
     if (isShapes(task.type)) return <ShapesForm {...props} />
     if (task.type === 'image_keypoints') return <KeypointsForm {...props} />
-    return task.type === 'image_caption' ? <CaptionForm {...props} /> : task.type === 'image_vqa' ? <QuestionForm {...props} /> : <ClassifyForm {...props} />
+    return isCaptioning(task.type) ? <CaptionForm {...props} /> : task.type === 'image_vqa' ? <QuestionForm {...props} /> : <ClassifyForm {...props} />
   }
   return <TaskShell owner={owner} name={name} task={task} form={form} />
 }

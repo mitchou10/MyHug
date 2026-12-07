@@ -10,13 +10,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatCount } from '../format'
 import type { Dataset } from '../mockData'
 import { useProgress, useTasks } from './api/tasks'
-import { isColumnar, isImage, type ApiTask } from './api/types'
+import { isColumnar, isElement, type ApiTask } from './api/types'
 import { ApiPreannotationDialog } from './ApiPreannotationDialog'
 import { EditTaskDialog } from './EditTaskDialog'
 import { NewTaskDialog } from './NewTaskDialog'
 
 /** The kinds of data whose text can be annotated for now (the others have their own issues). */
-const CLASSIFIABLE = ['text', 'tabular', 'image']
+const CLASSIFIABLE = ['text', 'tabular', 'image', 'audio', 'video', 'timeseries']
 
 /** What the answers on the images of a task can be exported to (the server makes the file: the first format is its default). */
 const EXPORTS: Partial<Record<ApiTask['type'], string[]>> = {
@@ -48,7 +48,7 @@ function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; o
           <Button size="sm" className="flex-1" render={<Link to={`/datasets/${address}/annotate/${task.id}`} />}>{t('datasets.annotation.start')}</Button>
           {task.canEdit && <Button size="sm" variant="outline" onClick={onEdit}><Pencil />{t('datasets.annotation.edit')}</Button>}
           {/* A model proposes an answer per row: the tasks answered row by row. */}
-          {!isColumnar(task.type) && !isImage(task.type) && task.canAnnotate && <Button size="sm" variant="outline" onClick={() => setPre(true)}><Sparkles />{t('datasets.annotation.pre.button')}</Button>}
+          {!isColumnar(task.type) && !isElement(task.type) && task.canAnnotate && <Button size="sm" variant="outline" onClick={() => setPre(true)}><Sparkles />{t('datasets.annotation.pre.button')}</Button>}
         </div>
         {task.canEdit && EXPORTS[task.type] && (
           <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -86,7 +86,7 @@ export function ApiAnnotationTab({ dataset: d }: { dataset: Dataset }) {
         {tasks.data?.map((task) => <TaskCard key={task.id} task={task} address={address} onEdit={() => setEditing(task.id)} />)}
       </div>
       {edited && <EditTaskDialog key={edited.id} task={edited} open onOpenChange={(o) => !o && setEditing(null)} />}
-      <NewTaskDialog dataset={address} columns={d.columns} tabular={d.modality === 'tabular'} image={d.modality === 'image'} open={open} onOpenChange={setOpen} />
+      <NewTaskDialog dataset={address} columns={d.columns} tabular={d.modality === 'tabular'} media={['image', 'audio', 'video', 'timeseries'].includes(d.modality) ? d.modality : undefined} open={open} onOpenChange={setOpen} />
     </div>
   )
 }

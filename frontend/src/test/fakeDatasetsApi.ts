@@ -15,12 +15,17 @@ const TEXTUAL = ['classification', 'ner', 'qa']
 const TABULAR = ['row_label', 'regression', 'cell_review']
 const COLUMNAR = ['column_schema']
 const GEOMETRIC = ['image_detection', 'image_segmentation', 'image_polyline']
-const IMAGES = ['image_classification', 'image_caption', 'image_vqa', ...GEOMETRIC, 'image_keypoints']
+const PICTURES = ['image_classification', 'image_caption', 'image_vqa', ...GEOMETRIC, 'image_keypoints']
+const TIMED = ['audio_classification', 'audio_caption', 'video_classification', 'video_caption', 'timeseries_classification', 'timeseries_caption']
+const CHOOSING = ['image_classification', 'audio_classification', 'video_classification', 'timeseries_classification']
+const CAPTIONING = ['image_caption', 'audio_caption', 'video_caption', 'timeseries_caption']
+/** The tasks whose rows are not rows of a table: images, sounds, videos, series. */
+const IMAGES = [...PICTURES, ...TIMED]
 
 /** What a task keeps besides its labels: the column of its text, or the scale of a regression. */
 const configOf = (task: SeedTask): Record<string, unknown> =>
   task.type === 'regression' ? { step: 1, unit: null, min_label: null, max_label: null, ...task.scale }
-    : task.type === 'image_classification' ? { multiple: task.multiple ?? false }
+    : CHOOSING.includes(task.type ?? '') ? { multiple: task.multiple ?? false }
       : GEOMETRIC.includes(task.type ?? '') ? { max_points: task.maxPoints ?? 500 }
       : [...TABULAR, ...COLUMNAR, ...IMAGES].includes(task.type ?? '') ? {} : { text_column: task.textColumn ?? 'text' }
 
@@ -76,7 +81,7 @@ export interface SeedDataset {
 export interface SeedTask {
   dataset: string
   name: string
-  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints'
+  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints' | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption'
   /** A classification of images: an image may have several labels. */
   multiple?: boolean
   maxPoints?: number
@@ -237,14 +242,14 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (rest === '/tasks' && method === 'POST') {
         if (!canEdit(s)) return fail(403, 'You cannot change this dataset')
         const data = body()
-        if (IMAGES.includes(data.type) && s.wire.modality !== 'image') return fail(422, 'A task on images needs a dataset of images')
-        if (!IMAGES.includes(data.type) && s.wire.modality === 'image') return fail(422, 'A dataset of images is annotated with tasks on images')
+        if (IMAGES.includes(data.type) && s.wire.modality !== String(data.type).split('_')[0]) return fail(422, 'A task needs a dataset of its modality')
+        if (!IMAGES.includes(data.type) && ['image', 'audio', 'video', 'timeseries'].includes(s.wire.modality as string)) return fail(422, 'A dataset of media is annotated with tasks on media')
         if (TEXTUAL.includes(data.type) && !s.wire.columns!.some((c) => c.name === data.text_column)) return fail(422, `The dataset has no column '${data.text_column}'`)
         if (![...TEXTUAL, ...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type)) return fail(422, 'Unknown kind of task')
-        if (['qa', 'regression', 'image_caption', 'image_vqa'].includes(data.type) && data.labels?.length) return fail(422, 'A task of this kind has no labels')
-        if (['row_label', 'cell_review', 'column_schema', 'image_classification', ...GEOMETRIC, 'image_keypoints'].includes(data.type) && !data.labels?.length) return fail(422, 'A task of this kind needs labels')
+        if (['qa', 'regression', 'image_vqa', ...CAPTIONING].includes(data.type) && data.labels?.length) return fail(422, 'A task of this kind has no labels')
+        if (['row_label', 'cell_review', 'column_schema', ...CHOOSING, ...GEOMETRIC, 'image_keypoints'].includes(data.type) && !data.labels?.length) return fail(422, 'A task of this kind needs labels')
         if (data.max_points !== undefined && (!GEOMETRIC.includes(data.type) || data.max_points < 3 || data.max_points > 5000)) return fail(422, 'A shape has between 3 and 5000 points at most')
-        if (data.multiple && data.type !== 'image_classification') return fail(422, 'Only a classification of images can allow several labels')
+        if (data.multiple && !CHOOSING.includes(data.type)) return fail(422, 'Only a classification of images can allow several labels')
         if ([...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type) && data.text_column) return fail(422, 'A task on a table has no text column')
         if (data.type === 'regression' && scaleError(data.scale)) return fail(422, 'The scale is not valid')
         const wire = api.addTask({ dataset: `${s.wire.owner}/${s.wire.name}`, name: data.name, type: data.type, textColumn: data.text_column, multiple: data.multiple, maxPoints: data.max_points, scale: data.scale && { ...data.scale, min_label: data.scale.min_label ?? null, max_label: data.scale.max_label ?? null }, labels: [], createdBy: user.username })
@@ -434,9 +439,12 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (IMAGES.includes(task.wire.type)) {
         if (params.get('filter') && params.get('filter') !== 'all') return fail(422, 'Only the rows of a table can be filtered and sorted')
         const [owner, name] = task.wire.dataset.split('/')
+        const kind = task.wire.type.split('_')[0]
         const rows = all.slice(offset, offset + limit).map((row, i) => ({
           row_index: offset + i, text: '', values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: null,
-          image: { path: String(row[0]), url: `/api/datasets/${owner}/${name}/files/${row[0]}?version=1`, width: (row[1] as number | undefined) ?? null, height: (row[2] as number | undefined) ?? null },
+          media: kind === 'audio' || kind === 'video' ? { path: String(row[0]), url: `/api/datasets/${owner}/${name}/files/${row[0]}?version=1&format=stream`, peaks_url: null, proxy_url: null, duration_s: 2.5, sample_rate: 44100, channels: 1, fps: kind === 'video' ? 25 : null, width: kind === 'video' ? 640 : null, height: kind === 'video' ? 360 : null } : null,
+          series: kind === 'timeseries' ? { id: `00000000-0000-0000-0000-00000000000${i}`, key: String(row[0]), points: 2, time_column: 'time', start: '2026-01-01T00:00:00Z', end: '2026-01-01T01:00:00Z', freq: 'PT1H', value_columns: ['v'] } : null,
+          image: kind !== 'image' ? null : { path: String(row[0]), url: `/api/datasets/${owner}/${name}/files/${row[0]}?version=1`, width: (row[1] as number | undefined) ?? null, height: (row[2] as number | undefined) ?? null },
         }))
         return new Reply(200, { split, splits: splitsOf(dataset), total: all.length, columns: [], rows })
       }
@@ -479,7 +487,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       const text = TABULAR.includes(task.wire.type) ? '' : textOf(task, dataset, rowCells)
       const type = task.wire.type
       if (data.label_id && !task.wire.labels.some((l) => l.id === data.label_id)) return fail(422, 'This label does not exist')
-      if (!['classification', 'row_label', 'image_classification'].includes(type) && data.label_id) return fail(422, 'This task has no single label')
+      if (!['classification', 'row_label', ...CHOOSING].includes(type) && data.label_id) return fail(422, 'This task has no single label')
       if (type !== 'regression' && data.value !== undefined && data.value !== null) return fail(422, 'Only a regression is answered with a number')
       if (type === 'regression') {
         const { min, max } = task.wire.config as { min: number; max: number }
@@ -489,8 +497,8 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (type !== 'ner' && data.spans) return fail(422, 'This task has no spans')
       if (type !== 'cell_review' && data.cells) return fail(422, 'Only a review of cells is answered with cells')
       if (!['qa', 'image_vqa'].includes(type) && data.pairs) return fail(422, 'This task has no questions')
-      if (type !== 'image_classification' && data.labels) return fail(422, 'Only an answer on an image holds several labels')
-      if (type !== 'image_caption' && data.captions) return fail(422, 'Only an answer on an image holds descriptions')
+      if (!CHOOSING.includes(type) && data.labels) return fail(422, 'Only an answer on an image holds several labels')
+      if (!CAPTIONING.includes(type) && data.captions) return fail(422, 'Only an answer on an image holds descriptions')
       if (!GEOMETRIC.includes(type) && data.objects) return fail(422, 'Only a task of shapes is answered with shapes')
       if (type !== 'image_keypoints' && data.keypoints) return fail(422, 'Only a task of keypoints is answered with points')
       const inText = (r: { start: number; end: number }) => Number.isInteger(r.start) && Number.isInteger(r.end) && r.start >= 0 && r.end > r.start && r.end <= text.length
@@ -513,7 +521,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       }
       const choices: string[] = []
       const captions: string[] = []
-      if (type === 'image_classification') {
+      if (CHOOSING.includes(type)) {
         const multiple = Boolean((task.wire.config as { multiple?: boolean }).multiple)
         if (multiple && data.label_id) return fail(422, 'This task allows several labels: send `labels`')
         if (!multiple && data.labels) return fail(422, 'This task takes one label: send `label_id`')
@@ -549,7 +557,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         }
         keypoints.sort((a, b) => a.instance - b.instance || task.wire.labels.findIndex((l) => l.id === a.label_id) - task.wire.labels.findIndex((l) => l.id === b.label_id))
       }
-      if (type === 'image_caption') {
+      if (CAPTIONING.includes(type)) {
         const given = ((data.captions ?? []) as string[]).map((c) => c.trim()).filter(Boolean)
         if (!given.length && (data.status ?? 'submitted') === 'submitted') return fail(422, 'Describe the image')
         if (given.length > 10) return fail(422, 'An image has at most 10 descriptions')

@@ -45,7 +45,7 @@ RESET = (
     "dataset_file_derivatives, dataset_files, dataset_columns, dataset_versions, datasets, "
     "model_endpoints, model_upload_files, model_uploads, model_files, model_versions, model_members, model_likes, "
     "model_evaluations, models, access_tokens, qa_sources, qa_pairs, annotation_spans, annotation_cells, "
-    "dataset_series, column_annotations, annotation_choices, image_captions, image_objects, "
+    "dataset_series, column_annotations, annotation_choices, annotation_captions, image_objects, "
     "image_keypoints, annotations, "
     "proposal_decisions, proposals, preannotation_runs, "
     "annotation_labels, annotation_tasks"

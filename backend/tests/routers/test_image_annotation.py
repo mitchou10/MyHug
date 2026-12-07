@@ -3,7 +3,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Annotation, AnnotationChoice, ImageCaption
+from app.models import Annotation, AnnotationCaption, AnnotationChoice
 from tests.routers.test_dataset_files import part, push
 from tests.routers.test_dataset_files import work as work  # the worker that reads the files of a dataset
 from tests.routers.test_datasets import create as create_dataset
@@ -150,7 +150,7 @@ async def test_an_image_is_described_with_one_or_several_captions(client, ready,
         "Red and white",
     ]
     assert (await client.put(answer_url(task), json={"captions": ["Only one"]})).json()["captions"] == ["Only one"]
-    assert (await db.execute(select(func.count()).select_from(ImageCaption))).scalar_one() == 1
+    assert (await db.execute(select(func.count()).select_from(AnnotationCaption))).scalar_one() == 1
     for bad in (
         {},
         {"captions": []},

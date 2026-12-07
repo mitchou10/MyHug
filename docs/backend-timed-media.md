@@ -365,6 +365,23 @@ Conversions au branchement:
 >   des séries (`GET …/series/{id}`, LTTB) et état « prêt » par tâche : ils viennent avec les tâches (#93 à #95).
 > - Le worker a besoin de `ffmpeg` (ajouté aux images).
 
+> **Réalisé (#93), étape 2 de la section 8.** Ce qui existe, avec les écarts par rapport au texte ci-dessus :
+>
+> - Six types de tâche : `audio_`, `video_` et `timeseries_` + `classification` ou `caption`. Une réponse par élément, avec
+>   le même cœur que les images (une réponse par tâche, split, ligne et annotateur; labels, `multiple`, descriptions).
+>   La seule nouvelle table est `annotation_captions` (l'ancienne `image_captions`, renommée : une description n'est
+>   plus propre aux images).
+> - Les lignes sont les sons, les vidéos (fichiers lus par le worker, donc avec une durée) ou les séries de la dernière
+>   version, triés par chemin et groupés par split. L'empreinte d'une réponse est celle du fichier (pour une série, le
+>   fichier dont elle est lue).
+> - `RowOut` reçoit `media` (URL de lecture, `peaks_url` et `proxy_url` quand les copies sont prêtes, durée, encodage)
+>   ou `series` (clé, points, période, pas, colonnes). Pas de route `…/rows/{ref}/media`: les URL de lecture sont des
+>   adresses de l'API qui redirigent vers une adresse signée, renouvelée à chaque lecture.
+> - `GET /files/{path}?format=` accepte `stream` (lire sans compter un téléchargement), `peaks` et `proxy` (404 tant que
+>   la copie n'est pas prête).
+> - Pas encore : la courbe d'une série (route `GET …/series/{id}` avec LTTB), l'export de ces tâches et l'agrégation
+>   (#96), les régions (#94), le suivi (#95), la pré-annotation (#125).
+
 ## 8. Ordre de construction proposé
 
 1. **Médias et séries**: `dataset_files` enrichi (durée, fps…), `dataset_series`, tâche de fond pour les pics, les

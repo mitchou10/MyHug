@@ -297,11 +297,12 @@ class AnnotationChoice(Base):
     position: Mapped[int] = mapped_column(Integer, default=0)
 
 
-class ImageCaption(Base):
-    """A description of an image, in the annotator's own words. An answer holds one or several, in order."""
+class AnnotationCaption(Base):
+    """A description of an image, a sound, a video or a series, in the annotator's own words. An answer holds one or
+    several, in order."""
 
-    __tablename__ = "image_captions"
-    __table_args__ = (UniqueConstraint("annotation_id", "position", name="uq_image_captions_position"),)
+    __tablename__ = "annotation_captions"
+    __table_args__ = (UniqueConstraint("annotation_id", "position", name="uq_annotation_captions_position"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     annotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"), index=True)

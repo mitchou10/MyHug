@@ -2894,6 +2894,44 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /**
+         * MediaOut
+         * @description The sound or the video of a row of a task on sounds or videos.
+         */
+        MediaOut: {
+            /**
+             * Path
+             * @description Its path in the dataset
+             */
+            path: string;
+            /**
+             * Url
+             * @description Where to play it: a redirection to a signed address that answers to ranges
+             */
+            url: string;
+            /**
+             * Peaks Url
+             * @description The peaks of a sound, to draw its waveform; none while not ready
+             */
+            peaks_url: string | null;
+            /**
+             * Proxy Url
+             * @description The light copy of a video, to play on; none while not ready
+             */
+            proxy_url: string | null;
+            /** Duration S */
+            duration_s: number;
+            /** Sample Rate */
+            sample_rate: number | null;
+            /** Channels */
+            channels: number | null;
+            /** Fps */
+            fps: number | null;
+            /** Width */
+            width: number | null;
+            /** Height */
+            height: number | null;
+        };
         /** MemberIn */
         MemberIn: {
             /**
@@ -3627,6 +3665,8 @@ export interface components {
             mine: components["schemas"]["AnswerOut"] | null;
             proposal: components["schemas"]["ProposalOut"] | null;
             image: components["schemas"]["ImageOut"] | null;
+            media?: components["schemas"]["MediaOut"] | null;
+            series?: components["schemas"]["SeriesOut"] | null;
         };
         /** RunIn */
         RunIn: {
@@ -3827,6 +3867,34 @@ export interface components {
             can_edit: boolean;
         };
         /**
+         * SeriesOut
+         * @description The series of a row of a task on series.
+         */
+        SeriesOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Points */
+            points: number;
+            /** Time Column */
+            time_column: string | null;
+            /** Start */
+            start: string | null;
+            /** End */
+            end: string | null;
+            /**
+             * Freq
+             * @description The step between two points as an ISO 8601 duration, when it is constant
+             */
+            freq: string | null;
+            /** Value Columns */
+            value_columns: unknown[];
+        };
+        /**
          * ServingOut
          * @description What a person who may read the model knows of how it is tried: no address, no login, no API.
          */
@@ -3930,10 +3998,10 @@ export interface components {
             name: string;
             /**
              * Type
-             * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points. Others will come.
+             * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. Others will come.
              * @enum {string}
              */
-            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints";
+            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints" | "audio_classification" | "audio_caption" | "video_classification" | "video_caption" | "timeseries_classification" | "timeseries_caption";
             /**
              * Max Points
              * @description A task of shapes only: the most points in one shape (500 when not given)
@@ -3941,7 +4009,7 @@ export interface components {
             max_points?: number | null;
             /**
              * Multiple
-             * @description A classification of images only: an image may have several labels
+             * @description A classification of images, sounds, videos or series only: an element may have several labels
              * @default false
              */
             multiple: boolean;
@@ -5462,8 +5530,8 @@ export interface operations {
         parameters: {
             query?: {
                 version?: number | null;
-                /** @description `parquet`: the file as Parquet (the copy the system made, or itself), to read by ranges */
-                format?: "raw" | "parquet";
+                /** @description `parquet`: the file as Parquet (the copy the system made, or itself), to read by ranges. `stream`: the file to play in a page (not counted as a download). `proxy`: the light copy of a video. `peaks`: the peaks of a sound */
+                format?: "raw" | "parquet" | "stream" | "proxy" | "peaks";
             };
             header?: never;
             path: {

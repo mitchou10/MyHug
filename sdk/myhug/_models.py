@@ -1027,6 +1027,37 @@ class MarkedReadOut(BaseModel):
     updated: Annotated[int, Field(title="Updated")]
 
 
+class MediaOut(BaseModel):
+    path: Annotated[str, Field(description="Its path in the dataset", title="Path")]
+    url: Annotated[
+        str,
+        Field(
+            description="Where to play it: a redirection to a signed address that answers to ranges",
+            title="Url",
+        ),
+    ]
+    peaks_url: Annotated[
+        str | None,
+        Field(
+            description="The peaks of a sound, to draw its waveform; none while not ready",
+            title="Peaks Url",
+        ),
+    ]
+    proxy_url: Annotated[
+        str | None,
+        Field(
+            description="The light copy of a video, to play on; none while not ready",
+            title="Proxy Url",
+        ),
+    ]
+    duration_s: Annotated[float, Field(title="Duration S")]
+    sample_rate: Annotated[int | None, Field(title="Sample Rate")]
+    channels: Annotated[int | None, Field(title="Channels")]
+    fps: Annotated[float | None, Field(title="Fps")]
+    width: Annotated[int | None, Field(title="Width")]
+    height: Annotated[int | None, Field(title="Height")]
+
+
 class Role2(StrEnum):
     reader = "reader"
     maintainer = "maintainer"
@@ -1665,6 +1696,23 @@ class SchemaOut(BaseModel):
     can_edit: Annotated[bool, Field(title="Can Edit")]
 
 
+class SeriesOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    key: Annotated[str, Field(title="Key")]
+    points: Annotated[int, Field(title="Points")]
+    time_column: Annotated[str | None, Field(title="Time Column")]
+    start: Annotated[AwareDatetime | None, Field(title="Start")]
+    end: Annotated[AwareDatetime | None, Field(title="End")]
+    freq: Annotated[
+        str | None,
+        Field(
+            description="The step between two points as an ISO 8601 duration, when it is constant",
+            title="Freq",
+        ),
+    ]
+    value_columns: Annotated[list[Any], Field(title="Value Columns")]
+
+
 class Kind5(StrEnum):
     mlflow = "mlflow"
     custom = "custom"
@@ -1769,6 +1817,12 @@ class Type(StrEnum):
     image_segmentation = "image_segmentation"
     image_polyline = "image_polyline"
     image_keypoints = "image_keypoints"
+    audio_classification = "audio_classification"
+    audio_caption = "audio_caption"
+    video_classification = "video_classification"
+    video_caption = "video_caption"
+    timeseries_classification = "timeseries_classification"
+    timeseries_caption = "timeseries_caption"
 
 
 class MaxPoints(RootModel[int]):
@@ -1803,7 +1857,7 @@ class TaskIn(BaseModel):
     type: Annotated[
         Type,
         Field(
-            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points. Others will come.",
+            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. Others will come.",
             title="Type",
         ),
     ]
@@ -1817,7 +1871,7 @@ class TaskIn(BaseModel):
     multiple: Annotated[
         bool | None,
         Field(
-            description="A classification of images only: an image may have several labels",
+            description="A classification of images, sounds, videos or series only: an element may have several labels",
             title="Multiple",
         ),
     ] = False
@@ -2411,6 +2465,8 @@ class RowOut(BaseModel):
     mine: AnswerOut | None
     proposal: ProposalOut | None
     image: ImageOut | None
+    media: MediaOut | None = None
+    series: SeriesOut | None = None
 
 
 class AppSchemasAnnotationRowsOut(BaseModel):

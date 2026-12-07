@@ -162,6 +162,12 @@ class NoParquetCopy(ServiceError):
     message = "No copy of this file in Parquet is ready"
 
 
+class NoPreparedCopy(ServiceError):
+    """The sound or the video has no peaks or light copy (yet): it is still being looked into, or it cannot be read."""
+
+    message = "This copy of the file is not ready"
+
+
 class SplitNotFound(ServiceError):
     message = "This split does not exist"
 
