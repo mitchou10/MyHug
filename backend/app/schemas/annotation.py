@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models import AnnotationLabel
+from app.models import AnnotationLabel, Proposal
 from app.services.annotations import (
     AnswerView,
     CellInput,
@@ -203,6 +203,69 @@ class AnswerIn(BaseModel):
     pairs: list[PairIn] | None = Field(None, max_length=50)
     cells: list[CellIn] | None = Field(None, max_length=1000, description="A review of cells: the cells flagged")
     status: Literal["draft", "submitted"] = "submitted"
+    proposal_id: uuid.UUID | None = Field(
+        None,
+        description="This answer is about that proposal of a model. Send it with the answer you submit: the server "
+        "compares the two, says whether you kept or corrected it, and records your decision (once).",
+    )
+    decision_ms: int | None = Field(None, ge=0, le=3_600_000, description="How long you took on the row")
+
+
+class ProposalPayload(BaseModel):
+    """What a model says of a row: the same fields as an answer (which are used depends on the task)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label_id: uuid.UUID | None = None
+    reason: str | None = Field(None, max_length=2000)
+    value: float | None = Field(None, allow_inf_nan=False)
+    spans: list[SpanIn] | None = Field(None, max_length=500)
+    pairs: list[PairIn] | None = Field(None, max_length=50)
+    cells: list[CellIn] | None = Field(None, max_length=1000)
+
+    @classmethod
+    def of(cls, payload: dict[str, Any]) -> "ProposalPayload":
+        """A proposal as the server keeps it, in the shape of an answer."""
+        pairs = payload.get("pairs")
+        return cls(
+            label_id=payload.get("label_id"),
+            reason=payload.get("reason"),
+            value=None if payload.get("value") is None else float(payload["value"]),
+            spans=payload.get("spans"),
+            pairs=None
+            if pairs is None
+            else [
+                PairIn(
+                    question=p["question"],
+                    answer=p.get("answer") or "",
+                    answer_span=Range(start=p["answer_span"][0], end=p["answer_span"][1])
+                    if p.get("answer_span")
+                    else None,
+                    sources=[Range(start=a, end=b) for a, b in p.get("sources", [])],
+                    reason=p.get("reason"),
+                )
+                for p in pairs
+            ],
+            cells=payload.get("cells"),
+        )
+
+
+class ProposalOut(BaseModel):
+    """What a model proposed for a row. Not an answer: nothing counts until you validate it."""
+
+    id: uuid.UUID
+    run_id: uuid.UUID
+    confidence: float | None
+    payload: ProposalPayload
+
+    @classmethod
+    def of(cls, proposal: Proposal) -> "ProposalOut":
+        return cls(
+            id=proposal.id,
+            run_id=proposal.run_id,
+            confidence=proposal.confidence,
+            payload=ProposalPayload.of(proposal.payload),
+        )
 
 
 class SpanOut(BaseModel):
@@ -262,6 +325,9 @@ class AnswerOut(BaseModel):
     row_index: int
     status: str
     source: str
+    # `human`, or made from a proposal of a model: kept as it was (`model_accepted`) or corrected (`model_edited`).
+    origin: Literal["human", "model_accepted", "model_edited"]
+    proposal_id: uuid.UUID | None
     label_id: uuid.UUID | None
     reason: str | None
     # The version of the dataset the answer was given on.
@@ -285,6 +351,8 @@ class AnswerOut(BaseModel):
             row_index=a.row_index,
             status=a.status,
             source=a.source,
+            origin=a.origin,  # ty: ignore[invalid-argument-type]
+            proposal_id=a.proposal_id,
             label_id=a.label_id,
             reason=a.reason,
             version_number=a.version_number,
@@ -363,6 +431,8 @@ class RowOut(BaseModel):
     # The cells of a row of a table, in the order of `RowsOut.columns`.
     values: list[Any]
     mine: AnswerOut | None
+    # What a model proposed, when I have neither answered nor decided on it yet.
+    proposal: ProposalOut | None
 
 
 class RowsOut(BaseModel):
@@ -382,7 +452,11 @@ class RowsOut(BaseModel):
             columns=page.columns,
             rows=[
                 RowOut(
-                    row_index=r.row_index, text=r.text, values=r.values, mine=AnswerOut.of(r.mine) if r.mine else None
+                    row_index=r.row_index,
+                    text=r.text,
+                    values=r.values,
+                    mine=AnswerOut.of(r.mine) if r.mine else None,
+                    proposal=ProposalOut.of(r.proposal) if r.proposal else None,
                 )
                 for r in page.rows
             ],

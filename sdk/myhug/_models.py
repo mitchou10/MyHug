@@ -64,6 +64,24 @@ class Status(StrEnum):
     submitted = "submitted"
 
 
+class DecisionMs(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="How long you took on the row",
+            ge=0,
+            le=3600000,
+            title="Decision Ms",
+        ),
+    ]
+
+
+class Origin(StrEnum):
+    human = "human"
+    model_accepted = "model_accepted"
+    model_edited = "model_edited"
+
+
 class ApiIn(BaseModel):
     path: Annotated[str | None, Field(max_length=200, title="Path")] = "/predict"
     input_field: Annotated[
@@ -440,6 +458,16 @@ class DatasetSummaryOut(BaseModel):
     created_by_username: Annotated[str, Field(title="Created By Username")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
     updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
+
+
+class DecisionIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    decision_ms: Annotated[
+        DecisionMs | None,
+        Field(description="How long you took on the row", title="Decision Ms"),
+    ] = None
 
 
 class EmittedOut(BaseModel):
@@ -823,7 +851,7 @@ class InferenceIn(BaseModel):
     hardware: HardwareIn | None = None
 
 
-class Origin(StrEnum):
+class Origin1(StrEnum):
     declared = "declared"
     measured = "measured"
 
@@ -832,7 +860,7 @@ class InferenceOut(BaseModel):
     seconds: Annotated[float | None, Field(title="Seconds")]
     ms_per_item: Annotated[float | None, Field(title="Ms Per Item")]
     hardware: HardwareOut | None
-    origin: Annotated[Origin, Field(title="Origin")]
+    origin: Annotated[Origin1, Field(title="Origin")]
 
 
 class LabelCountOut(BaseModel):
@@ -1105,6 +1133,31 @@ class ModelIn(BaseModel):
     ] = None
 
 
+class ModelStatsOut(BaseModel):
+    model: Annotated[str, Field(title="Model")]
+    version: Annotated[str, Field(title="Version")]
+    decided: Annotated[int, Field(title="Decided")]
+    accepted: Annotated[
+        int, Field(description="Kept as the model said", title="Accepted")
+    ]
+    edited: Annotated[int, Field(description="Corrected", title="Edited")]
+    rejected: Annotated[int, Field(title="Rejected")]
+    accept_rate: Annotated[float, Field(title="Accept Rate")]
+    edit_rate: Annotated[float, Field(title="Edit Rate")]
+    reject_rate: Annotated[float, Field(title="Reject Rate")]
+    score: Annotated[
+        float, Field(description="(accepted + edited / 2) / decided", title="Score")
+    ]
+    mean_edit_score: Annotated[
+        float | None,
+        Field(
+            description="How much of a corrected proposal was redone, from 0 to 1",
+            title="Mean Edit Score",
+        ),
+    ]
+    mean_decision_ms: Annotated[float | None, Field(title="Mean Decision Ms")]
+
+
 class ModelSummaryOut(BaseModel):
     id: Annotated[UUID, Field(title="Id")]
     owner: Annotated[str, Field(title="Owner")]
@@ -1267,12 +1320,122 @@ class ProgressOut(BaseModel):
     by_label: Annotated[list[LabelCountOut], Field(title="By Label")]
 
 
+class Confidence(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0, le=1.0, title="Confidence")]
+
+
+class Cells1(RootModel[list[CellIn]]):
+    root: Annotated[list[CellIn], Field(max_length=1000, title="Cells")]
+
+
 class Range(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
     start: Annotated[int, Field(ge=0, title="Start")]
     end: Annotated[int, Field(ge=1, title="End")]
+
+
+class RejectOut(BaseModel):
+    proposal_id: Annotated[UUID, Field(title="Proposal Id")]
+    outcome: Annotated[Literal["rejected"], Field(title="Outcome")] = "rejected"
+
+
+class RejectedItem(BaseModel):
+    index: Annotated[int, Field(description="Its place in the batch", title="Index")]
+    message: Annotated[str, Field(title="Message")]
+
+
+class Expected(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="How many proposals are planned, to show how far it is",
+            ge=0,
+            title="Expected",
+        ),
+    ]
+
+
+class RunIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    model: Annotated[
+        str,
+        Field(
+            description="The model that made the proposals",
+            max_length=255,
+            min_length=1,
+            title="Model",
+        ),
+    ]
+    version: Annotated[
+        str | None,
+        Field(
+            description="Its version: the statistics are told by version",
+            max_length=100,
+            title="Version",
+        ),
+    ] = ""
+    expected: Annotated[
+        Expected | None,
+        Field(
+            description="How many proposals are planned, to show how far it is",
+            title="Expected",
+        ),
+    ] = None
+    params: Annotated[
+        dict[str, Any] | None,
+        Field(description="How the model was run: kept, never read", title="Params"),
+    ] = None
+
+
+class Status2(StrEnum):
+    running = "running"
+    stopped = "stopped"
+    done = "done"
+    deleted = "deleted"
+
+
+class RunOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    task_id: Annotated[UUID, Field(title="Task Id")]
+    status: Annotated[Status2, Field(title="Status")]
+    model: Annotated[str, Field(title="Model")]
+    version: Annotated[str, Field(title="Version")]
+    expected: Annotated[int | None, Field(title="Expected")]
+    params: Annotated[dict[str, Any], Field(title="Params")]
+    started_by_username: Annotated[str, Field(title="Started By Username")]
+    created_at: Annotated[AwareDatetime, Field(title="Created At")]
+    updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
+    proposals: Annotated[
+        int, Field(description="The proposals the run holds", title="Proposals")
+    ]
+    active: Annotated[
+        int,
+        Field(
+            description="Those that are still shown: no later run proposed the same row",
+            title="Active",
+        ),
+    ]
+    accepted: Annotated[int, Field(title="Accepted")]
+    edited: Annotated[int, Field(title="Edited")]
+    rejected: Annotated[int, Field(title="Rejected")]
+    can_edit: Annotated[bool, Field(title="Can Edit")]
+
+
+class Status3(StrEnum):
+    running = "running"
+    stopped = "stopped"
+    done = "done"
+
+
+class RunPatch(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    status: Annotated[Status3, Field(title="Status")]
 
 
 class Unit1(RootModel[str]):
@@ -1468,6 +1631,17 @@ class SplitOut(BaseModel):
     files: Annotated[int, Field(title="Files")]
 
 
+class StatsOut(BaseModel):
+    models: Annotated[list[ModelStatsOut], Field(title="Models")]
+    mine_only: Annotated[
+        bool,
+        Field(
+            description="The numbers are only my own decisions: I do not edit the task",
+            title="Mine Only",
+        ),
+    ]
+
+
 class Type(StrEnum):
     classification = "classification"
     ner = "ner"
@@ -1544,7 +1718,7 @@ class TaskOut(BaseModel):
     can_annotate: Annotated[bool, Field(title="Can Annotate")]
 
 
-class Status2(StrEnum):
+class Status4(StrEnum):
     open = "open"
     closed = "closed"
 
@@ -1554,7 +1728,7 @@ class TaskPatch(BaseModel):
         extra="forbid",
     )
     name: Annotated[Name2 | None, Field(title="Name")] = None
-    status: Annotated[Status2 | None, Field(title="Status")] = None
+    status: Annotated[Status4 | None, Field(title="Status")] = None
     scale: Annotated[
         ScaleIn | None,
         Field(description="Changes the scale of a regression: the values given stay"),
@@ -1703,6 +1877,25 @@ class Cells(RootModel[list[CellIn]]):
             title="Cells",
         ),
     ]
+
+
+class BatchOut(BaseModel):
+    created: Annotated[int, Field(title="Created")]
+    replaced: Annotated[
+        int,
+        Field(
+            description="Rows this run had already proposed: replaced, so a batch can be sent again",
+            title="Replaced",
+        ),
+    ]
+    skipped: Annotated[
+        int,
+        Field(
+            description="Rows somebody already decided on: they no longer change",
+            title="Skipped",
+        ),
+    ]
+    rejected: Annotated[list[RejectedItem], Field(title="Rejected")]
 
 
 class ColumnSummaryOut(BaseModel):
@@ -1941,6 +2134,18 @@ class Pairs(RootModel[list[PairIn]]):
     root: Annotated[list[PairIn], Field(max_length=50, title="Pairs")]
 
 
+class ProposalPayload(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    label_id: Annotated[UUID | None, Field(title="Label Id")] = None
+    reason: Annotated[Reason | None, Field(title="Reason")] = None
+    value: Annotated[float | None, Field(title="Value")] = None
+    spans: Annotated[Spans | None, Field(title="Spans")] = None
+    pairs: Annotated[Pairs | None, Field(title="Pairs")] = None
+    cells: Annotated[Cells1 | None, Field(title="Cells")] = None
+
+
 class AnswerIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1957,6 +2162,17 @@ class AnswerIn(BaseModel):
         Field(description="A review of cells: the cells flagged", title="Cells"),
     ] = None
     status: Annotated[Status | None, Field(title="Status")] = Status.submitted
+    proposal_id: Annotated[
+        UUID | None,
+        Field(
+            description="This answer is about that proposal of a model. Send it with the answer you submit: the server compares the two, says whether you kept or corrected it, and records your decision (once).",
+            title="Proposal Id",
+        ),
+    ] = None
+    decision_ms: Annotated[
+        DecisionMs | None,
+        Field(description="How long you took on the row", title="Decision Ms"),
+    ] = None
 
 
 class AnswerOut(BaseModel):
@@ -1964,6 +2180,8 @@ class AnswerOut(BaseModel):
     row_index: Annotated[int, Field(title="Row Index")]
     status: Annotated[str, Field(title="Status")]
     source: Annotated[str, Field(title="Source")]
+    origin: Annotated[Origin, Field(title="Origin")]
+    proposal_id: Annotated[UUID | None, Field(title="Proposal Id")]
     label_id: Annotated[UUID | None, Field(title="Label Id")]
     reason: Annotated[str | None, Field(title="Reason")]
     version_number: Annotated[int, Field(title="Version Number")]
@@ -1976,11 +2194,29 @@ class AnswerOut(BaseModel):
     cell_warnings: Annotated[list[CellWarningOut], Field(title="Cell Warnings")]
 
 
+class ProposalIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    split: Annotated[str, Field(max_length=50, min_length=1, title="Split")]
+    row_index: Annotated[int, Field(ge=0, title="Row Index")]
+    payload: ProposalPayload
+    confidence: Annotated[Confidence | None, Field(title="Confidence")] = None
+
+
+class ProposalOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    run_id: Annotated[UUID, Field(title="Run Id")]
+    confidence: Annotated[float | None, Field(title="Confidence")]
+    payload: ProposalPayload
+
+
 class RowOut(BaseModel):
     row_index: Annotated[int, Field(title="Row Index")]
     text: Annotated[str, Field(title="Text")]
     values: Annotated[list[Any], Field(title="Values")]
     mine: AnswerOut | None
+    proposal: ProposalOut | None
 
 
 class AppSchemasAnnotationRowsOut(BaseModel):
@@ -1991,3 +2227,12 @@ class AppSchemasAnnotationRowsOut(BaseModel):
     ]
     columns: Annotated[list[str], Field(title="Columns")]
     rows: Annotated[list[RowOut], Field(title="Rows")]
+
+
+class BatchIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[
+        list[ProposalIn], Field(max_length=2000, min_length=1, title="Items")
+    ]

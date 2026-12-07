@@ -353,3 +353,28 @@ class LabelNotFound(ServiceError):
 
 class RowNotFound(ServiceError):
     message = "This row does not exist in the dataset"
+
+
+# ---- preannotation
+class RunNotFound(ServiceError):
+    """Also used for the run of a task that the person may not read."""
+
+    message = "This run does not exist"
+
+
+class RunNotRunning(ServiceError):
+    message = "This run takes no more proposals: resume it first"
+
+
+class InvalidRun(ServiceError):
+    """A run or a batch that cannot be taken as it is: the reason is in the message."""
+
+    message = "This run is not valid"
+
+
+class ProposalNotFound(ServiceError):
+    message = "This proposal does not exist"
+
+
+class ProposalDecided(ServiceError):
+    message = "You already decided on this proposal: a decision does not change"

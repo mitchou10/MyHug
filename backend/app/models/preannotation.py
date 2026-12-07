@@ -1,0 +1,135 @@
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    Uuid,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base
+
+# A run takes proposals while it is `running`; `stopped` and `done` do not, and a `deleted` one is only a memory.
+RUNNING, STOPPED, DONE, DELETED = "running", "stopped", "done", "deleted"
+RUN_STATUSES = (RUNNING, STOPPED, DONE, DELETED)
+# A proposal is `active` until another run proposes the same row (`superseded`). Deleting a run deletes its proposals.
+ACTIVE, SUPERSEDED = "active", "superseded"
+PROPOSAL_STATUSES = (ACTIVE, SUPERSEDED)
+ACCEPTED, EDITED, REJECTED = "accepted", "edited", "rejected"
+OUTCOMES = (ACCEPTED, EDITED, REJECTED)
+# Where an answer comes from: written by a person, or made from a proposal (as it was, or corrected).
+ORIGIN_HUMAN, ORIGIN_ACCEPTED, ORIGIN_EDITED = "human", "model_accepted", "model_edited"
+ORIGINS = (ORIGIN_HUMAN, ORIGIN_ACCEPTED, ORIGIN_EDITED)
+
+
+def _in(values: tuple[str, ...]) -> str:
+    return ", ".join(repr(v) for v in values)
+
+
+class PreannotationRun(Base):
+    """A batch of proposals that a model made for the rows of a task. The platform runs no model: whoever runs one
+    (a script, a notebook) opens a run, sends what it predicted in batches, and closes it. `model` and `version` say
+    which model, so that what people did with the proposals can be told by version."""
+
+    __tablename__ = "preannotation_runs"
+    __table_args__ = (
+        CheckConstraint(f"status IN ({_in(RUN_STATUSES)})", name="status"),
+        CheckConstraint("expected IS NULL OR expected >= 0", name="expected"),
+        Index("ix_preannotation_runs_task_id_created_at", "task_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    task_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_tasks.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(10), default=RUNNING, server_default=RUNNING)
+    model: Mapped[str] = mapped_column(String(255))
+    version: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    # How many proposals the sender plans to make, if it says: only to show how far the run is.
+    expected: Mapped[int | None] = mapped_column(Integer)
+    # What the sender says of how it ran the model (a threshold, a prompt...): kept, never read by the server.
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    started_by: Mapped[str] = mapped_column(String(255))
+    started_by_username: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class Proposal(Base):
+    """What a model says of one row. It is **never an answer**: it is not counted, not exported, not compared, until a
+    person validates it. `payload` has the shape of an answer to the task (a label, passages, pairs, a number, cells).
+    One proposal per row and run, and one active proposal per row of a task."""
+
+    __tablename__ = "proposals"
+    __table_args__ = (
+        CheckConstraint(f"status IN ({_in(PROPOSAL_STATUSES)})", name="status"),
+        CheckConstraint("row_index >= 0", name="row_index"),
+        CheckConstraint("confidence IS NULL OR (confidence >= 0 AND confidence <= 1)", name="confidence"),
+        UniqueConstraint("run_id", "split", "row_index", name="uq_proposals_run_row"),
+        Index(
+            "uq_proposals_active_row",
+            "task_id",
+            "split",
+            "row_index",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("preannotation_runs.id", ondelete="CASCADE"), index=True)
+    task_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_tasks.id", ondelete="CASCADE"))
+    split: Mapped[str] = mapped_column(String(50))
+    row_index: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default=ACTIVE, server_default=ACTIVE)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # What the model thinks of its own proposal, from 0 to 1.
+    confidence: Mapped[float | None] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProposalDecision(Base):
+    """What a person did with a proposal: accepted as it was, corrected, or rejected. **Immutable**: the server
+    makes it, from the proposal and the answer, and nothing changes it afterwards. It holds numbers and names, never
+    the content that was annotated, and it has no key that blocks the deletion of a proposal, a task or a dataset:
+    the statistics of a model outlive them."""
+
+    __tablename__ = "proposal_decisions"
+    __table_args__ = (
+        CheckConstraint(f"outcome IN ({_in(OUTCOMES)})", name="outcome"),
+        CheckConstraint("edit_score IS NULL OR (edit_score >= 0 AND edit_score <= 1)", name="edit_score"),
+        UniqueConstraint("proposal_id", "annotator", name="uq_proposal_decisions_annotator"),
+        Index("ix_proposal_decisions_task_id", "task_id"),
+        Index("ix_proposal_decisions_model", "model", "version"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    # No foreign keys: see above. `proposal_id` is only the memory of the proposal.
+    proposal_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    run_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    task_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    annotator: Mapped[str] = mapped_column(String(255))
+    outcome: Mapped[str] = mapped_column(String(10))
+    model: Mapped[str] = mapped_column(String(255))
+    version: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    task_type: Mapped[str] = mapped_column(String(30))
+    # What the data is (`text`, `table`...) and its language, to tell a model's results by kind of data.
+    modality: Mapped[str] = mapped_column(String(20))
+    language: Mapped[str] = mapped_column(String(50), default="", server_default="")
+    confidence: Mapped[float | None] = mapped_column(Float)
+    # How much of the proposal was redone, from 0 (nothing) to 1 (everything). Null for a rejection.
+    edit_score: Mapped[float | None] = mapped_column(Float)
+    # How long the person took on the row, if the screen said.
+    decision_ms: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

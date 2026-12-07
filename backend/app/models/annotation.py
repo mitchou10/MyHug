@@ -134,6 +134,7 @@ class Annotation(Base):
     __table_args__ = (
         CheckConstraint(f"status IN ({', '.join(repr(s) for s in ANSWER_STATUSES)})", name="status"),
         CheckConstraint(f"source IN ({', '.join(repr(s) for s in SOURCES)})", name="source"),
+        CheckConstraint("origin IN ('human', 'model_accepted', 'model_edited')", name="origin"),
         CheckConstraint("row_index >= 0", name="row_index"),
         UniqueConstraint("task_id", "split", "row_index", "annotator", name="uq_annotations_row"),
         Index("ix_annotations_task_id_annotator", "task_id", "annotator"),
@@ -159,6 +160,10 @@ class Annotation(Base):
     value: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
     # A table with a key column: the key of the row, to find it again when a version changes the order of the rows.
     row_key: Mapped[str | None] = mapped_column(Text)
+    # Made from a proposal of a model: which one and which run, and whether it was kept as it was or corrected.
+    origin: Mapped[str] = mapped_column(String(20), default="human", server_default="human")
+    proposal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("proposals.id", ondelete="SET NULL"))
+    run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("preannotation_runs.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

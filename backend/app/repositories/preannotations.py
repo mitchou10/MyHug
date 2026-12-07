@@ -1,0 +1,171 @@
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import and_, delete, exists, func, select, tuple_, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+from app.models import PreannotationRun, Proposal, ProposalDecision
+from app.models.preannotation import ACTIVE, DELETED, SUPERSEDED
+from app.repositories.base import Repository
+
+
+@dataclass(frozen=True)
+class ModelCounts:
+    """What was decided of the proposals of one version of a model."""
+
+    model: str
+    version: str
+    decided: int
+    accepted: int
+    edited: int
+    rejected: int
+    mean_edit_score: float | None
+    mean_decision_ms: float | None
+
+
+class PreannotationRepository(Repository):
+    # ---- runs
+
+    def add_run(self, run: PreannotationRun) -> None:
+        self._db.add(run)
+
+    async def run(self, run_id: uuid.UUID) -> PreannotationRun | None:
+        return await self._db.get(PreannotationRun, run_id)
+
+    async def refresh(self, run: PreannotationRun) -> None:
+        await self._db.refresh(run)
+
+    async def runs_of(self, task_id: uuid.UUID) -> list[PreannotationRun]:
+        result = await self._db.execute(
+            select(PreannotationRun)
+            .where(PreannotationRun.task_id == task_id, PreannotationRun.status != DELETED)
+            .order_by(PreannotationRun.created_at.desc(), PreannotationRun.id)
+        )
+        return list(result.scalars())
+
+    async def proposal_counts(self, run_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[int, int]]:
+        """For each run: the proposals it holds, and how many of them are still the active ones."""
+        result = await self._db.execute(
+            select(Proposal.run_id, func.count(), func.count().filter(Proposal.status == ACTIVE))
+            .where(Proposal.run_id.in_(run_ids))
+            .group_by(Proposal.run_id)
+        )
+        return {run_id: (total, active) for run_id, total, active in result.all()}
+
+    async def decision_counts(self, run_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, int]]:
+        result = await self._db.execute(
+            select(ProposalDecision.run_id, ProposalDecision.outcome, func.count())
+            .where(ProposalDecision.run_id.in_(run_ids))
+            .group_by(ProposalDecision.run_id, ProposalDecision.outcome)
+        )
+        counts: dict[uuid.UUID, dict[str, int]] = {}
+        for run_id, outcome, number in result.all():
+            counts.setdefault(run_id, {})[outcome] = number
+        return counts
+
+    async def delete_run(self, run: PreannotationRun) -> None:
+        """The proposals go, with their run's content; the run stays as a memory, and the decisions are untouched."""
+        await self._db.execute(delete(Proposal).where(Proposal.run_id == run.id))
+        run.status = DELETED
+
+    # ---- proposals
+
+    async def proposal(self, proposal_id: uuid.UUID) -> Proposal | None:
+        return await self._db.get(Proposal, proposal_id)
+
+    async def existing_rows(self, run_id: uuid.UUID, rows: list[tuple[str, int]]) -> set[tuple[str, int]]:
+        result = await self._db.execute(
+            select(Proposal.split, Proposal.row_index).where(
+                Proposal.run_id == run_id, tuple_(Proposal.split, Proposal.row_index).in_(rows)
+            )
+        )
+        return {(split, row) for split, row in result.all()}
+
+    async def decided_rows(self, run_id: uuid.UUID, rows: list[tuple[str, int]]) -> set[tuple[str, int]]:
+        """The rows of this run that somebody already decided on: what the model said of them no longer changes."""
+        result = await self._db.execute(
+            select(Proposal.split, Proposal.row_index)
+            .where(Proposal.run_id == run_id, tuple_(Proposal.split, Proposal.row_index).in_(rows))
+            .where(exists().where(ProposalDecision.proposal_id == Proposal.id))
+        )
+        return {(split, row) for split, row in result.all()}
+
+    async def put_proposals(self, run: PreannotationRun, items: list[dict[str, Any]]) -> None:
+        """The proposals of a batch: new, or replacing the ones this run already made for the same rows. The active
+        proposals that other runs made for these rows are superseded: the last one to speak is the one shown."""
+        rows = [(i["split"], i["row_index"]) for i in items]
+        await self._db.execute(
+            update(Proposal)
+            .where(
+                Proposal.task_id == run.task_id,
+                Proposal.status == ACTIVE,
+                Proposal.run_id != run.id,
+                tuple_(Proposal.split, Proposal.row_index).in_(rows),
+            )
+            .values(status=SUPERSEDED)
+        )
+        insert = pg_insert(Proposal).values(
+            [{**i, "run_id": run.id, "task_id": run.task_id, "status": ACTIVE} for i in items]
+        )
+        await self._db.execute(
+            insert.on_conflict_do_update(
+                constraint="uq_proposals_run_row",
+                set_={"payload": insert.excluded.payload, "confidence": insert.excluded.confidence, "status": ACTIVE},
+            )
+        )
+
+    async def active_for(self, task_id: uuid.UUID, annotator: str, split: str, rows: list[int]) -> dict[int, Proposal]:
+        """The proposals to show to a person in these rows: the active ones that the person has not decided on."""
+        if not rows:
+            return {}
+        result = await self._db.execute(
+            select(Proposal)
+            .where(
+                Proposal.task_id == task_id,
+                Proposal.split == split,
+                Proposal.status == ACTIVE,
+                Proposal.row_index.in_(rows),
+            )
+            .where(
+                ~exists().where(
+                    and_(ProposalDecision.proposal_id == Proposal.id, ProposalDecision.annotator == annotator)
+                )
+            )
+        )
+        return {p.row_index: p for p in result.scalars()}
+
+    # ---- decisions
+
+    async def decision(self, proposal_id: uuid.UUID, annotator: str) -> ProposalDecision | None:
+        result = await self._db.execute(
+            select(ProposalDecision).where(
+                ProposalDecision.proposal_id == proposal_id, ProposalDecision.annotator == annotator
+            )
+        )
+        return result.scalar_one_or_none()
+
+    def add_decision(self, decision: ProposalDecision) -> None:
+        self._db.add(decision)
+
+    async def stats(self, task_id: uuid.UUID, annotator: str | None) -> list[ModelCounts]:
+        """What was decided, by version of a model. `annotator` keeps only one person's decisions."""
+        d = ProposalDecision
+        query = (
+            select(
+                d.model,
+                d.version,
+                func.count(),
+                func.count().filter(d.outcome == "accepted"),
+                func.count().filter(d.outcome == "edited"),
+                func.count().filter(d.outcome == "rejected"),
+                func.avg(d.edit_score).filter(d.outcome == "edited"),
+                func.avg(d.decision_ms),
+            )
+            .where(d.task_id == task_id)
+            .group_by(d.model, d.version)
+            .order_by(d.model, d.version)
+        )
+        if annotator is not None:
+            query = query.where(d.annotator == annotator)
+        return [ModelCounts(*row) for row in (await self._db.execute(query)).all()]
