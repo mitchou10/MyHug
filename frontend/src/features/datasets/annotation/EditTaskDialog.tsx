@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { useProgress, useSaveTask } from './api/tasks'
 import type { ApiTask } from './api/types'
 import { LabelsEditor, labelsValid } from './LabelsEditor'
+import { ScaleForm, scaleValid, toDraft, toScale } from './ScaleForm'
 import type { LabelDef } from './store'
 
 const toDefs = (task: ApiTask): LabelDef[] => task.labels.map((l) => ({ id: l.id, name: l.name, description: l.description, kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples }))
@@ -20,12 +21,14 @@ export function EditTaskDialog({ task, open, onOpenChange }: { task: ApiTask; op
   const [name, setName] = useState(task.name)
   const [status, setStatus] = useState(task.status)
   const [labels, setLabels] = useState(() => toDefs(task))
+  const [scale, setScale] = useState(() => (task.scale ? toDraft(task.scale) : null))
   const usage = Object.fromEntries((progress.data?.byLabel ?? []).map((b) => [b.labelId, b.answers]))
   const ner = task.type === 'ner'
-  const valid = !!name.trim() && (task.type === 'qa' || labelsValid(labels, ner ? 1 : 2))
+  const noLabels = task.type === 'qa' || task.type === 'regression'
+  const valid = !!name.trim() && (noLabels || labelsValid(labels, ner ? 1 : 2)) && (!scale || scaleValid(toScale(scale)))
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (o) { setName(task.name); setStatus(task.status); setLabels(toDefs(task)) } onOpenChange(o) }}>
+    <Dialog open={open} onOpenChange={(o) => { if (o) { setName(task.name); setStatus(task.status); setLabels(toDefs(task)); setScale(task.scale ? toDraft(task.scale) : null) } onOpenChange(o) }}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('datasets.annotation.editTask')} · {task.name}</DialogTitle>
@@ -43,12 +46,13 @@ export function EditTaskDialog({ task, open, onOpenChange }: { task: ApiTask; op
             </div>
             <Button type="button" variant="outline" size="sm" onClick={() => setStatus(status === 'open' ? 'closed' : 'open')}>{t(`datasets.annotation.api.${status === 'open' ? 'close' : 'reopen'}`)}</Button>
           </div>
-          {task.type !== 'qa' && <LabelsEditor labels={labels} onChange={setLabels} usage={usage} showKind={ner} min={ner ? 1 : 2} />}
+          {scale && <ScaleForm value={scale} onChange={setScale} />}
+          {!noLabels && <LabelsEditor labels={labels} onChange={setLabels} usage={usage} showKind={ner} min={ner ? 1 : 2} />}
         </div>
         <ErrorNotice error={save.error} />
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('datasets.annotation.cancel')}</Button>
-          <Button disabled={!valid || save.isPending} onClick={() => save.mutate({ name: name.trim(), status, labels: labels.map((l) => ({ id: l.id, name: l.name.trim(), description: l.description.trim(), ...(ner ? { kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples } : {}) })) }, { onSuccess: () => onOpenChange(false) })}>{t('datasets.annotation.save')}</Button>
+          <Button disabled={!valid || save.isPending} onClick={() => save.mutate({ name: name.trim(), status, scale: scale ? toScale(scale) : undefined, labels: labels.map((l) => ({ id: l.id, name: l.name.trim(), description: l.description.trim(), ...(ner ? { kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples } : {}) })) }, { onSuccess: () => onOpenChange(false) })}>{t('datasets.annotation.save')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

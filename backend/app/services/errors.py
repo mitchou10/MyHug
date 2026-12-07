@@ -337,6 +337,12 @@ class InvalidTask(ServiceError):
     message = "This task is not valid"
 
 
+class InvalidSchema(ServiceError):
+    """A schema of columns that cannot be kept as asked: the reason is in the message."""
+
+    message = "This schema is not valid"
+
+
 class TaskClosed(ServiceError):
     message = "This task is closed: nothing more can be answered"
 

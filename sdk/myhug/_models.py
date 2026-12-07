@@ -1184,6 +1184,121 @@ class Range(BaseModel):
     end: Annotated[int, Field(ge=1, title="End")]
 
 
+class Unit(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, title="Unit")]
+
+
+class MinLabel(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, title="Min Label")]
+
+
+class MaxLabel(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, title="Max Label")]
+
+
+class ScaleIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    min: Annotated[float, Field(title="Min")]
+    max: Annotated[float, Field(title="Max")]
+    step: Annotated[
+        float | None,
+        Field(
+            description="The size of one click: a number outside of it is accepted",
+            title="Step",
+        ),
+    ] = 1
+    unit: Annotated[Unit | None, Field(title="Unit")] = None
+    min_label: Annotated[MinLabel | None, Field(title="Min Label")] = None
+    max_label: Annotated[MaxLabel | None, Field(title="Max Label")] = None
+
+
+class Unit1(RootModel[str]):
+    root: Annotated[str, Field(max_length=50, title="Unit")]
+
+
+class Role4(RootModel[str]):
+    root: Annotated[str, Field(max_length=50, title="Role")]
+
+
+class SchemaColumnIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: Annotated[
+        str,
+        Field(
+            description="The column to describe, found by its name",
+            max_length=255,
+            min_length=1,
+            title="Name",
+        ),
+    ]
+    value_type: Annotated[ValueType | None, Field(title="Value Type")] = ValueType.text
+    formats: Annotated[list[Format1] | None, Field(max_length=20, title="Formats")] = (
+        None
+    )
+    unit: Annotated[Unit1 | None, Field(title="Unit")] = None
+    description: Annotated[str | None, Field(max_length=1000, title="Description")] = ""
+    role: Annotated[Role4 | None, Field(title="Role")] = None
+    is_row_key: Annotated[
+        bool | None,
+        Field(
+            description="The key of the rows: at most one column", title="Is Row Key"
+        ),
+    ] = False
+
+
+class SchemaColumnOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    position: Annotated[int, Field(title="Position")]
+    name: Annotated[str, Field(title="Name")]
+    dtype: Annotated[str, Field(title="Dtype")]
+    value_type: Annotated[str, Field(title="Value Type")]
+    formats: Annotated[list[str], Field(title="Formats")]
+    unit: Annotated[str | None, Field(title="Unit")]
+    description: Annotated[str, Field(title="Description")]
+    role: Annotated[str | None, Field(title="Role")]
+    is_row_key: Annotated[bool, Field(title="Is Row Key")]
+
+
+class NullToken(RootModel[str]):
+    root: Annotated[str, Field(max_length=500)]
+
+
+class SchemaIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    columns: Annotated[
+        list[SchemaColumnIn] | None,
+        Field(
+            description="Only these columns change", max_length=1000, title="Columns"
+        ),
+    ] = None
+    null_tokens: Annotated[
+        list[NullToken] | None,
+        Field(
+            description="What counts as a missing value, as written in the files",
+            title="Null Tokens",
+        ),
+    ] = None
+
+
+class SchemaOut(BaseModel):
+    version: Annotated[
+        int,
+        Field(
+            description="The version of the dataset the schema is of: the latest",
+            title="Version",
+        ),
+    ]
+    columns: Annotated[list[SchemaColumnOut], Field(title="Columns")]
+    null_tokens: Annotated[list[str], Field(title="Null Tokens")]
+    can_edit: Annotated[bool, Field(title="Can Edit")]
+
+
 class Kind5(StrEnum):
     mlflow = "mlflow"
     custom = "custom"
@@ -1266,6 +1381,20 @@ class Type(StrEnum):
     classification = "classification"
     ner = "ner"
     qa = "qa"
+    row_label = "row_label"
+    regression = "regression"
+
+
+class TextColumn(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The column that holds the text to annotate. Required for a text, none for a table.",
+            max_length=200,
+            min_length=1,
+            title="Text Column",
+        ),
+    ]
 
 
 class TaskIn(BaseModel):
@@ -1276,24 +1405,27 @@ class TaskIn(BaseModel):
     type: Annotated[
         Type,
         Field(
-            description="The kind of answer: a label, passages marked with labels, or questions with their answers. Others will come.",
+            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, or a number. Others will come.",
             title="Type",
         ),
     ]
     text_column: Annotated[
-        str,
+        TextColumn | None,
         Field(
-            description="The column that holds the text to annotate",
-            max_length=200,
-            min_length=1,
+            description="The column that holds the text to annotate. Required for a text, none for a table.",
             title="Text Column",
         ),
-    ]
+    ] = None
     labels: Annotated[
         list[LabelIn] | None,
         Field(
-            description="None for questions and answers", max_length=200, title="Labels"
+            description="None for questions and answers, and for a regression",
+            max_length=200,
+            title="Labels",
         ),
+    ] = None
+    scale: Annotated[
+        ScaleIn | None, Field(description="For a regression, and only for it")
     ] = None
 
 
@@ -1330,6 +1462,10 @@ class TaskPatch(BaseModel):
     )
     name: Annotated[Name2 | None, Field(title="Name")] = None
     status: Annotated[Status2 | None, Field(title="Status")] = None
+    scale: Annotated[
+        ScaleIn | None,
+        Field(description="Changes the scale of a regression: the values given stay"),
+    ] = None
 
 
 class UnreadCountOut(BaseModel):
@@ -1692,6 +1828,9 @@ class AnswerIn(BaseModel):
     )
     label_id: Annotated[UUID | None, Field(title="Label Id")] = None
     reason: Annotated[Reason | None, Field(title="Reason")] = None
+    value: Annotated[
+        float | None, Field(description="The number of a regression", title="Value")
+    ] = None
     spans: Annotated[Spans | None, Field(title="Spans")] = None
     pairs: Annotated[Pairs | None, Field(title="Pairs")] = None
     status: Annotated[Status | None, Field(title="Status")] = Status.submitted
@@ -1706,6 +1845,7 @@ class AnswerOut(BaseModel):
     reason: Annotated[str | None, Field(title="Reason")]
     version_number: Annotated[int, Field(title="Version Number")]
     updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
+    value: Annotated[float | None, Field(title="Value")]
     spans: Annotated[list[SpanOut], Field(title="Spans")]
     pairs: Annotated[list[PairOut], Field(title="Pairs")]
     warnings: Annotated[list[WarningOut], Field(title="Warnings")]
@@ -1714,11 +1854,15 @@ class AnswerOut(BaseModel):
 class RowOut(BaseModel):
     row_index: Annotated[int, Field(title="Row Index")]
     text: Annotated[str, Field(title="Text")]
+    values: Annotated[list[Any], Field(title="Values")]
     mine: AnswerOut | None
 
 
 class AppSchemasAnnotationRowsOut(BaseModel):
     split: Annotated[str, Field(title="Split")]
     splits: Annotated[list[str], Field(title="Splits")]
-    total: Annotated[int, Field(title="Total")]
+    total: Annotated[
+        int, Field(description="The rows that pass the filter", title="Total")
+    ]
+    columns: Annotated[list[str], Field(title="Columns")]
     rows: Annotated[list[RowOut], Field(title="Rows")]

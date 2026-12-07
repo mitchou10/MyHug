@@ -26,6 +26,7 @@ from app.services.attachments import AttachmentService
 from app.services.dataset_derivatives import DatasetDerivatives
 from app.services.dataset_members import DatasetMemberService
 from app.services.dataset_processing import DatasetProcessing
+from app.services.dataset_schema import DatasetSchemaService
 from app.services.dataset_uploads import DatasetUploadService
 from app.services.dataset_versions import DatasetVersionService
 from app.services.datasets import DatasetService
@@ -35,6 +36,7 @@ from app.services.factory import (
     build_dataset_derivatives,
     build_dataset_members,
     build_dataset_processing,
+    build_dataset_schema,
     build_dataset_uploads,
     build_dataset_versions,
     build_datasets,
@@ -234,6 +236,13 @@ def get_annotation_service(db: DB, store: Store) -> AnnotationService:
 
 
 AnnotationServiceDep = Annotated[AnnotationService, Depends(get_annotation_service)]
+
+
+def get_dataset_schema_service(db: DB) -> DatasetSchemaService:
+    return build_dataset_schema(db)
+
+
+DatasetSchemaServiceDep = Annotated[DatasetSchemaService, Depends(get_dataset_schema_service)]
 
 
 def get_model_member_service(db: DB) -> ModelMemberService:

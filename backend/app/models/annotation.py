@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -8,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -153,6 +155,10 @@ class Annotation(Base):
     # Classification: the label chosen, and why (free, optional).
     label_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("annotation_labels.id"))
     reason: Mapped[str | None] = mapped_column(Text)
+    # Regression: the number given, as a decimal so that a step of 0.05 keeps no rounding error.
+    value: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
+    # A table with a key column: the key of the row, to find it again when a version changes the order of the rows.
+    row_key: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

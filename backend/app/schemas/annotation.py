@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -11,6 +11,7 @@ from app.services.annotations import (
     PairInput,
     Progress,
     RowsToAnnotate,
+    ScaleInput,
     SpanInput,
     TaskView,
 )
@@ -76,16 +77,40 @@ class LabelOut(BaseModel):
         )
 
 
+class ScaleIn(BaseModel):
+    """What a regression asks for: a number from `min` to `max`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    min: float = Field(allow_inf_nan=False)
+    max: float = Field(allow_inf_nan=False)
+    step: float = Field(1, allow_inf_nan=False, description="The size of one click: a number outside of it is accepted")
+    unit: str | None = Field(None, max_length=100)
+    min_label: str | None = Field(None, max_length=100)
+    max_label: str | None = Field(None, max_length=100)
+
+    def to_input(self) -> ScaleInput:
+        return ScaleInput(self.min, self.max, self.step, self.unit, self.min_label, self.max_label)
+
+
 class TaskIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Name
-    type: Literal["classification", "ner", "qa"] = Field(
-        description="The kind of answer: a label, passages marked with labels, or questions with their answers. "
-        "Others will come."
+    type: Literal["classification", "ner", "qa", "row_label", "regression"] = Field(
+        description="The kind of answer: a label, passages marked with labels, questions with their answers, a label "
+        "for a whole row of a table, or a number. Others will come."
     )
-    text_column: str = Field(min_length=1, max_length=200, description="The column that holds the text to annotate")
-    labels: list[LabelIn] = Field(default_factory=list, max_length=200, description="None for questions and answers")
+    text_column: str | None = Field(
+        None,
+        min_length=1,
+        max_length=200,
+        description="The column that holds the text to annotate. Required for a text, none for a table.",
+    )
+    labels: list[LabelIn] = Field(
+        default_factory=list, max_length=200, description="None for questions and answers, and for a regression"
+    )
+    scale: ScaleIn | None = Field(None, description="For a regression, and only for it")
 
 
 class TaskPatch(BaseModel):
@@ -93,6 +118,7 @@ class TaskPatch(BaseModel):
 
     name: Name | None = None
     status: Literal["open", "closed"] | None = None
+    scale: ScaleIn | None = Field(None, description="Changes the scale of a regression: the values given stay")
 
 
 class TaskOut(BaseModel):
@@ -160,6 +186,7 @@ class AnswerIn(BaseModel):
 
     label_id: uuid.UUID | None = None
     reason: str | None = Field(None, max_length=2000)
+    value: float | None = Field(None, allow_inf_nan=False, description="The number of a regression")
     spans: list[SpanIn] | None = Field(None, max_length=500)
     pairs: list[PairIn] | None = Field(None, max_length=50)
     status: Literal["draft", "submitted"] = "submitted"
@@ -209,6 +236,8 @@ class AnswerOut(BaseModel):
     # The version of the dataset the answer was given on.
     version_number: int
     updated_at: datetime
+    # The number of a regression.
+    value: float | None
     # What an extraction or a task of questions holds. Empty for a classification.
     spans: list[SpanOut]
     pairs: list[PairOut]
@@ -226,6 +255,7 @@ class AnswerOut(BaseModel):
             reason=a.reason,
             version_number=a.version_number,
             updated_at=a.updated_at,
+            value=float(a.value) if a.value is not None else None,
             spans=[
                 SpanOut(
                     label_id=s.label_id, start=s.start_char, end=s.end_char, text=s.text, value=s.value, reason=s.reason
@@ -274,14 +304,19 @@ class AnswerOut(BaseModel):
 
 class RowOut(BaseModel):
     row_index: int
+    # The text to annotate. Empty for a table: it has its `values` instead.
     text: str
+    # The cells of a row of a table, in the order of `RowsOut.columns`.
+    values: list[Any]
     mine: AnswerOut | None
 
 
 class RowsOut(BaseModel):
     split: str
     splits: list[str]
-    total: int
+    total: int = Field(description="The rows that pass the filter")
+    # The columns of a table (none for a text).
+    columns: list[str]
     rows: list[RowOut]
 
     @classmethod
@@ -290,8 +325,11 @@ class RowsOut(BaseModel):
             split=page.split,
             splits=page.splits,
             total=page.total,
+            columns=page.columns,
             rows=[
-                RowOut(row_index=r.row_index, text=r.text, mine=AnswerOut.of(r.mine) if r.mine else None)
+                RowOut(
+                    row_index=r.row_index, text=r.text, values=r.values, mine=AnswerOut.of(r.mine) if r.mine else None
+                )
                 for r in page.rows
             ],
         )

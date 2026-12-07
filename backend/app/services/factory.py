@@ -22,6 +22,7 @@ from app.services.dataset_access import DatasetAccess
 from app.services.dataset_derivatives import DatasetDerivatives
 from app.services.dataset_members import DatasetMemberService
 from app.services.dataset_processing import DatasetProcessing
+from app.services.dataset_schema import DatasetSchemaService
 from app.services.dataset_uploads import DatasetUploadService
 from app.services.dataset_versions import DatasetVersionService
 from app.services.datasets import DatasetService
@@ -81,6 +82,10 @@ def build_annotations(db: AsyncSession, store: ObjectStore) -> AnnotationService
         build_dataset_versions(db, store, NoJobs()),
         max_tasks=settings.ANNOTATION_TASKS_MAX,
     )
+
+
+def build_dataset_schema(db: AsyncSession) -> DatasetSchemaService:
+    return DatasetSchemaService(DatasetAccess(DatasetRepository(db)), DatasetVersionRepository(db))
 
 
 def build_evaluation_processing(db: AsyncSession, store: ObjectStore) -> EvaluationProcessing:

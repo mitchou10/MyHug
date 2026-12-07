@@ -745,7 +745,23 @@
         "passages": "Passages",
         "removePassage": "Remove this passage",
         "removePair": "Remove question {{n}}",
-        "removeSource": "Remove this source"
+        "removeSource": "Remove this source",
+        "scaleOf": "From {{min}} to {{max}} {{unit}}",
+        "table": {
+          "labelOf": "Label of row {{n}}",
+          "noLabel": "— no label —",
+          "valueOf": "Value of row {{n}}",
+          "show": "Show",
+          "filter": {
+            "all": "All rows",
+            "todo": "To do",
+            "done": "Done"
+          },
+          "noneHere": "No row here.",
+          "sortBy": "Sort by {{column}}",
+          "answer": "My answer",
+          "range": "Rows {{from}}–{{to}} of {{total}}"
+        }
       },
       "labelsHintOne": "At least 1 label, each with a different name."
     },

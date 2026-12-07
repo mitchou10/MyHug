@@ -1,9 +1,9 @@
 import uuid
-from typing import Annotated
+from decimal import Decimal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response, status
 
-from app.config import settings
 from app.routers.deps import ActorDep, AnnotationServiceDep
 from app.schemas.annotation import (
     AnswerIn,
@@ -43,6 +43,7 @@ async def create_task(owner: str, name: str, data: TaskIn, actor: ActorDep, serv
         type=data.type,
         text_column=data.text_column,
         labels=[label.to_input() for label in data.labels],
+        scale=data.scale.to_input() if data.scale else None,
     )
     return TaskOut.from_view(view)
 
@@ -54,7 +55,9 @@ async def get_task(task_id: uuid.UUID, actor: ActorDep, service: AnnotationServi
 
 @router.patch("/api/tasks/{task_id}", summary="Rename a task, close it or open it again")
 async def update_task(task_id: uuid.UUID, data: TaskPatch, actor: ActorDep, service: AnnotationServiceDep) -> TaskOut:
-    view = await service.update(actor, task_id, name=data.name, status=data.status)
+    view = await service.update(
+        actor, task_id, name=data.name, status=data.status, scale=data.scale.to_input() if data.scale else None
+    )
     return TaskOut.from_view(view)
 
 
@@ -112,9 +115,17 @@ async def list_rows(
     service: AnnotationServiceDep,
     split: Annotated[str | None, Query(max_length=50)] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=settings.PAGE_SIZE_MAX)] = 20,
+    limit: Annotated[int, Query(ge=1, le=200)] = 20,
+    filter: Annotated[
+        Literal["all", "todo", "done"], Query(description="A table only: the rows I answered, or not yet")
+    ] = "all",
+    sort: Annotated[str | None, Query(max_length=255, description="A table only: the column to sort by")] = None,
+    descending: Annotated[bool, Query()] = False,
 ) -> RowsOut:
-    return RowsOut.of(await service.rows(actor, task_id, split=split, offset=offset, limit=limit))
+    page = await service.rows(
+        actor, task_id, split=split, offset=offset, limit=limit, filter=filter, sort=sort, descending=descending
+    )
+    return RowsOut.of(page)
 
 
 @router.put(
@@ -135,6 +146,7 @@ async def put_answer(
         reason=data.reason,
         spans=AnswerOut.span_inputs(data.spans),
         pairs=AnswerOut.pair_inputs(data.pairs),
+        value=Decimal(str(data.value)) if data.value is not None else None,
     )
     view = await service.answer(actor, task_id, split, row_index, body=body, status=data.status)
     return AnswerOut.of(view)

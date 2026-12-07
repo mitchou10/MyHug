@@ -1067,6 +1067,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets/{owner}/{name}/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The columns of a dataset and what each should hold */
+        get: operations["get_schema_api_datasets__owner___name__schema_get"];
+        /**
+         * Say what the columns of the latest version hold
+         * @description Only the people who can edit the dataset. Only the columns that are named change.
+         */
+        put: operations["put_schema_api_datasets__owner___name__schema_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models/{owner}/{name}/evaluations": {
         parameters: {
             query?: never;
@@ -1259,6 +1280,11 @@ export interface components {
             label_id?: string | null;
             /** Reason */
             reason?: string | null;
+            /**
+             * Value
+             * @description The number of a regression
+             */
+            value?: number | null;
             /** Spans */
             spans?: components["schemas"]["SpanIn"][] | null;
             /** Pairs */
@@ -1291,6 +1317,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Value */
+            value: number | null;
             /** Spans */
             spans: components["schemas"]["SpanOut"][];
             /** Pairs */
@@ -2955,7 +2983,115 @@ export interface components {
             row_index: number;
             /** Text */
             text: string;
+            /** Values */
+            values: unknown[];
             mine: components["schemas"]["AnswerOut"] | null;
+        };
+        /**
+         * ScaleIn
+         * @description What a regression asks for: a number from `min` to `max`.
+         */
+        ScaleIn: {
+            /** Min */
+            min: number;
+            /** Max */
+            max: number;
+            /**
+             * Step
+             * @description The size of one click: a number outside of it is accepted
+             * @default 1
+             */
+            step: number;
+            /** Unit */
+            unit?: string | null;
+            /** Min Label */
+            min_label?: string | null;
+            /** Max Label */
+            max_label?: string | null;
+        };
+        /** SchemaColumnIn */
+        SchemaColumnIn: {
+            /**
+             * Name
+             * @description The column to describe, found by its name
+             */
+            name: string;
+            /**
+             * Value Type
+             * @default text
+             * @enum {string}
+             */
+            value_type: "text" | "date" | "number" | "identifier" | "amount";
+            /** Formats */
+            formats?: string[];
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Role */
+            role?: string | null;
+            /**
+             * Is Row Key
+             * @description The key of the rows: at most one column
+             * @default false
+             */
+            is_row_key: boolean;
+        };
+        /** SchemaColumnOut */
+        SchemaColumnOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+            /** Name */
+            name: string;
+            /** Dtype */
+            dtype: string;
+            /** Value Type */
+            value_type: string;
+            /** Formats */
+            formats: string[];
+            /** Unit */
+            unit: string | null;
+            /** Description */
+            description: string;
+            /** Role */
+            role: string | null;
+            /** Is Row Key */
+            is_row_key: boolean;
+        };
+        /** SchemaIn */
+        SchemaIn: {
+            /**
+             * Columns
+             * @description Only these columns change
+             */
+            columns?: components["schemas"]["SchemaColumnIn"][];
+            /**
+             * Null Tokens
+             * @description What counts as a missing value, as written in the files
+             */
+            null_tokens?: string[] | null;
+        };
+        /** SchemaOut */
+        SchemaOut: {
+            /**
+             * Version
+             * @description The version of the dataset the schema is of: the latest
+             */
+            version: number;
+            /** Columns */
+            columns: components["schemas"]["SchemaColumnOut"][];
+            /** Null Tokens */
+            null_tokens: string[];
+            /** Can Edit */
+            can_edit: boolean;
         };
         /**
          * ServingOut
@@ -3051,20 +3187,22 @@ export interface components {
             name: string;
             /**
              * Type
-             * @description The kind of answer: a label, passages marked with labels, or questions with their answers. Others will come.
+             * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, or a number. Others will come.
              * @enum {string}
              */
-            type: "classification" | "ner" | "qa";
+            type: "classification" | "ner" | "qa" | "row_label" | "regression";
             /**
              * Text Column
-             * @description The column that holds the text to annotate
+             * @description The column that holds the text to annotate. Required for a text, none for a table.
              */
-            text_column: string;
+            text_column?: string | null;
             /**
              * Labels
-             * @description None for questions and answers
+             * @description None for questions and answers, and for a regression
              */
             labels?: components["schemas"]["LabelIn"][];
+            /** @description For a regression, and only for it */
+            scale?: components["schemas"]["ScaleIn"] | null;
         };
         /** TaskMetricsOut */
         TaskMetricsOut: {
@@ -3117,6 +3255,8 @@ export interface components {
             name?: string | null;
             /** Status */
             status?: ("open" | "closed") | null;
+            /** @description Changes the scale of a regression: the values given stay */
+            scale?: components["schemas"]["ScaleIn"] | null;
         };
         /** UnreadCountOut */
         UnreadCountOut: {
@@ -3305,8 +3445,13 @@ export interface components {
             split: string;
             /** Splits */
             splits: string[];
-            /** Total */
+            /**
+             * Total
+             * @description The rows that pass the filter
+             */
             total: number;
+            /** Columns */
+            columns: string[];
             /** Rows */
             rows: components["schemas"]["RowOut"][];
         };
@@ -6001,6 +6146,11 @@ export interface operations {
                 split?: string | null;
                 offset?: number;
                 limit?: number;
+                /** @description A table only: the rows I answered, or not yet */
+                filter?: "all" | "todo" | "done";
+                /** @description A table only: the column to sort by */
+                sort?: string | null;
+                descending?: boolean;
             };
             header?: never;
             path: {
@@ -6116,6 +6266,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProgressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_schema_api_datasets__owner___name__schema_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_schema_api_datasets__owner___name__schema_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchemaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchemaOut"];
                 };
             };
             /** @description Validation Error */

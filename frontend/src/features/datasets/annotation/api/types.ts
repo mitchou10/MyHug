@@ -1,7 +1,14 @@
 import type { ValueType } from '../format'
+import type { Scale } from '../store'
 
-/** The kinds of task the API holds: a label per text, passages marked with labels, or questions with their answers. */
-export type ApiTaskType = 'classification' | 'ner' | 'qa'
+/**
+ * The kinds of task the API holds: a label per text, passages marked with labels, questions with their answers, and, on a
+ * table, a label per row or a number per row.
+ */
+export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression'
+
+/** The tasks that read a whole row of a table, not one column of text. */
+export const isTabular = (type: ApiTaskType) => type === 'row_label' || type === 'regression'
 
 /**
  * A label of a task. `kind`, `valueType`, `formats` and `examples` are for the extraction of entities only (the server gives
@@ -25,7 +32,10 @@ export interface ApiTask {
   name: string
   type: ApiTaskType
   status: 'open' | 'closed'
+  /** The column of the text: empty for a task on a table. */
   textColumn: string
+  /** A regression: the numbers that may be given. */
+  scale: Scale | null
   labels: ApiLabel[]
   createdByUsername: string
   createdAt: string
@@ -54,13 +64,16 @@ export interface ApiAnswer {
   reason: string | null
   versionNumber: number
   updatedAt: string
+  /** A regression: the number given. */
+  value: number | null
   spans: ApiSpan[]
   pairs: ApiPair[]
   warnings: ApiWarning[]
 }
 
-export interface ApiRow { rowIndex: number; text: string; mine: ApiAnswer | null }
-export interface ApiRows { split: string; splits: string[]; total: number; rows: ApiRow[] }
+/** A row to annotate: its text, or for a table its cells (in the order of the columns of the page). */
+export interface ApiRow { rowIndex: number; text: string; values: unknown[]; mine: ApiAnswer | null }
+export interface ApiRows { split: string; splits: string[]; total: number; columns: string[]; rows: ApiRow[] }
 
 export interface ApiProgress {
   total: number

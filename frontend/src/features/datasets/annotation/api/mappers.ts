@@ -1,4 +1,5 @@
 import type { ValueType } from '../format'
+import type { Scale } from '../store'
 import type { ApiAnswer, ApiLabel, ApiProgress, ApiRows, ApiTask, AnswerStatus } from './types'
 import type { WireAnswer, WireLabel, WireProgress, WireRows, WireTask } from './wire'
 
@@ -13,6 +14,11 @@ export const toLabel = (wire: WireLabel): ApiLabel => ({
   examples: wire.examples,
 })
 
+const scaleOf = (config: Record<string, unknown>): Scale | null =>
+  typeof config.min === 'number' && typeof config.max === 'number'
+    ? { min: config.min, max: config.max, step: Number(config.step ?? 1), unit: (config.unit as string | null) ?? undefined, minLabel: (config.min_label as string | null) ?? undefined, maxLabel: (config.max_label as string | null) ?? undefined }
+    : null
+
 export const toTask = (wire: WireTask): ApiTask => ({
   id: wire.id,
   dataset: wire.dataset,
@@ -20,6 +26,7 @@ export const toTask = (wire: WireTask): ApiTask => ({
   type: wire.type as ApiTask['type'],
   status: wire.status as ApiTask['status'],
   textColumn: String((wire.config as { text_column?: unknown }).text_column ?? ''),
+  scale: scaleOf(wire.config as Record<string, unknown>),
   labels: wire.labels.map(toLabel).sort((a, b) => a.position - b.position),
   createdByUsername: wire.created_by_username,
   createdAt: wire.created_at,
@@ -36,6 +43,7 @@ export const toAnswer = (wire: WireAnswer): ApiAnswer => ({
   reason: wire.reason,
   versionNumber: wire.version_number,
   updatedAt: wire.updated_at,
+  value: wire.value,
   spans: wire.spans.map((s) => ({ labelId: s.label_id, start: s.start, end: s.end, text: s.text, value: s.value, reason: s.reason })),
   pairs: wire.pairs.map((p) => ({ question: p.question, answer: p.answer, answerSpan: p.answer_span, sources: p.sources, reason: p.reason })),
   warnings: wire.warnings.map((w) => ({ labelId: w.label_id, start: w.start, end: w.end, value: w.value, message: w.message })),
@@ -45,7 +53,8 @@ export const toRows = (wire: WireRows): ApiRows => ({
   split: wire.split,
   splits: wire.splits,
   total: wire.total,
-  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, mine: r.mine && toAnswer(r.mine) })),
+  columns: wire.columns,
+  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, values: r.values, mine: r.mine && toAnswer(r.mine) })),
 })
 
 export const toProgress = (wire: WireProgress): ApiProgress => ({

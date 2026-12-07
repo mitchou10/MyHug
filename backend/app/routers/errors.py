@@ -17,6 +17,7 @@ STATUS_CODES: dict[type[errors.ServiceError], int] = {
     errors.TaskNotFound: status.HTTP_404_NOT_FOUND,
     errors.TaskNameTaken: status.HTTP_409_CONFLICT,
     errors.InvalidTask: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    errors.InvalidSchema: status.HTTP_422_UNPROCESSABLE_CONTENT,
     errors.TaskClosed: status.HTTP_409_CONFLICT,
     errors.LabelNotFound: status.HTTP_422_UNPROCESSABLE_CONTENT,
     errors.RowNotFound: status.HTTP_404_NOT_FOUND,
