@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.22.0...frontend-v0.23.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** export of the answers on images ([4d16de6](https://github.com/mitchou10/MyHug/commit/4d16de6e5a12cebb4e5898579f4ddbc0e4d52e4e)), closes [#91](https://github.com/mitchou10/MyHug/issues/91)
+
 ## [0.22.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.21.0...frontend-v0.22.0) (2026-12-07)
 
 
