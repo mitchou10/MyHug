@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/mitchou10/MyHug/compare/worker-v0.5.0...worker-v0.6.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** preparation of sounds, videos and series ([72338f0](https://github.com/mitchou10/MyHug/commit/72338f0b2ad55aaecd9df2e6084f3da28776a5a2)), closes [#92](https://github.com/mitchou10/MyHug/issues/92)
+
 ## [0.5.0](https://github.com/mitchou10/MyHug/compare/worker-v0.4.0...worker-v0.5.0) (2026-11-25)
 
 
