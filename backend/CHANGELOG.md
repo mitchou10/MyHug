@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/mitchou10/MyHug/compare/backend-v0.26.0...backend-v0.27.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** export of the answers on images ([4d16de6](https://github.com/mitchou10/MyHug/commit/4d16de6e5a12cebb4e5898579f4ddbc0e4d52e4e)), closes [#91](https://github.com/mitchou10/MyHug/issues/91)
+
 ## [0.26.0](https://github.com/mitchou10/MyHug/compare/backend-v0.25.0...backend-v0.26.0) (2026-12-07)
 
 

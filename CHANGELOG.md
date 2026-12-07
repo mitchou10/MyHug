@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.0](https://github.com/mitchou10/MyHug/compare/v0.37.0...v0.38.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** export of the answers on images ([4d16de6](https://github.com/mitchou10/MyHug/commit/4d16de6e5a12cebb4e5898579f4ddbc0e4d52e4e)), closes [#91](https://github.com/mitchou10/MyHug/issues/91)
+
 ## [0.37.0](https://github.com/mitchou10/MyHug/compare/v0.36.0...v0.37.0) (2026-12-07)
 
 
