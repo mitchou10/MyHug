@@ -13,21 +13,25 @@ class DatasetDerivativeRepository(Repository):
     async def get_by_id(self, derivative_id: uuid.UUID) -> DatasetFileDerivative | None:
         return await self._db.get(DatasetFileDerivative, derivative_id)
 
-    async def ready_for(self, source_keys: list[str], params_hash: str) -> dict[str, DatasetFileDerivative]:
-        """The copies that can be read, by the storage key of their source."""
+    async def ready_for(
+        self, source_keys: list[str], params_hash: str, kind: str = PARQUET
+    ) -> dict[str, DatasetFileDerivative]:
+        """The copies of a kind that can be read, by the storage key of their source."""
         if not source_keys:
             return {}
         result = await self._db.execute(
             select(DatasetFileDerivative).where(
                 DatasetFileDerivative.source_storage_key.in_(source_keys),
-                DatasetFileDerivative.kind == PARQUET,
+                DatasetFileDerivative.kind == kind,
                 DatasetFileDerivative.params_hash == params_hash,
                 DatasetFileDerivative.status == READY,
             )
         )
         return {item.source_storage_key: item for item in result.scalars()}
 
-    async def create_missing(self, wanted: list[tuple[str, str, int]], params_hash: str) -> list[uuid.UUID]:
+    async def create_missing(
+        self, wanted: list[tuple[str, str, int]], params_hash: str, kind: str = PARQUET
+    ) -> list[uuid.UUID]:
         """Makes the copies that do not exist yet, from (storage key, a path, size) of the sources. Returns the ones
         that are new. A copy that exists, in whatever state, is left alone: the sweep takes care of the ones that
         wait."""
@@ -40,7 +44,7 @@ class DatasetDerivativeRepository(Repository):
                     source_storage_key=key,
                     source_path=path,
                     source_size_bytes=size,
-                    kind=PARQUET,
+                    kind=kind,
                     params_hash=params_hash,
                 )
                 .on_conflict_do_nothing(constraint="uq_dataset_file_derivatives_source")

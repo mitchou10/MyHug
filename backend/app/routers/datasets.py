@@ -108,7 +108,13 @@ async def list_files(
 ) -> list[FileOut]:
     _, files = await service.files(actor, owner, name, version)
     columnar = await service.columnar(files)
-    return [FileOut.model_validate(file).model_copy(update={"columnar": file.path in columnar}) for file in files]
+    prepared = await service.prepared(files)
+    return [
+        FileOut.model_validate(file).model_copy(
+            update={"columnar": file.path in columnar, "prepared": prepared.get(file.path)}
+        )
+        for file in files
+    ]
 
 
 @router.get(

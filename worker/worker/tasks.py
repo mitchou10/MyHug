@@ -5,7 +5,7 @@ from worker.backend import Backend
 from worker.celery_app import celery_app
 from worker.code import CodeLookup, Pinned, RateLimited
 from worker.config import settings
-from worker.copier import make_copy
+from worker.copier import make_copy, make_media_copy
 from worker.errors import CodeProblem, EvaluationProblem, FileProblem
 from worker.evaluator import compute
 from worker.reader import fingerprint, read
@@ -121,6 +121,9 @@ def convert_file(derivative_id: str) -> str | None:
     if copy is None:
         return None
     try:
+        if copy.kind != "parquet":  # peaks, light video, summary of a series
+            info = make_media_copy(api, copy)
+            return api.copy_result(derivative, 0, [], info)
         rows, columns = make_copy(api, copy)
     except FileProblem as error:
         logger.warning("The copy %s cannot be made: %s", derivative, error)

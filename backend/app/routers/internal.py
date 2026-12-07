@@ -3,6 +3,8 @@ front end's reach, and none of it reads a file's content (the worker downloads f
 addresses)."""
 
 import uuid
+from datetime import datetime
+from typing import Any
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -22,7 +24,7 @@ from app.routers.deps import (
 )
 from app.schemas.evaluation import Value
 from app.services import tables
-from app.services.dataset_processing import FileRead
+from app.services.dataset_processing import FileRead, MediaFound, SeriesFound
 from app.services.model_processing import FileChecked
 
 router = APIRouter(prefix="/api/internal", tags=["worker"])
@@ -33,12 +35,32 @@ class ColumnIn(BaseModel):
     dtype: str = Field(max_length=50)
 
 
+class MediaIn(BaseModel):
+    duration_s: float = Field(ge=0, le=10_000_000)
+    sample_rate: int | None = Field(None, ge=1, le=10_000_000)
+    channels: int | None = Field(None, ge=1, le=1000)
+    codec: str | None = Field(None, max_length=50)
+    fps: float | None = Field(None, gt=0, le=100_000)
+    width: int | None = Field(None, ge=1, le=100_000)
+    height: int | None = Field(None, ge=1, le=100_000)
+
+
+class SeriesIn(BaseModel):
+    value_columns: list[str] = Field(max_length=1000)
+    time_column: str | None = Field(None, max_length=1000)
+    start: datetime | None = None
+    end: datetime | None = None
+    freq: str | None = Field(None, max_length=50)
+
+
 class FileReadIn(BaseModel):
     id: uuid.UUID
     size_bytes: int = Field(ge=0)
     sha256: str | None = Field(None, pattern=r"^[0-9a-f]{64}$")
     rows: int | None = Field(None, ge=0)
     columns: list[ColumnIn] | None = Field(None, max_length=10_000)
+    media: MediaIn | None = None
+    series: SeriesIn | None = None
 
 
 class ResultIn(BaseModel):
@@ -56,6 +78,8 @@ class FileToReadOut(BaseModel):
     url: str
     needs_fingerprint: bool
     needs_rows: bool
+    needs_media: bool = False
+    needs_series: bool = False
 
 
 class ClaimOut(BaseModel):
@@ -85,6 +109,8 @@ async def result(version_id: uuid.UUID, data: ResultIn, _: Worker, service: Data
             sha256=item.sha256,
             rows=item.rows,
             columns=[tables.Column(c.name, c.dtype) for c in item.columns] if item.columns is not None else None,
+            media=MediaFound(**item.media.model_dump()) if item.media else None,
+            series=SeriesFound(**item.series.model_dump()) if item.series else None,
         )
         for item in data.files
     ]
@@ -320,6 +346,7 @@ class ClaimedCopyOut(BaseModel):
     source_path: str | None = None
     source_size_bytes: int | None = None
     part_bytes: int | None = None
+    kind: str | None = None
 
 
 class PartsRequest(BaseModel):
@@ -338,6 +365,8 @@ class SignedPartsOut(BaseModel):
 class CopyResultIn(BaseModel):
     rows: int = Field(ge=0)
     columns: list[ColumnIn] = Field(max_length=10_000)
+    # What the worker says of a copy that is not a table (the levels of the peaks, the size of the proxy...).
+    info: dict[str, Any] = Field(default_factory=dict)
 
 
 @router.post("/derivatives/{derivative_id}/claim", summary="Take a copy to make in hand, and get its source")
@@ -361,7 +390,7 @@ async def copy_result(
     derivative_id: uuid.UUID, data: CopyResultIn, _: Worker, service: DatasetDerivativesDep
 ) -> StatusOut:
     columns = [tables.Column(c.name, c.dtype) for c in data.columns]
-    return StatusOut(status=(await service.complete(derivative_id, data.rows, columns)).status)
+    return StatusOut(status=(await service.complete(derivative_id, data.rows, columns, data.info)).status)
 
 
 @router.post("/derivatives/{derivative_id}/failure", summary="The copy cannot be made: it is failed")

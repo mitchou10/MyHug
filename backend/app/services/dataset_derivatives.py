@@ -3,9 +3,10 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from app.models import DatasetFile, DatasetFileDerivative
-from app.models.dataset_derivative import CONVERTER, FAILED, PARQUET, PROCESSING, READY
+from app.models.dataset_derivative import CONVERTERS, FAILED, PARQUET, PEAKS, PROCESSING, PROXY, READY, SUMMARY
 from app.repositories.dataset_derivatives import DatasetDerivativeRepository
 from app.services import tables
 from app.services.errors import DerivativeNotFound, NotBeingProcessed
@@ -16,9 +17,19 @@ GRACE = timedelta(minutes=2)
 PARQUET_TYPE = "application/vnd.apache.parquet"
 
 
-def params_hash() -> str:
+def params_hash(kind: str = PARQUET) -> str:
     """What a copy was made with. The same source, made the same way, is the same copy."""
-    return hashlib.sha256(f"{PARQUET}:{CONVERTER}".encode()).hexdigest()
+    return hashlib.sha256(f"{kind}:{CONVERTERS[kind]}".encode()).hexdigest()
+
+
+# What each kind of copy is called in the storage, and what it is.
+SUFFIXES = {PARQUET: "parquet", PEAKS: "peaks", PROXY: "mp4", SUMMARY: "json"}
+CONTENT_TYPES = {
+    PARQUET: PARQUET_TYPE,
+    PEAKS: "application/octet-stream",
+    PROXY: "video/mp4",
+    SUMMARY: "application/json",
+}
 
 
 @dataclass(frozen=True)
@@ -31,6 +42,7 @@ class ToConvert:
     source_path: str
     source_size_bytes: int
     part_bytes: int
+    kind: str = PARQUET
 
 
 class DatasetDerivatives:
@@ -46,6 +58,7 @@ class DatasetDerivatives:
         min_bytes: int,
         max_bytes: int,
         part_bytes: int,
+        summary_min_points: int = 20_000,
         max_attempts: int = 3,
         stale: timedelta = timedelta(minutes=30),
         signed_seconds: int = 3600,
@@ -55,6 +68,7 @@ class DatasetDerivatives:
         self._min_bytes = min_bytes
         self._max_bytes = max_bytes
         self._part_bytes = part_bytes
+        self._summary_min_points = summary_min_points
         self._max_attempts = max_attempts
         self._stale = stale
         self._signed_seconds = signed_seconds
@@ -67,14 +81,35 @@ class DatasetDerivatives:
                 found.setdefault(file.storage_key, (file.storage_key, file.path, file.size_bytes))
         return list(found.values())
 
-    async def create_for(self, files: list[DatasetFile]) -> list[uuid.UUID]:
+    def wanted_media(self, files: list[DatasetFile], *, series: bool) -> dict[str, list[tuple[str, str, int]]]:
+        """The files of a version that need what a screen draws from: the peaks of a sound, a light copy of a video, a
+        summary of a long series (`series`: the dataset is one of series). Once for each content."""
+        found: dict[str, dict[str, tuple[str, str, int]]] = {PEAKS: {}, PROXY: {}, SUMMARY: {}}
+        for file in files:
+            item = (file.storage_key, file.path, file.size_bytes)
+            if file.duration_s is not None and file.content_type.startswith("audio/"):
+                found[PEAKS].setdefault(file.storage_key, item)
+            elif file.duration_s is not None and file.content_type.startswith("video/"):
+                found[PROXY].setdefault(file.storage_key, item)
+            elif series and tables.is_data_file(file.path) and (file.rows or 0) >= self._summary_min_points:
+                found[SUMMARY].setdefault(file.storage_key, item)
+        return {kind: list(items.values()) for kind, items in found.items() if items}
+
+    async def create_for(self, files: list[DatasetFile], *, series: bool = False) -> list[uuid.UUID]:
         """Makes the copies that are missing. Does not commit: the caller does, then queues the jobs."""
-        return await self._derivatives.create_missing(self.wanted(files), params_hash())
+        created = await self._derivatives.create_missing(self.wanted(files), params_hash())
+        for kind, items in self.wanted_media(files, series=series).items():
+            created += await self._derivatives.create_missing(items, params_hash(kind), kind)
+        return created
 
     # ---- reading
 
     async def ready_for(self, keys: list[str]) -> dict[str, DatasetFileDerivative]:
         return await self._derivatives.ready_for(keys, params_hash())
+
+    async def ready_kind(self, keys: list[str], kind: str) -> dict[str, DatasetFileDerivative]:
+        """The copies of a kind that are ready, by the storage key of their source."""
+        return await self._derivatives.ready_for(keys, params_hash(kind), kind)
 
     # ---- for the worker
 
@@ -87,11 +122,12 @@ class DatasetDerivatives:
         if derivative.attempts > self._max_attempts:
             await self._give_up(derivative, "The copy was interrupted too many times")
             return None
-        key = f"derived/{PARQUET}/{derivative.params_hash[:16]}/{derivative.source_storage_key}.parquet"
+        kind = derivative.kind
+        key = f"derived/{kind}/{derivative.params_hash[:16]}/{derivative.source_storage_key}.{SUFFIXES[kind]}"
         if derivative.multipart_id:  # a worker that died left its parts
             await self._store.abort_multipart(derivative.storage_key or key, derivative.multipart_id)
         derivative.storage_key = key
-        derivative.multipart_id = await self._store.create_multipart(key, PARQUET_TYPE)
+        derivative.multipart_id = await self._store.create_multipart(key, CONTENT_TYPES[kind])
         await self._derivatives.commit()
         return ToConvert(
             id=derivative.id,
@@ -101,6 +137,7 @@ class DatasetDerivatives:
             source_path=derivative.source_path,
             source_size_bytes=derivative.source_size_bytes,
             part_bytes=self._part_bytes,
+            kind=kind,
         )
 
     async def part_urls(self, derivative_id: uuid.UUID, numbers: list[int]) -> dict[int, str]:
@@ -114,13 +151,19 @@ class DatasetDerivatives:
         }
 
     async def complete(
-        self, derivative_id: uuid.UUID, rows: int, columns: list[tables.Column]
+        self,
+        derivative_id: uuid.UUID,
+        rows: int,
+        columns: list[tables.Column],
+        details: dict[str, Any] | None = None,
     ) -> DatasetFileDerivative:
         """Puts the parts together and checks the copy: as many rows as the source. A copy that is not the same marks
         the copy `failed`, never the version: everything keeps working from the original."""
         derivative = await self._held(derivative_id)
         assert derivative.storage_key and derivative.multipart_id
-        expected = await self._derivatives.source_rows(derivative.source_storage_key)
+        expected = (
+            await self._derivatives.source_rows(derivative.source_storage_key) if derivative.kind == PARQUET else None
+        )
         parts = [
             PartInfo(number=p.number, size=p.size, etag=p.etag)
             for p in await self._store.list_parts(derivative.storage_key, derivative.multipart_id)
@@ -138,6 +181,7 @@ class DatasetDerivatives:
         derivative.status, derivative.error = READY, None
         derivative.rows, derivative.size_bytes = rows, info.size
         derivative.columns = [{"name": c.name, "dtype": c.dtype} for c in columns]
+        derivative.info = details or {}
         await self._derivatives.commit()
         return derivative
 

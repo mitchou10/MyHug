@@ -758,6 +758,14 @@ class FileOut(BaseModel):
     split: Annotated[str | None, Field(title="Split")]
     rows: Annotated[int | None, Field(title="Rows")]
     columnar: Annotated[bool | None, Field(title="Columnar")] = False
+    duration_s: Annotated[float | None, Field(title="Duration S")] = None
+    sample_rate: Annotated[int | None, Field(title="Sample Rate")] = None
+    channels: Annotated[int | None, Field(title="Channels")] = None
+    codec: Annotated[str | None, Field(title="Codec")] = None
+    fps: Annotated[float | None, Field(title="Fps")] = None
+    width: Annotated[int | None, Field(title="Width")] = None
+    height: Annotated[int | None, Field(title="Height")] = None
+    prepared: Annotated[bool | None, Field(title="Prepared")] = None
 
 
 class MemoryGb(RootModel[float]):

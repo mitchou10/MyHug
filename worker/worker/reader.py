@@ -2,7 +2,7 @@ import hashlib
 import tempfile
 from typing import Any
 
-from worker import tables
+from worker import media, series, tables
 from worker.backend import Backend, FileToRead
 from worker.config import settings
 from worker.errors import FileMissing, UnreadableFile
@@ -23,11 +23,20 @@ def read(backend: Backend, file: FileToRead) -> dict[str, Any]:
         found: dict[str, Any] = {"id": str(file.id), "size_bytes": size}
         if file.needs_fingerprint:
             found["sha256"] = digest.hexdigest()
-        if file.needs_rows:
-            handle.flush()
+        handle.flush()
+        if file.needs_rows or file.needs_series:
             info = tables.inspect(file.path, handle)
-            found["rows"] = info.rows
-            found["columns"] = [{"name": column.name, "dtype": column.dtype} for column in info.columns]
+            if file.needs_rows:
+                found["rows"] = info.rows
+                found["columns"] = [{"name": column.name, "dtype": column.dtype} for column in info.columns]
+            if file.needs_series:
+                described = series.describe(file.path, handle, info)
+                for key in ("start", "end"):
+                    if described.get(key) is not None:
+                        described[key] = described[key].isoformat()
+                found["series"] = {k: v for k, v in described.items() if v is not None}
+        if file.needs_media:
+            found["media"] = media.probe(file.path, handle).as_dict()
         return found
 
 

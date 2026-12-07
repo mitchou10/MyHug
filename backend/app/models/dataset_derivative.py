@@ -21,12 +21,17 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base
 
 PARQUET = "parquet"
-KINDS = (PARQUET,)
+# What a copy is: the Parquet copy of a table, the peaks of a waveform, a light video to annotate on, a summary of a
+# series at several scales.
+PEAKS, PROXY, SUMMARY = "peaks", "proxy", "summary"
+KINDS = (PARQUET, PEAKS, PROXY, SUMMARY)
 # What a copy is going through: created `pending`, read by a worker (`processing`), then `ready`, or `failed`.
 PENDING, PROCESSING, READY, FAILED = "pending", "processing", "ready", "failed"
 STATUSES = (PENDING, PROCESSING, READY, FAILED)
 # Bumped when the way a file is converted changes: the copies made the old way are not the ones looked for any more.
 CONVERTER = "parquet-1"
+# The same, for each kind: the copies made the old way are made again.
+CONVERTERS = {PARQUET: CONVERTER, PEAKS: "peaks-1", PROXY: "proxy-1", SUMMARY: "summary-1"}
 
 
 class DatasetFileDerivative(Base):
@@ -65,6 +70,8 @@ class DatasetFileDerivative(Base):
     size_bytes: Mapped[int | None] = mapped_column(BigInteger)
     rows: Mapped[int | None] = mapped_column(BigInteger)
     columns: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
+    # What the worker says of a copy that is not a table: the levels of the peaks, the size of the proxy...
+    info: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

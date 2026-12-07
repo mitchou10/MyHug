@@ -18,6 +18,7 @@ from app.models.dataset import Dataset
 from app.models.dataset_column import DatasetColumn
 from app.models.dataset_derivative import DatasetFileDerivative
 from app.models.dataset_member import DatasetLike, DatasetMember
+from app.models.dataset_series import DatasetSeries
 from app.models.dataset_upload import DatasetUpload, DatasetUploadFile
 from app.models.dataset_version import DatasetFile, DatasetVersion
 from app.models.feedback import Feedback
@@ -49,6 +50,7 @@ __all__ = [
     "DatasetColumn",
     "DatasetFile",
     "DatasetFileDerivative",
+    "DatasetSeries",
     "DatasetLike",
     "DatasetMember",
     "DatasetUpload",

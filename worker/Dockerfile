@@ -15,12 +15,16 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock* ./
 RUN uv sync --frozen --no-dev --no-install-project
 ENV PATH="/app/.venv/bin:$PATH"
+# ffmpeg looks into the sounds and the videos and makes their peaks and their light copy.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY worker ./worker
 CMD ["celery", "-A", "worker.celery_app", "worker", "-Q", "datasets", "--loglevel=info"]
 
 # The worker listens to nothing: no port, no HTTP health check. It is run as `worker` (the default) or, for the clock of
 # the safety nets (one only), with the command `celery -A worker.celery_app beat`.
 FROM python:3.13-slim AS runtime
+# ffmpeg looks into the sounds and the videos and makes their peaks and their light copy.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 # pip is a build tool: the runtime image never installs anything.
 RUN python -m pip uninstall -y pip
 RUN useradd --create-home --uid 1000 app

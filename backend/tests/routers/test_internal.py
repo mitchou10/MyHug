@@ -71,6 +71,57 @@ async def test_the_result_of_the_worker_makes_the_version_ready(
     assert (version.rows, version.columns) == (3, [{"name": "n", "dtype": "int"}])
 
 
+async def test_the_worker_says_what_a_sound_and_a_series_are_through_the_routes(
+    client: httpx2.AsyncClient, db: AsyncSession, store: MemoryStore
+) -> None:
+    from sqlalchemy import select
+
+    from app.models import DatasetFile, DatasetSeries
+    from app.repositories.datasets import DatasetRepository
+    from app.services.dataset_versions import NamedUpload
+    from tests.services.test_dataset_services import ADA, FIELDS, service, versions
+
+    await service(db).create(ADA, name="signals", **{**FIELDS, "modality": "timeseries"})
+    uploads = [NamedUpload(path="a.csv", data=CSV), NamedUpload(path="a.wav", data=b"RIFF")]
+    version = await versions(db, store).create(ADA, "ada", "signals", uploads=uploads, remove=[], message="")
+    claimed = (await client.post(f"{BASE}/dataset-versions/{version.id}/claim", headers=HEADERS)).json()["files"]
+    by_path = {f["path"]: f for f in claimed}
+    assert (by_path["a.csv"]["needs_series"], by_path["a.wav"]["needs_media"]) == (True, True)
+    body = {
+        "files": [
+            {
+                "id": by_path["a.csv"]["id"],
+                "size_bytes": len(CSV),
+                "rows": 3,
+                "columns": [{"name": "n", "dtype": "int"}],
+                "series": {"value_columns": ["n"], "time_column": None},
+            },
+            {
+                "id": by_path["a.wav"]["id"],
+                "size_bytes": 4,
+                "media": {"duration_s": 1.5, "sample_rate": 8000, "channels": 1},
+            },
+        ]
+    }
+    answer = await client.post(f"{BASE}/dataset-versions/{version.id}/result", json=body, headers=HEADERS)
+    assert (answer.status_code, answer.json()) == (200, {"status": "ready"})
+    sound = (await db.execute(select(DatasetFile).where(DatasetFile.path == "a.wav"))).scalar_one()
+    series = (await db.execute(select(DatasetSeries))).scalar_one()
+    assert (sound.duration_s, sound.sample_rate, series.key, series.points, series.value_columns) == (
+        1.5,
+        8000,
+        "a",
+        3,
+        ["n"],
+    )
+    assert await DatasetRepository(db).get_by_name("ada", "signals") is not None
+    # A value that no sound has is refused before it is written.
+    bad = {"files": [{"id": by_path["a.wav"]["id"], "size_bytes": 4, "media": {"duration_s": -1}}]}
+    assert (
+        await client.post(f"{BASE}/dataset-versions/{version.id}/result", json=bad, headers=HEADERS)
+    ).status_code == 422
+
+
 async def test_a_result_for_a_version_that_is_not_held_is_refused(
     client: httpx2.AsyncClient, db: AsyncSession, store: MemoryStore
 ) -> None:
@@ -233,7 +284,7 @@ async def test_the_worker_makes_a_copy_through_the_routes(
     copy = await a_copy(db, store, monkeypatch)
     base = f"{BASE}/derivatives/{copy.id}"
     claimed = (await client.post(f"{base}/claim", headers=HEADERS)).json()
-    assert claimed["claimed"] is True and claimed["source_path"] == "train.csv"
+    assert claimed["claimed"] is True and claimed["source_path"] == "train.csv" and claimed["kind"] == "parquet"
     assert claimed["source_url"].startswith("memory://get/") and claimed["part_bytes"] > 0
     assert (await client.post(f"{base}/claim", headers=HEADERS)).json() == {
         "claimed": False,
@@ -242,6 +293,7 @@ async def test_the_worker_makes_a_copy_through_the_routes(
         "source_path": None,
         "source_size_bytes": None,
         "part_bytes": None,
+        "kind": None,
     }
 
     parts = (await client.post(f"{base}/parts", json={"numbers": [1]}, headers=HEADERS)).json()["parts"]

@@ -159,6 +159,16 @@ class FileOut(BaseModel):
     # Whether the file can be read by ranges as Parquet: it is one, or a copy of it is ready (`?format=parquet` on its
     # download gives that). Only a listing says it; there it is set, not read from the file.
     columnar: bool = False
+    # Only the sounds and the videos, once a worker has looked into them.
+    duration_s: float | None = None
+    sample_rate: int | None = None
+    channels: int | None = None
+    codec: str | None = None
+    fps: float | None = None
+    width: int | None = None
+    height: int | None = None
+    # Whether what a screen draws from is ready (the peaks of a sound, the light copy of a video); nothing for the rest.
+    prepared: bool | None = None
 
 
 class VersionOut(BaseModel):
