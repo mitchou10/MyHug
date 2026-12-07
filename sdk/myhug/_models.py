@@ -1479,6 +1479,54 @@ class Range(BaseModel):
     end: Annotated[int, Field(ge=1, title="End")]
 
 
+class Text(RootModel[str]):
+    root: Annotated[
+        str, Field(description="Transcription only", max_length=5000, title="Text")
+    ]
+
+
+class RegionIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    start: Annotated[
+        float,
+        Field(
+            description="Seconds, or the place of a point",
+            ge=0.0,
+            le=1000000000.0,
+            title="Start",
+        ),
+    ]
+    end: Annotated[
+        float,
+        Field(
+            description="After `start`, within the element",
+            ge=0.0,
+            le=1000000000.0,
+            title="End",
+        ),
+    ]
+    track: Annotated[int | None, Field(ge=0, le=15, title="Track")] = 0
+    label_ids: Annotated[
+        list[UUID] | None,
+        Field(description="The label of a region", max_length=1, title="Label Ids"),
+    ] = None
+    text: Annotated[
+        Text | None, Field(description="Transcription only", title="Text")
+    ] = None
+    reason: Annotated[Reason | None, Field(title="Reason")] = None
+
+
+class RegionOut(BaseModel):
+    start: Annotated[float, Field(title="Start")]
+    end: Annotated[float, Field(title="End")]
+    track: Annotated[int, Field(title="Track")]
+    label_ids: Annotated[list[UUID], Field(title="Label Ids")]
+    text: Annotated[str | None, Field(title="Text")]
+    reason: Annotated[str | None, Field(title="Reason")]
+
+
 class RejectOut(BaseModel):
     proposal_id: Annotated[UUID, Field(title="Proposal Id")]
     outcome: Annotated[Literal["rejected"], Field(title="Outcome")] = "rejected"
@@ -1823,6 +1871,25 @@ class Type(StrEnum):
     video_caption = "video_caption"
     timeseries_classification = "timeseries_classification"
     timeseries_caption = "timeseries_caption"
+    audio_segments = "audio_segments"
+    audio_transcription = "audio_transcription"
+    video_segments = "video_segments"
+    timeseries_segments = "timeseries_segments"
+
+
+class Track(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, min_length=1)]
+
+
+class Tracks(RootModel[list[Track]]):
+    root: Annotated[
+        list[Track],
+        Field(
+            description="A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)",
+            max_length=16,
+            title="Tracks",
+        ),
+    ]
 
 
 class MaxPoints(RootModel[int]):
@@ -1861,6 +1928,13 @@ class TaskIn(BaseModel):
             title="Type",
         ),
     ]
+    tracks: Annotated[
+        Tracks | None,
+        Field(
+            description="A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)",
+            title="Tracks",
+        ),
+    ] = None
     max_points: Annotated[
         MaxPoints | None,
         Field(
@@ -1922,6 +1996,21 @@ class Status4(StrEnum):
     closed = "closed"
 
 
+class Tracks1Item(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, min_length=1)]
+
+
+class Tracks1(RootModel[list[Tracks1Item]]):
+    root: Annotated[
+        list[Tracks1Item],
+        Field(
+            description="Replaces the tracks of a task of regions. The regions of a removed track go to the first one.",
+            max_length=16,
+            title="Tracks",
+        ),
+    ]
+
+
 class TaskPatch(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1931,6 +2020,13 @@ class TaskPatch(BaseModel):
     scale: Annotated[
         ScaleIn | None,
         Field(description="Changes the scale of a regression: the values given stay"),
+    ] = None
+    tracks: Annotated[
+        Tracks1 | None,
+        Field(
+            description="Replaces the tracks of a task of regions. The regions of a removed track go to the first one.",
+            title="Tracks",
+        ),
     ] = None
 
 
@@ -2096,6 +2192,17 @@ class Keypoints(RootModel[list[KeypointIn]]):
             description="The points of the instances of an image",
             max_length=10000,
             title="Keypoints",
+        ),
+    ]
+
+
+class Regions(RootModel[list[RegionIn]]):
+    root: Annotated[
+        list[RegionIn],
+        Field(
+            description="Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before.",
+            max_length=20000,
+            title="Regions",
         ),
     ]
 
@@ -2404,6 +2511,13 @@ class AnswerIn(BaseModel):
         Keypoints | None,
         Field(description="The points of the instances of an image", title="Keypoints"),
     ] = None
+    regions: Annotated[
+        Regions | None,
+        Field(
+            description="Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before.",
+            title="Regions",
+        ),
+    ] = None
     status: Annotated[Status | None, Field(title="Status")] = Status.submitted
     proposal_id: Annotated[
         UUID | None,
@@ -2439,6 +2553,7 @@ class AnswerOut(BaseModel):
     captions: Annotated[list[str], Field(title="Captions")]
     objects: Annotated[list[ObjectOut], Field(title="Objects")]
     keypoints: Annotated[list[KeypointOut], Field(title="Keypoints")]
+    regions: Annotated[list[RegionOut], Field(title="Regions")]
 
 
 class ProposalIn(BaseModel):

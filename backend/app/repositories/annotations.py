@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.models import (
@@ -9,6 +9,8 @@ from app.models import (
     AnnotationCell,
     AnnotationChoice,
     AnnotationLabel,
+    AnnotationRegion,
+    AnnotationRegionLabel,
     AnnotationSpan,
     AnnotationTask,
     ColumnAnnotation,
@@ -104,8 +106,16 @@ class AnnotationRepository(Repository):
             .where(Annotation.task_id == task_id)
             .group_by(ImageKeypoint.label_id)
         )
+        marked_regions = await self._db.execute(
+            select(AnnotationRegionLabel.label_id, func.count(func.distinct(AnnotationRegion.annotation_id)))
+            .join(AnnotationRegion, AnnotationRegion.id == AnnotationRegionLabel.region_id)
+            .join(Annotation, Annotation.id == AnnotationRegion.annotation_id)
+            .where(Annotation.task_id == task_id)
+            .group_by(AnnotationRegionLabel.label_id)
+        )
         usage: dict[uuid.UUID, int] = {}
         for label_id, count in [
+            *marked_regions.all(),
             *chosen.all(),
             *marked.all(),
             *flagged.all(),
@@ -274,6 +284,54 @@ class AnnotationRepository(Repository):
             item.annotation_id = annotation_id
             self._db.add(item)
         await self._db.flush()
+
+    async def replace_regions(
+        self, annotation_id: uuid.UUID, regions: list[tuple[AnnotationRegion, list[uuid.UUID]]]
+    ) -> None:
+        """The regions of my answer on a sound, a video or a series, replaced as a whole."""
+        await self._db.execute(delete(AnnotationRegion).where(AnnotationRegion.annotation_id == annotation_id))
+        for region, label_ids in regions:
+            region.annotation_id = annotation_id
+            self._db.add(region)
+            await self._db.flush()
+            for label_id in label_ids:
+                self._db.add(AnnotationRegionLabel(region_id=region.id, label_id=label_id))
+        await self._db.flush()
+
+    async def regions_of(
+        self, annotation_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, list[tuple[AnnotationRegion, list[uuid.UUID]]]]:
+        found: dict[uuid.UUID, list[tuple[AnnotationRegion, list[uuid.UUID]]]] = {}
+        if not annotation_ids:
+            return found
+        result = await self._db.execute(
+            select(AnnotationRegion)
+            .where(AnnotationRegion.annotation_id.in_(annotation_ids))
+            .order_by(AnnotationRegion.position)
+        )
+        regions = list(result.scalars())
+        labels: dict[uuid.UUID, list[uuid.UUID]] = {}
+        if regions:
+            rows = await self._db.execute(
+                select(AnnotationRegionLabel.region_id, AnnotationRegionLabel.label_id)
+                .join(AnnotationLabel, AnnotationLabel.id == AnnotationRegionLabel.label_id)
+                .where(AnnotationRegionLabel.region_id.in_([r.id for r in regions]))
+                .order_by(AnnotationLabel.position)
+            )
+            for region_id, label_id in rows.all():
+                labels.setdefault(region_id, []).append(label_id)
+        for region in regions:
+            found.setdefault(region.annotation_id, []).append((region, labels.get(region.id, [])))
+        return found
+
+    async def move_regions_to_first_track(self, task_id: uuid.UUID, tracks: int) -> None:
+        """When tracks are removed, their regions are not: they go to the first track."""
+        ids = select(Annotation.id).where(Annotation.task_id == task_id)
+        await self._db.execute(
+            update(AnnotationRegion)
+            .where(AnnotationRegion.annotation_id.in_(ids), AnnotationRegion.track >= tracks)
+            .values(track=0)
+        )
 
     async def objects_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[ImageObject]]:
         found: dict[uuid.UUID, list[ImageObject]] = {}

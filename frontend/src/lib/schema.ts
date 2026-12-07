@@ -1527,6 +1527,11 @@ export interface components {
              */
             keypoints?: components["schemas"]["KeypointIn"][] | null;
             /**
+             * Regions
+             * @description Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before.
+             */
+            regions?: components["schemas"]["RegionIn"][] | null;
+            /**
              * Status
              * @default submitted
              * @enum {string}
@@ -1591,6 +1596,8 @@ export interface components {
             objects: components["schemas"]["ObjectOut"][];
             /** Keypoints */
             keypoints: components["schemas"]["KeypointOut"][];
+            /** Regions */
+            regions: components["schemas"]["RegionOut"][];
         };
         /**
          * ApiIn
@@ -3630,6 +3637,51 @@ export interface components {
             /** End */
             end: number;
         };
+        /** RegionIn */
+        RegionIn: {
+            /**
+             * Start
+             * @description Seconds, or the place of a point
+             */
+            start: number;
+            /**
+             * End
+             * @description After `start`, within the element
+             */
+            end: number;
+            /**
+             * Track
+             * @default 0
+             */
+            track: number;
+            /**
+             * Label Ids
+             * @description The label of a region
+             */
+            label_ids?: string[];
+            /**
+             * Text
+             * @description Transcription only
+             */
+            text?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** RegionOut */
+        RegionOut: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Track */
+            track: number;
+            /** Label Ids */
+            label_ids: string[];
+            /** Text */
+            text: string | null;
+            /** Reason */
+            reason: string | null;
+        };
         /** RejectOut */
         RejectOut: {
             /**
@@ -4001,7 +4053,12 @@ export interface components {
              * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. Others will come.
              * @enum {string}
              */
-            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints" | "audio_classification" | "audio_caption" | "video_classification" | "video_caption" | "timeseries_classification" | "timeseries_caption";
+            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints" | "audio_classification" | "audio_caption" | "video_classification" | "video_caption" | "timeseries_classification" | "timeseries_caption" | "audio_segments" | "audio_transcription" | "video_segments" | "timeseries_segments";
+            /**
+             * Tracks
+             * @description A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)
+             */
+            tracks?: string[] | null;
             /**
              * Max Points
              * @description A task of shapes only: the most points in one shape (500 when not given)
@@ -4079,6 +4136,11 @@ export interface components {
             status?: ("open" | "closed") | null;
             /** @description Changes the scale of a regression: the values given stay */
             scale?: components["schemas"]["ScaleIn"] | null;
+            /**
+             * Tracks
+             * @description Replaces the tracks of a task of regions. The regions of a removed track go to the first one.
+             */
+            tracks?: string[] | null;
         };
         /** UnreadCountOut */
         UnreadCountOut: {

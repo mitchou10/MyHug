@@ -382,6 +382,25 @@ Conversions au branchement:
 > - Pas encore : la courbe d'une série (route `GET …/series/{id}` avec LTTB), l'export de ces tâches et l'agrégation
 >   (#96), les régions (#94), le suivi (#95), la pré-annotation (#125).
 
+> **Réalisé (#94), étape 3 de la section 8.** Ce qui existe, avec les écarts par rapport au texte ci-dessus :
+>
+> - Quatre types : `audio_segments`, `audio_transcription`, `video_segments`, `timeseries_segments`. `annotation_regions`
+>   (`position`, `start`, `end`, `track`, `text`, `reason`; index `(annotation_id, start)`) et `annotation_region_labels`.
+>   Les pistes sont dans `config.tracks` (1 à 16 noms, `Track 1` par défaut), modifiables par `PATCH /tasks/{id}`:
+>   les régions d'une piste retirée passent sur la piste 0.
+> - **Unités** : `start` et `end` sont des `NUMERIC(14,4)`: des secondes pour un son ou une vidéo, **la place d'un point
+>   pour une série** (pas d'horodatage en base; la conversion en dates se fera à l'export, #96). Une région d'une série
+>   va jusqu'à `points - 1` au plus et couvre au moins un point; sur un son ou une vidéo, elle dure 0,05 s au moins et
+>   finit dans la durée du fichier.
+> - Une région a **un seul label** (le type d'objet, le locuteur). Un segment sans label est ignoré; une transcription
+>   sans texte ni locuteur aussi. Le texte n'existe que pour la transcription (5000 caractères au plus). Les
+>   chevauchements sont permis, sans avertissement. 20 000 régions au plus par réponse.
+> - Le `PUT` remplace toutes les régions de la réponse. Pas encore : les opérations incrémentales
+>   (`…/annotation/ops`), la lecture d'une fenêtre (`?from=&to=`), la position de lecture, les marqueurs ponctuels
+>   (étape 6) et l'avertissement de chevauchement.
+> - Frontend : un formulaire de régions (début, fin, label, piste, texte) à côté du lecteur; la frise (timeline), le
+>   dessin sur la forme d'onde et la courbe d'une série restent à faire.
+
 ## 8. Ordre de construction proposé
 
 1. **Médias et séries**: `dataset_files` enrichi (durée, fps…), `dataset_series`, tâche de fond pour les pics, les

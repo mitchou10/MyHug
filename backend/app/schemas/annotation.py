@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,6 +14,7 @@ from app.services.annotations import (
     ObjectInput,
     PairInput,
     Progress,
+    RegionInput,
     RowsToAnnotate,
     ScaleInput,
     SpanInput,
@@ -121,11 +123,20 @@ class TaskIn(BaseModel):
         "video_caption",
         "timeseries_classification",
         "timeseries_caption",
+        "audio_segments",
+        "audio_transcription",
+        "video_segments",
+        "timeseries_segments",
     ] = Field(
         description="The kind of answer: a label, passages marked with labels, questions with their answers, a label "
         "for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, "
         "segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. "
         "Others will come."
+    )
+    tracks: list[Name] | None = Field(
+        None,
+        max_length=16,
+        description="A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)",
     )
     max_points: int | None = Field(
         None, ge=3, le=5000, description="A task of shapes only: the most points in one shape (500 when not given)"
@@ -152,6 +163,11 @@ class TaskPatch(BaseModel):
     name: Name | None = None
     status: Literal["open", "closed"] | None = None
     scale: ScaleIn | None = Field(None, description="Changes the scale of a regression: the values given stay")
+    tracks: list[Name] | None = Field(
+        None,
+        max_length=16,
+        description="Replaces the tracks of a task of regions. The regions of a removed track go to the first one.",
+    )
 
 
 class TaskOut(BaseModel):
@@ -230,6 +246,26 @@ class ObjectOut(BaseModel):
     reason: str | None
 
 
+class RegionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    start: float = Field(ge=0, le=1e9, allow_inf_nan=False, description="Seconds, or the place of a point")
+    end: float = Field(ge=0, le=1e9, allow_inf_nan=False, description="After `start`, within the element")
+    track: int = Field(0, ge=0, le=15)
+    label_ids: list[uuid.UUID] = Field(default_factory=list, max_length=1, description="The label of a region")
+    text: str | None = Field(None, max_length=5000, description="Transcription only")
+    reason: str | None = Field(None, max_length=2000)
+
+
+class RegionOut(BaseModel):
+    start: float
+    end: float
+    track: int
+    label_ids: list[uuid.UUID]
+    text: str | None
+    reason: str | None
+
+
 class KeypointIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -283,6 +319,12 @@ class AnswerIn(BaseModel):
     )
     keypoints: list[KeypointIn] | None = Field(
         None, max_length=10000, description="The points of the instances of an image"
+    )
+    regions: list[RegionIn] | None = Field(
+        None,
+        max_length=20000,
+        description="Segments and transcription: the stretches of a sound, a video or a series, in seconds or in "
+        "points. They replace the ones given before.",
     )
     status: Literal["draft", "submitted"] = "submitted"
     proposal_id: uuid.UUID | None = Field(
@@ -430,6 +472,8 @@ class AnswerOut(BaseModel):
     # An image: the shapes drawn on it and the points of its instances.
     objects: list[ObjectOut]
     keypoints: list[KeypointOut]
+    # A sound, a video or a series: its stretches.
+    regions: list[RegionOut]
 
     @classmethod
     def of(cls, view: AnswerView) -> "AnswerOut":
@@ -494,7 +538,22 @@ class AnswerOut(BaseModel):
                 KeypointOut(instance=k.instance, label_id=k.label_id, x=k.x, y=k.y, occluded=k.occluded)
                 for k in view.keypoints
             ],
+            regions=[
+                RegionOut(
+                    start=float(r.start), end=float(r.end), track=r.track, label_ids=ids, text=r.text, reason=r.reason
+                )
+                for r, ids in view.regions
+            ],
         )
+
+    @staticmethod
+    def region_inputs(regions: list[RegionIn] | None) -> list[RegionInput] | None:
+        if regions is None:
+            return None
+        return [
+            RegionInput(Decimal(str(r.start)), Decimal(str(r.end)), r.track, list(r.label_ids), r.text, r.reason)
+            for r in regions
+        ]
 
     @staticmethod
     def object_inputs(objects: list[ObjectIn] | None) -> list[ObjectInput] | None:

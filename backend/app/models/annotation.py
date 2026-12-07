@@ -310,6 +310,39 @@ class AnnotationCaption(Base):
     text: Mapped[str] = mapped_column(Text)
 
 
+class AnnotationRegion(Base):
+    """A stretch of a sound, a video or a series that an answer marks: from `start` to `end` (seconds from the start of
+    a file, or the place of a point in a series), on one of the tracks of the task, with a label, a text or both.
+    Regions may overlap, even on one track."""
+
+    __tablename__ = "annotation_regions"
+    __table_args__ = (
+        UniqueConstraint("annotation_id", "position", name="uq_annotation_regions_position"),
+        CheckConstraint('"end" > start AND start >= 0 AND track >= 0', name="bounds"),
+        Index("ix_annotation_regions_start", "annotation_id", "start"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    annotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    start: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    end: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    track: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    text: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+
+
+class AnnotationRegionLabel(Base):
+    """The label of a region (a segment has one, the speaker of a transcription is one)."""
+
+    __tablename__ = "annotation_region_labels"
+
+    region_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("annotation_regions.id", ondelete="CASCADE"), primary_key=True
+    )
+    label_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_labels.id"), primary_key=True)
+
+
 class ImageObject(Base):
     """A shape drawn on an image: a polygon (detection, segmentation) or an open line, with its label. The points are
     fractions of the image, between 0 and 1, so that the answer holds if the image is shown at another size. The shape
