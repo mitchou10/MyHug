@@ -59,7 +59,7 @@ async def test_a_task_is_made_with_its_labels_in_order(client, ready) -> None:
 
 
 async def test_a_task_needs_a_column_that_exists_and_a_known_kind(client, ready) -> None:
-    for changes in ({"text_column": "nope"}, {"type": "ner"}, {"type": "unknown"}):
+    for changes in ({"text_column": "nope"}, {"type": "regression"}, {"type": "unknown"}):
         response = await client.post(
             TASKS, json={"name": "x", "type": "classification", "text_column": "text", **changes}
         )
@@ -232,3 +232,159 @@ async def test_a_private_dataset_task_looks_like_it_does_not_exist(client, ready
     assert (await client.get(f"/api/tasks/{task['id']}/rows")).status_code == 404
     assert (await client.put(answer_url(task), json={"status": "draft"})).status_code == 404
     assert (await client.get(TASKS)).status_code == 404
+
+
+# ---- entities and questions
+
+
+async def make_ner(client: httpx2.AsyncClient, **changes) -> dict:
+    labels = [
+        {"name": "word", "kind": "entity"},
+        {"name": "size", "kind": "entity", "value_type": "number", "formats": ["D+"]},
+    ]
+    return await make(client, **{"name": "entities", "type": "ner", "labels": labels, **changes})
+
+
+async def make_qa(client: httpx2.AsyncClient) -> dict:
+    return await make(client, name="questions", type="qa", labels=[])
+
+
+async def test_a_ner_task_keeps_the_kind_and_the_formats_of_its_labels(client, ready) -> None:
+    task = await make_ner(client)
+    size = next(x for x in task["labels"] if x["name"] == "size")
+    assert (size["kind"], size["value_type"], size["formats"]) == ("entity", "number", ["D+"])
+    word = next(x for x in task["labels"] if x["name"] == "word")
+    assert (word["value_type"], word["formats"], word["examples"]) == ("text", [], [])
+
+
+async def test_labels_are_for_ner_and_questions_have_none(client, ready) -> None:
+    response = await client.post(
+        TASKS, json={"name": "q", "type": "qa", "text_column": "text", "labels": [{"name": "x"}]}
+    )
+    assert response.status_code == 422
+    plain = await client.post(
+        TASKS,
+        json={
+            "name": "c",
+            "type": "classification",
+            "text_column": "text",
+            "labels": [{"name": "x", "value_type": "date"}],
+        },
+    )
+    assert plain.status_code == 422
+    assert (await client.post(TASKS, json={"name": "q", "type": "qa", "text_column": "text"})).status_code == 201
+
+
+async def test_spans_are_stored_in_characters_and_come_back_with_the_rows(client, ready) -> None:
+    task = await make_ner(client)
+    word, size = label(task, "word"), label(task, "size")
+    spans = [
+        {"label_id": word, "start": 0, "end": 3},
+        {"label_id": word, "start": 1, "end": 5, "reason": "overlaps"},
+        {"label_id": size, "start": 0, "end": 5, "value": "1"},
+    ]
+    response = await client.put(answer_url(task), json={"spans": spans})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [(s["start"], s["end"], s["text"]) for s in body["spans"]] == [
+        (0, 3, "gre"),
+        (0, 5, "great"),
+        (1, 5, "reat"),
+    ]
+    assert body["warnings"] == [] and body["label_id"] is None
+    rows = (await client.get(f"/api/tasks/{task['id']}/rows", params={"limit": 1})).json()["rows"]
+    assert len(rows[0]["mine"]["spans"]) == 3
+
+
+async def test_a_value_that_breaks_the_format_is_kept_with_a_warning(client, ready) -> None:
+    task = await make_ner(client)
+    spans = [{"label_id": label(task, "size"), "start": 0, "end": 5, "value": "abc"}]
+    response = await client.put(answer_url(task), json={"spans": spans})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["spans"][0]["value"] == "abc"
+    assert [(w["start"], w["end"], w["value"]) for w in body["warnings"]] == [(0, 5, "abc")]
+
+
+async def test_bad_spans_are_refused(client, ready) -> None:
+    task = await make_ner(client)
+    word = label(task, "word")
+    other = label(await make_ner(client, name="other"), "word")
+    for spans in (
+        [{"label_id": word, "start": 3, "end": 3}],
+        [{"label_id": word, "start": 4, "end": 2}],
+        [{"label_id": word, "start": 0, "end": 6}],  # "great" has 5 characters
+        [{"label_id": word, "start": 0, "end": 2}, {"label_id": word, "start": 0, "end": 2}],
+        [{"label_id": other, "start": 0, "end": 2}],
+        [],
+    ):
+        assert (await client.put(answer_url(task), json={"spans": spans})).status_code == 422, spans
+    assert (await client.put(answer_url(task), json={"label_id": word})).status_code == 422
+
+
+async def test_sending_the_spans_again_replaces_them(client, ready, db: AsyncSession) -> None:
+    task = await make_ner(client)
+    word = label(task, "word")
+    await client.put(answer_url(task), json={"spans": [{"label_id": word, "start": 0, "end": 2}]})
+    again = await client.put(answer_url(task), json={"spans": [{"label_id": word, "start": 2, "end": 5}]})
+    assert [(s["start"], s["end"]) for s in again.json()["spans"]] == [(2, 5)]
+    assert (await db.execute(select(func.count()).select_from(Annotation))).scalar_one() == 1
+    assert (await client.delete(answer_url(task))).status_code == 204
+    assert (await client.get(f"/api/tasks/{task['id']}/rows")).json()["rows"][0]["mine"] is None
+
+
+async def test_the_progress_counts_the_answers_by_span_label(client, ready) -> None:
+    task = await make_ner(client)
+    word = label(task, "word")
+    for row in (0, 1):
+        spans = [{"label_id": word, "start": 0, "end": 2}, {"label_id": word, "start": 2, "end": 4}]
+        await client.put(answer_url(task, row=row), json={"spans": spans})
+    progress = (await client.get(f"/api/tasks/{task['id']}/progress")).json()
+    assert progress["mine"] == 2
+    assert {x["label_id"]: x["answers"] for x in progress["by_label"]}[word] == 2
+
+
+async def test_a_pair_copies_the_answer_and_the_sources_from_the_text(client, ready) -> None:
+    task = await make_qa(client)
+    pairs = [
+        {"question": "How is it?", "answer_span": {"start": 0, "end": 5}, "sources": [{"start": 0, "end": 2}]},
+        {"question": "Typed?", "answer": " yes ", "reason": "by hand"},
+    ]
+    response = await client.put(answer_url(task), json={"pairs": pairs})
+    assert response.status_code == 200, response.text
+    first, second = response.json()["pairs"]
+    assert (first["answer"], first["answer_span"], first["sources"]) == (
+        "great",
+        {"start": 0, "end": 5},
+        [{"start": 0, "end": 2, "text": "gr"}],
+    )
+    assert (second["answer"], second["answer_span"], second["reason"]) == ("yes", None, "by hand")
+    rows = (await client.get(f"/api/tasks/{task['id']}/rows", params={"limit": 1})).json()["rows"]
+    assert [p["question"] for p in rows[0]["mine"]["pairs"]] == ["How is it?", "Typed?"]
+
+
+async def test_bad_pairs_are_refused(client, ready) -> None:
+    task = await make_qa(client)
+    for pairs in (
+        [],
+        [{"question": " ", "answer": "x"}],
+        [{"question": "q"}],
+        [{"question": "q", "answer_span": {"start": 0, "end": 9}}],
+        [{"question": "q", "answer": "x", "sources": [{"start": 2, "end": 1}]}],
+    ):
+        assert (await client.put(answer_url(task), json={"pairs": pairs})).status_code == 422, pairs
+    assert (await client.put(answer_url(task), json={"spans": []})).status_code == 422
+
+
+async def test_a_task_of_one_kind_refuses_the_answers_of_another(client, ready) -> None:
+    classification, qa = await make(client), await make_qa(client)
+    pairs = [{"question": "q", "answer": "a"}]
+    assert (await client.put(answer_url(classification), json={"pairs": pairs})).status_code == 422
+    assert (await client.put(answer_url(qa), json={"label_id": label(classification, "pos")})).status_code == 422
+
+
+async def test_only_who_can_annotate_answers_with_spans(client, ready, login) -> None:
+    task = await make_ner(client)
+    spans = [{"label_id": label(task, "word"), "start": 0, "end": 2}]
+    login("u2", "bob")
+    assert (await client.put(answer_url(task), json={"spans": spans})).status_code in (403, 404)

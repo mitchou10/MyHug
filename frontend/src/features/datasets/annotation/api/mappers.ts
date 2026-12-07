@@ -1,5 +1,17 @@
-import type { ApiAnswer, ApiProgress, ApiRows, ApiTask, AnswerStatus } from './types'
-import type { WireAnswer, WireProgress, WireRows, WireTask } from './wire'
+import type { ValueType } from '../format'
+import type { ApiAnswer, ApiLabel, ApiProgress, ApiRows, ApiTask, AnswerStatus } from './types'
+import type { WireAnswer, WireLabel, WireProgress, WireRows, WireTask } from './wire'
+
+export const toLabel = (wire: WireLabel): ApiLabel => ({
+  id: wire.id,
+  name: wire.name,
+  description: wire.description,
+  position: wire.position,
+  kind: wire.kind as ApiLabel['kind'],
+  valueType: wire.value_type as ValueType,
+  formats: wire.formats,
+  examples: wire.examples,
+})
 
 export const toTask = (wire: WireTask): ApiTask => ({
   id: wire.id,
@@ -8,7 +20,7 @@ export const toTask = (wire: WireTask): ApiTask => ({
   type: wire.type as ApiTask['type'],
   status: wire.status as ApiTask['status'],
   textColumn: String((wire.config as { text_column?: unknown }).text_column ?? ''),
-  labels: [...wire.labels].sort((a, b) => a.position - b.position),
+  labels: wire.labels.map(toLabel).sort((a, b) => a.position - b.position),
   createdByUsername: wire.created_by_username,
   createdAt: wire.created_at,
   canEdit: wire.can_edit,
@@ -24,6 +36,9 @@ export const toAnswer = (wire: WireAnswer): ApiAnswer => ({
   reason: wire.reason,
   versionNumber: wire.version_number,
   updatedAt: wire.updated_at,
+  spans: wire.spans.map((s) => ({ labelId: s.label_id, start: s.start, end: s.end, text: s.text, value: s.value, reason: s.reason })),
+  pairs: wire.pairs.map((p) => ({ question: p.question, answer: p.answer, answerSpan: p.answer_span, sources: p.sources, reason: p.reason })),
+  warnings: wire.warnings.map((w) => ({ labelId: w.label_id, start: w.start, end: w.end, value: w.value, message: w.message })),
 })
 
 export const toRows = (wire: WireRows): ApiRows => ({

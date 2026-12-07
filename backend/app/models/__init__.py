@@ -1,5 +1,5 @@
 from app.models.access_token import AccessToken
-from app.models.annotation import Annotation, AnnotationLabel, AnnotationTask
+from app.models.annotation import Annotation, AnnotationLabel, AnnotationSpan, AnnotationTask, QaPair, QaSource
 from app.models.base import Base
 from app.models.dataset import Dataset
 from app.models.dataset_derivative import DatasetFileDerivative
@@ -24,6 +24,7 @@ __all__ = [
     "AccessToken",
     "Annotation",
     "AnnotationLabel",
+    "AnnotationSpan",
     "AnnotationTask",
     "Base",
     "Dataset",
@@ -49,5 +50,7 @@ __all__ = [
     "ModelUploadFile",
     "ModelVersion",
     "Notification",
+    "QaPair",
+    "QaSource",
     "UserProfile",
 ]

@@ -275,8 +275,9 @@ Chaque étape: migration Alembic, tests, mise à jour de `docs/data-model.*`.
 
 ## Ce qui est en place (issue #81): le noyau de l'annotation de texte
 
-Première tranche, classification de texte seulement (les autres types de tâche sont connus du modèle de données
-mais refusés par le service tant qu'ils ne sont pas faits).
+Première tranche, classification de texte (les autres types de tâche sont connus du modèle de données mais refusés
+par le service tant qu'ils ne sont pas faits). L'issue #83 y ajoute l'extraction d'entités (`ner`) et les
+questions-réponses (`qa`), décrites en fin de section.
 
 - **Tâches** : `GET/POST /api/datasets/{owner}/{name}/tasks`, `GET/PATCH/DELETE /api/tasks/{id}`. Une tâche suit
   le dataset (dernière version) ; `config.text_column` est vérifiée contre les colonnes de la dernière version.
@@ -289,3 +290,17 @@ mais refusés par le service tant qu'ils ne sont pas faits).
   `annotator` répondent ; `reader` lit seulement. Tâche fermée : 409.
 - **Lignes et avancement** : `GET /api/tasks/{id}/rows` (texte + ma réponse), `GET /api/tasks/{id}/progress`.
 - Un dataset privé illisible pour la personne renvoie 404, comme ailleurs.
+
+### Extraction d'entités et questions-réponses (issue #83)
+
+- **Types** : `classification`, `ner`, `qa`. Une tâche `qa` n'a pas de labels. Seule `ner` accepte, par label, `kind`
+  (`entity` ou `semantic`), `value_type`, `formats` et `examples` (même syntaxe de formats que le frontend).
+- **Réponse** : `PUT …/annotation` prend `label_id` (classification), `spans` (ner) ou `pairs` (qa), jamais un autre
+  champ que celui de la tâche. Un envoi remplace tout le contenu de la réponse précédente.
+- **Passages en caractères**, fin exclue, vérifiés contre le texte de la ligne : le serveur copie lui-même le texte
+  des passages, des réponses prises dans le texte et des sources. Les passages peuvent se recouvrir, et un même
+  passage peut porter plusieurs labels (pas deux fois le même). Une réponse `ner` ou `qa` soumise ne peut pas être vide.
+- **Valeurs normalisées** : une valeur qui ne suit pas les formats de son label est gardée telle qu'écrite et
+  renvoyée dans `warnings` (avertissement, pas une erreur).
+- **Avancement** : `by_label` compte, pour `ner`, les réponses qui ont au moins un passage de ce label.
+- Le frontend travaille en indices de mots et convertit en caractères à la frontière (`passages.ts`).

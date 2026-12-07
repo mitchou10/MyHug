@@ -55,6 +55,11 @@ DRAFT, SUBMITTED = "draft", "submitted"
 ANSWER_STATUSES = (DRAFT, SUBMITTED)
 HUMAN, MODEL = "human", "model"
 SOURCES = (HUMAN, MODEL)
+# Extraction of entities: a label is a small unit (`entity`: a name, a date) or a meaning that is often longer
+# (`semantic`: an offence, a sentence). `value_type` tells what the normalized value of an entity looks like.
+ENTITY, SEMANTIC = "entity", "semantic"
+LABEL_KINDS = (ENTITY, SEMANTIC)
+VALUE_TYPES = ("text", "date", "number", "identifier", "amount")
 
 
 class AnnotationTask(Base):
@@ -92,6 +97,8 @@ class AnnotationLabel(Base):
 
     __tablename__ = "annotation_labels"
     __table_args__ = (
+        CheckConstraint(f"kind IN ({', '.join(repr(k) for k in LABEL_KINDS)})", name="kind"),
+        CheckConstraint(f"value_type IN ({', '.join(repr(v) for v in VALUE_TYPES)})", name="value_type"),
         # The name of a label is free again once the label is deleted.
         Index(
             "uq_annotation_labels_name",
@@ -108,6 +115,12 @@ class AnnotationLabel(Base):
     description: Mapped[str] = mapped_column(String(1000), default="", server_default="")
     # The order of the interface, and the keys 1, 2, 3...
     position: Mapped[int] = mapped_column(Integer, default=0)
+    # Entity extraction only (a classification keeps the defaults): what the label marks, the shape of the normalized
+    # value of an entity (`formats`, several are allowed) and examples shown to the annotators.
+    kind: Mapped[str] = mapped_column(String(10), default=ENTITY, server_default=ENTITY)
+    value_type: Mapped[str] = mapped_column(String(10), default="text", server_default="text")
+    formats: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    examples: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -144,3 +157,65 @@ class Annotation(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class AnnotationSpan(Base):
+    """A passage of the text an annotator marked with a label (entity extraction). The offsets are in **characters** of
+    the text of the row, the end excluded, so they do not depend on how a screen cuts the text into words.
+
+    Spans may overlap and a passage may carry several labels: only the exact same passage with the same label twice is
+    refused. `text` is a copy of the passage, made by the server from the text of the row, so that an answer can be read
+    without the dataset."""
+
+    __tablename__ = "annotation_spans"
+    __table_args__ = (
+        CheckConstraint("start_char >= 0 AND end_char > start_char", name="offsets"),
+        UniqueConstraint("annotation_id", "start_char", "end_char", "label_id", name="uq_annotation_spans_passage"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    annotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"), index=True)
+    label_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_labels.id"))
+    start_char: Mapped[int] = mapped_column(Integer)
+    end_char: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    # The value as the annotator wrote it, checked against the formats of the label (a warning, never an error).
+    value: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+
+
+class QaPair(Base):
+    """A question and its answer, for one row. An annotation holds several. The answer is either a passage of the text
+    (`answer_start_char`..`answer_end_char`, in characters, end excluded) or typed by hand (then both are null)."""
+
+    __tablename__ = "qa_pairs"
+    __table_args__ = (
+        CheckConstraint(
+            "(answer_start_char IS NULL AND answer_end_char IS NULL) OR "
+            "(answer_start_char >= 0 AND answer_end_char > answer_start_char)",
+            name="answer_offsets",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    annotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    answer_start_char: Mapped[int | None] = mapped_column(Integer)
+    answer_end_char: Mapped[int | None] = mapped_column(Integer)
+    reason: Mapped[str | None] = mapped_column(Text)
+
+
+class QaSource(Base):
+    """A passage of the text that supports the answer of a pair. A pair may have several, and the sources of two pairs
+    may overlap. `text` is copied from the row by the server."""
+
+    __tablename__ = "qa_sources"
+    __table_args__ = (CheckConstraint("start_char >= 0 AND end_char > start_char", name="offsets"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    pair_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("qa_pairs.id", ondelete="CASCADE"), index=True)
+    start_char: Mapped[int] = mapped_column(Integer)
+    end_char: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)

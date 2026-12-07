@@ -10,7 +10,7 @@ import type { ApiTask } from './api/types'
 import { LabelsEditor, labelsValid } from './LabelsEditor'
 import type { LabelDef } from './store'
 
-const toDefs = (task: ApiTask): LabelDef[] => task.labels.map((l) => ({ id: l.id, name: l.name, description: l.description }))
+const toDefs = (task: ApiTask): LabelDef[] => task.labels.map((l) => ({ id: l.id, name: l.name, description: l.description, kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples }))
 
 /** For the people who can edit the dataset: rename the task, close it or open it again, and change its labels (answers keep theirs). */
 export function EditTaskDialog({ task, open, onOpenChange }: { task: ApiTask; open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -21,7 +21,8 @@ export function EditTaskDialog({ task, open, onOpenChange }: { task: ApiTask; op
   const [status, setStatus] = useState(task.status)
   const [labels, setLabels] = useState(() => toDefs(task))
   const usage = Object.fromEntries((progress.data?.byLabel ?? []).map((b) => [b.labelId, b.answers]))
-  const valid = !!name.trim() && labelsValid(labels)
+  const ner = task.type === 'ner'
+  const valid = !!name.trim() && (task.type === 'qa' || labelsValid(labels, ner ? 1 : 2))
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (o) { setName(task.name); setStatus(task.status); setLabels(toDefs(task)) } onOpenChange(o) }}>
@@ -42,12 +43,12 @@ export function EditTaskDialog({ task, open, onOpenChange }: { task: ApiTask; op
             </div>
             <Button type="button" variant="outline" size="sm" onClick={() => setStatus(status === 'open' ? 'closed' : 'open')}>{t(`datasets.annotation.api.${status === 'open' ? 'close' : 'reopen'}`)}</Button>
           </div>
-          <LabelsEditor labels={labels} onChange={setLabels} usage={usage} />
+          {task.type !== 'qa' && <LabelsEditor labels={labels} onChange={setLabels} usage={usage} showKind={ner} min={ner ? 1 : 2} />}
         </div>
         <ErrorNotice error={save.error} />
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('datasets.annotation.cancel')}</Button>
-          <Button disabled={!valid || save.isPending} onClick={() => save.mutate({ name: name.trim(), status, labels: labels.map((l) => ({ id: l.id, name: l.name.trim(), description: l.description.trim() })) }, { onSuccess: () => onOpenChange(false) })}>{t('datasets.annotation.save')}</Button>
+          <Button disabled={!valid || save.isPending} onClick={() => save.mutate({ name: name.trim(), status, labels: labels.map((l) => ({ id: l.id, name: l.name.trim(), description: l.description.trim(), ...(ner ? { kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples } : {}) })) }, { onSuccess: () => onOpenChange(false) })}>{t('datasets.annotation.save')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

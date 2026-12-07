@@ -737,8 +737,17 @@
         "statusHint": {
           "open": "Les annotateurs peuvent répondre.",
           "closed": "La tâche est fermée : personne ne peut répondre, les réponses sont conservées."
-        }
-      }
+        },
+        "type": "Type de tâche",
+        "qaNoLabels": "Les questions-réponses n'ont pas de labels : chaque annotateur écrit les questions, les réponses et leurs sources.",
+        "warned_one": "Enregistré. {{count}} valeur ne suit pas le format de son label : elle est gardée telle qu'écrite.",
+        "warned_other": "Enregistré. {{count}} valeurs ne suivent pas le format de leur label : elles sont gardées telles qu'écrites.",
+        "passages": "Passages",
+        "removePassage": "Retirer ce passage",
+        "removePair": "Retirer la question {{n}}",
+        "removeSource": "Retirer cette source"
+      },
+      "labelsHintOne": "1 label minimum, chacun avec un nom différent."
     },
     "loading": "Chargement…",
     "more": "Afficher {{count}} de plus",

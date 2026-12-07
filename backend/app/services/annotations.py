@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from app.models import Annotation, AnnotationLabel, AnnotationTask, Dataset
-from app.models.annotation import CLOSED, DRAFT, HUMAN, OPEN, SUBMITTED, TASK_TYPES
+from app.models import Annotation, AnnotationLabel, AnnotationSpan, AnnotationTask, Dataset, QaPair, QaSource
+from app.models.annotation import CLOSED, DRAFT, ENTITY, HUMAN, LABEL_KINDS, OPEN, SUBMITTED, TASK_TYPES, VALUE_TYPES
 from app.models.dataset_member import ANNOTATOR
 from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
@@ -22,13 +22,86 @@ from app.services.errors import (
     TaskNameTaken,
     TaskNotFound,
 )
+from app.services.value_formats import matches
 
 # The kinds of task that can be made today: the others are known (the list of the interface) but come later.
-IMPLEMENTED = ("classification",)
+IMPLEMENTED = ("classification", "ner", "qa")
 # Who may answer: the people who may edit, and the members given the role of annotator.
 ANNOTATORS = (*EDITORS, ANNOTATOR)
 MAX_LABELS = 200
 MAX_ROWS_PAGE = 100
+MAX_SPANS = 500
+MAX_PAIRS = 50
+MAX_SOURCES = 20
+MAX_FORMATS = 20
+MAX_EXAMPLES = 20
+MAX_TEXT = 500  # the longest format or example
+
+
+@dataclass(frozen=True)
+class LabelInput:
+    """A label as it is sent. Kind, type, formats and examples are those of an extraction of entities."""
+
+    name: str
+    description: str = ""
+    kind: str = ENTITY
+    value_type: str = "text"
+    formats: tuple[str, ...] = ()
+    examples: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SpanInput:
+    label_id: uuid.UUID
+    start: int
+    end: int
+    value: str | None = None
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class PairInput:
+    question: str
+    answer: str = ""
+    # Set when the answer is a passage of the text: the server then takes the answer from the text itself.
+    answer_span: tuple[int, int] | None = None
+    sources: tuple[tuple[int, int], ...] = ()
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class AnswerBody:
+    """What an answer holds, by kind of task: a label (classification), passages (extraction), pairs (questions)."""
+
+    label_id: uuid.UUID | None = None
+    reason: str | None = None
+    spans: list[SpanInput] | None = None
+    pairs: list[PairInput] | None = None
+
+
+@dataclass(frozen=True)
+class PairView:
+    pair: QaPair
+    sources: list[QaSource]
+
+
+@dataclass(frozen=True)
+class ValueWarning:
+    """A value that does not follow the formats of its label. Only a warning: the value is kept as it was written."""
+
+    label_id: uuid.UUID
+    start: int
+    end: int
+    value: str
+    message: str
+
+
+@dataclass(frozen=True)
+class AnswerView:
+    annotation: Annotation
+    spans: list[AnnotationSpan]
+    pairs: list[PairView]
+    warnings: list[ValueWarning]
 
 
 @dataclass(frozen=True)
@@ -47,7 +120,7 @@ class RowToAnnotate:
     row_index: int
     text: str
     # The answer of the person who asks, if there is one.
-    mine: Annotation | None
+    mine: AnswerView | None
 
 
 @dataclass(frozen=True)
@@ -78,6 +151,32 @@ def _clean(name: str, what: str) -> str:
     if not name:
         raise InvalidTask(f"The {what} needs a name")
     return name
+
+
+def _list_of_text(values: Any, what: str, most: int) -> list[str]:
+    cleaned = [" ".join(str(v).split()) for v in values or []]
+    cleaned = [v for v in dict.fromkeys(cleaned) if v]
+    if len(cleaned) > most or any(len(v) > MAX_TEXT for v in cleaned):
+        raise InvalidTask(f"A label has at most {most} {what}, of {MAX_TEXT} characters at most")
+    return cleaned
+
+
+def _label_extras(kind: str, value_type: str, formats: Any, examples: Any) -> dict[str, Any]:
+    """What is particular to the label of an extraction of entities, checked."""
+    if kind not in LABEL_KINDS:
+        raise InvalidTask(f"A label is one of: {', '.join(LABEL_KINDS)}")
+    if value_type not in VALUE_TYPES:
+        raise InvalidTask(f"The type of a value is one of: {', '.join(VALUE_TYPES)}")
+    return {
+        "kind": kind,
+        "value_type": value_type,
+        "formats": _list_of_text(formats, "formats", MAX_FORMATS),
+        "examples": _list_of_text(examples, "examples", MAX_EXAMPLES),
+    }
+
+
+def _plain(label: LabelInput) -> bool:
+    return (label.kind, label.value_type, label.formats, label.examples) == (ENTITY, "text", (), ())
 
 
 class AnnotationService:
@@ -162,7 +261,7 @@ class AnnotationService:
         task_name: str,
         type: str,
         text_column: str,
-        labels: list[tuple[str, str]],
+        labels: list[LabelInput],
     ) -> TaskView:
         dataset = await self._access.get_editable(actor, owner, name)
         if type not in TASK_TYPES or type not in IMPLEMENTED:
@@ -174,7 +273,7 @@ class AnnotationService:
             raise InvalidTask(f"A dataset has at most {self._max_tasks} tasks")
         if text_column not in await self._text_columns(dataset):
             raise InvalidTask(f"The dataset has no column {text_column!r}")
-        cleaned = self._checked_labels(labels)
+        cleaned = self._checked_labels(type, labels)
         task = AnnotationTask(
             dataset_id=dataset.id,
             name=task_name,
@@ -185,19 +284,33 @@ class AnnotationService:
         )
         self._annotations.add_task(task)
         await self._annotations.flush()
-        for position, (label, description) in enumerate(cleaned):
+        for position, (label, extras) in enumerate(cleaned):
             self._annotations.add_label(
-                AnnotationLabel(task_id=task.id, name=label, description=description, position=position)
+                AnnotationLabel(
+                    task_id=task.id, name=label.name, description=label.description, position=position, **extras
+                )
             )
         await self._annotations.commit()
         return await self._view(task, dataset, await self._access.role(actor, dataset))
 
     @staticmethod
-    def _checked_labels(labels: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    def _checked_labels(type: str, labels: list[LabelInput]) -> list[tuple[LabelInput, dict[str, Any]]]:
+        """The labels of a new task with what each one is given. Questions have none, and only an extraction of
+        entities has kinds, types of value, formats and examples."""
+        if type == "qa" and labels:
+            raise InvalidTask("A task of questions and answers has no labels")
         if len(labels) > MAX_LABELS:
             raise InvalidTask(f"A task has at most {MAX_LABELS} labels")
-        cleaned = [(_clean(name, "label"), description.strip()) for name, description in labels]
-        if len({name.lower() for name, _ in cleaned}) != len(cleaned):
+        if type != "ner" and not all(_plain(label) for label in labels):
+            raise InvalidTask("Only an extraction of entities has kinds, types of value, formats and examples")
+        cleaned = [
+            (
+                LabelInput(_clean(label.name, "label"), label.description.strip()),
+                _label_extras(label.kind, label.value_type, label.formats, label.examples),
+            )
+            for label in labels
+        ]
+        if len({label.name.lower() for label, _ in cleaned}) != len(cleaned):
             raise InvalidTask("Two labels have the same name")
         return cleaned
 
@@ -223,23 +336,29 @@ class AnnotationService:
 
     # ---- labels
 
-    async def add_label(self, actor: Actor, task_id: uuid.UUID, *, name: str, description: str) -> AnnotationLabel:
+    async def add_label(self, actor: Actor, task_id: uuid.UUID, label: LabelInput) -> AnnotationLabel:
         task, _ = await self._editable(actor, task_id)
-        name = _clean(name, "label")
+        if task.type == "qa":
+            raise InvalidTask("A task of questions and answers has no labels")
+        if task.type != "ner" and not _plain(label):
+            raise InvalidTask("Only an extraction of entities has kinds, types of value, formats and examples")
+        name = _clean(label.name, "label")
+        extras = _label_extras(label.kind, label.value_type, label.formats, label.examples)
         labels = await self._annotations.labels(task.id)
         if len(labels) >= MAX_LABELS:
             raise InvalidTask(f"A task has at most {MAX_LABELS} labels")
         if any(label.name.lower() == name.lower() for label in labels):
             raise InvalidTask("This task already has a label with this name")
-        label = AnnotationLabel(
+        made = AnnotationLabel(
             task_id=task.id,
             name=name,
-            description=description.strip(),
-            position=max((label.position for label in labels), default=-1) + 1,
+            description=label.description.strip(),
+            position=max((x.position for x in labels), default=-1) + 1,
+            **extras,
         )
-        self._annotations.add_label(label)
+        self._annotations.add_label(made)
         await self._annotations.commit()
-        return label
+        return made
 
     async def _label(self, task: AnnotationTask, label_id: uuid.UUID) -> AnnotationLabel:
         label = next((x for x in await self._annotations.labels(task.id) if x.id == label_id), None)
@@ -248,11 +367,30 @@ class AnnotationService:
         return label
 
     async def update_label(
-        self, actor: Actor, task_id: uuid.UUID, label_id: uuid.UUID, *, name: str | None, description: str | None
+        self,
+        actor: Actor,
+        task_id: uuid.UUID,
+        label_id: uuid.UUID,
+        *,
+        name: str | None,
+        description: str | None,
+        extras: dict[str, Any],
     ) -> AnnotationLabel:
-        """Renaming a label changes no answer: they point to its id."""
+        """Renaming a label changes no answer: they point to its id. `extras`: what an extraction of entities adds
+        (kind, type of value, formats, examples), only what is sent."""
         task, _ = await self._editable(actor, task_id)
         label = await self._label(task, label_id)
+        if extras:
+            if task.type != "ner":
+                raise InvalidTask("Only an extraction of entities has kinds, types of value, formats and examples")
+            for key, value in _label_extras(
+                extras.get("kind", label.kind),
+                extras.get("value_type", label.value_type),
+                extras.get("formats", label.formats),
+                extras.get("examples", label.examples),
+            ).items():
+                if key in extras:
+                    setattr(label, key, value)
         if name is not None:
             name = _clean(name, "label")
             others = [x for x in await self._annotations.labels(task.id) if x.id != label.id]
@@ -289,8 +427,15 @@ class AnnotationService:
         )
         column = self._column_index(task, [c.name for c in page.columns])
         mine = await self._annotations.mine_in(task.id, actor.user_id, page.split, offset, offset + len(page.rows))
+        ids = [a.id for a in mine.values()]
+        spans = await self._annotations.spans_of(ids)
+        pairs = await self._annotations.pairs_of(ids)
+        views = {
+            i: AnswerView(a, spans.get(a.id, []), [PairView(p, s) for p, s in pairs.get(a.id, [])], [])
+            for i, a in mine.items()
+        }
         rows = [
-            RowToAnnotate(page.split, offset + i, str(row[column] or ""), mine.get(offset + i))
+            RowToAnnotate(page.split, offset + i, str(row[column] or ""), views.get(offset + i))
             for i, row in enumerate(page.rows)
         ]
         return RowsToAnnotate(page.split, page.splits, page.total, rows)
@@ -315,17 +460,11 @@ class AnnotationService:
         return str(text or ""), version.number if version else 0
 
     async def answer(
-        self,
-        actor: Actor,
-        task_id: uuid.UUID,
-        split: str,
-        row_index: int,
-        *,
-        label_id: uuid.UUID | None,
-        reason: str | None,
-        status: str,
-    ) -> Annotation:
-        """My answer to a row: made, or replaced (sending the same thing twice changes nothing)."""
+        self, actor: Actor, task_id: uuid.UUID, split: str, row_index: int, *, body: AnswerBody, status: str
+    ) -> AnswerView:
+        """My answer to a row: made, or replaced (sending the same thing twice changes nothing). What it holds
+        depends on the kind of task, and the passages are checked against the text of the row, which the server
+        reads itself."""
         task, dataset, role = await self._load(actor, task_id)
         if role not in ANNOTATORS:
             raise NotAllowed
@@ -333,12 +472,30 @@ class AnnotationService:
             raise TaskClosed
         if status not in (DRAFT, SUBMITTED):
             raise InvalidTask("An answer is a draft or submitted")
-        if label_id is not None:
-            await self._label(task, label_id)
-        elif status == SUBMITTED:
-            raise InvalidTask("A submitted answer needs a label")
+        labels = {label.id: label for label in await self._annotations.labels(task.id)}
         text, number = await self._text_of(actor, task, dataset, split, row_index)
-        answer = await self._annotations.put(
+        label_id: uuid.UUID | None = None
+        spans: list[AnnotationSpan] = []
+        pairs: list[tuple[QaPair, list[QaSource]]] = []
+        warnings: list[ValueWarning] = []
+        if task.type == "classification":
+            if body.spans is not None or body.pairs is not None:
+                raise InvalidTask("A classification is answered with a label")
+            if body.label_id is not None:
+                if body.label_id not in labels:
+                    raise LabelNotFound
+                label_id = body.label_id
+            elif status == SUBMITTED:
+                raise InvalidTask("A submitted answer needs a label")
+        elif task.type == "ner":
+            if body.label_id is not None or body.pairs is not None:
+                raise InvalidTask("An extraction is answered with passages")
+            spans, warnings = self._spans(body.spans or [], text, labels)
+        elif task.type == "qa":
+            if body.label_id is not None or body.spans is not None:
+                raise InvalidTask("Questions are answered with pairs")
+            pairs = self._pairs(body.pairs or [], text)
+        annotation = await self._annotations.put(
             {
                 "task_id": task.id,
                 "split": split,
@@ -350,11 +507,93 @@ class AnnotationService:
                 "status": status,
                 "source": HUMAN,
                 "label_id": label_id,
-                "reason": (reason or "").strip() or None,
+                "reason": (body.reason or "").strip() or None,
             }
         )
+        await self._annotations.replace_content(annotation.id, spans, pairs)
         await self._annotations.commit()
-        return answer
+        return AnswerView(annotation, spans, [PairView(p, s) for p, s in pairs], warnings)
+
+    @staticmethod
+    def _range(start: int, end: int, text: str) -> tuple[int, int]:
+        if not 0 <= start < end <= len(text):
+            raise InvalidTask(f"A passage lies within the text: 0 <= start < end <= {len(text)} characters")
+        return start, end
+
+    def _spans(
+        self, given: list[SpanInput], text: str, labels: dict[uuid.UUID, AnnotationLabel]
+    ) -> tuple[list[AnnotationSpan], list[ValueWarning]]:
+        """The passages of an extraction. They may overlap, and a passage may carry several labels; only the same
+        passage with the same label twice is refused. The copy of the passage comes from the text of the row."""
+        if not given:
+            raise InvalidTask("Mark at least one passage")
+        if len(given) > MAX_SPANS:
+            raise InvalidTask(f"An answer has at most {MAX_SPANS} passages")
+        seen: set[tuple[int, int, uuid.UUID]] = set()
+        spans: list[AnnotationSpan] = []
+        warnings: list[ValueWarning] = []
+        for item in sorted(given, key=lambda s: (s.start, s.end)):
+            label = labels.get(item.label_id)
+            if label is None:
+                raise LabelNotFound
+            start, end = self._range(item.start, item.end, text)
+            if (start, end, label.id) in seen:
+                raise InvalidTask("The same passage has the same label twice")
+            seen.add((start, end, label.id))
+            value = (item.value or "").strip() or None
+            if value and not matches(value, label.formats, label.value_type):
+                warnings.append(
+                    ValueWarning(
+                        label.id,
+                        start,
+                        end,
+                        value,
+                        f"The value does not follow {' or '.join(label.formats)}: it is kept as written",
+                    )
+                )
+            spans.append(
+                AnnotationSpan(
+                    label_id=label.id,
+                    start_char=start,
+                    end_char=end,
+                    text=text[start:end],
+                    value=value,
+                    reason=(item.reason or "").strip() or None,
+                )
+            )
+        return spans, warnings
+
+    def _pairs(self, given: list[PairInput], text: str) -> list[tuple[QaPair, list[QaSource]]]:
+        """The questions of a row, each with its answer (a passage of the text, or typed) and its sources."""
+        if not given:
+            raise InvalidTask("Ask at least one question")
+        if len(given) > MAX_PAIRS:
+            raise InvalidTask(f"An answer has at most {MAX_PAIRS} questions")
+        pairs: list[tuple[QaPair, list[QaSource]]] = []
+        for position, item in enumerate(given):
+            question = item.question.strip()
+            if not question:
+                raise InvalidTask("A question cannot be empty")
+            if item.answer_span is not None:
+                start, end = self._range(*item.answer_span, text)
+                answer, answer_start, answer_end = text[start:end], start, end
+            else:
+                answer, answer_start, answer_end = item.answer.strip(), None, None
+            if not answer:
+                raise InvalidTask("A question needs an answer")
+            if len(item.sources) > MAX_SOURCES:
+                raise InvalidTask(f"A question has at most {MAX_SOURCES} sources")
+            ranges = sorted({self._range(s, e, text) for s, e in item.sources})
+            pair = QaPair(
+                position=position,
+                question=question,
+                answer=answer,
+                answer_start_char=answer_start,
+                answer_end_char=answer_end,
+                reason=(item.reason or "").strip() or None,
+            )
+            pairs.append((pair, [QaSource(start_char=s, end_char=e, text=text[s:e]) for s, e in ranges]))
+        return pairs
 
     async def take_back(self, actor: Actor, task_id: uuid.UUID, split: str, row_index: int) -> None:
         task, _, role = await self._load(actor, task_id)

@@ -1,21 +1,18 @@
-import { ArrowLeft, Check, SkipForward, Trash2 } from 'lucide-react'
+import { Check, SkipForward, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
-import { Container } from '@/components/Container'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { ROWS_PER_PAGE, useDeleteAnswer, useProgress, usePutAnswer, useTaskRows } from './api/tasks'
-import type { ApiRow, ApiTask } from './api/types'
+import { useDeleteAnswer, usePutAnswer } from './api/tasks'
+import { TaskShell, type RowFormProps } from './TaskShell'
+import type { ApiTask } from './api/types'
 import { color } from './ui'
 
 /** The form of one row. It is made again for each row (see `key`), so it starts from my answer without any effect to copy it. */
-function RowForm({ task, split, row, last, onNext }: { task: ApiTask; split: string; row: ApiRow; last: boolean; onNext: () => void }) {
+function RowForm({ task, split, row, last, onNext }: RowFormProps) {
   const { t } = useTranslation()
   const [labelId, setLabelId] = useState<string | null>(row.mine?.labelId ?? null)
   const [reason, setReason] = useState(row.mine?.reason ?? '')
@@ -82,52 +79,7 @@ function RowForm({ task, split, row, last, onNext }: { task: ApiTask; split: str
   )
 }
 
-/** Where one annotates a task of the API: one row at a time, any row reachable, my progress, my answer saved and removed. */
+/** Where one classifies the texts of a task of the API: one label per row. */
 export function ClassificationWorkspace({ owner, name, task }: { owner: string; name: string; task: ApiTask }) {
-  const { t } = useTranslation()
-  const [split, setSplit] = useState<string | null>(null)
-  const [idx, setIdx] = useState(0)
-  const [jump, setJump] = useState('')
-  const offset = Math.floor(idx / ROWS_PER_PAGE) * ROWS_PER_PAGE
-  const rows = useTaskRows(task.id, split, offset)
-  const progress = useProgress(task.id)
-  const page = rows.data
-  const total = page?.total ?? 0
-  const row = page?.rows.find((r) => r.rowIndex === idx)
-  const current = page?.split ?? split ?? ''
-  const go = (i: number) => setIdx(Math.max(0, Math.min(Math.max(0, total - 1), i)))
-  const choose = (s: string) => { setSplit(s); setIdx(0); setJump('') }
-
-  return (
-    <Container className="max-w-4xl py-6">
-      <Link to={`/datasets/${owner}/${name}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />{owner}/{name}</Link>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-semibold">{task.name}</h1>
-        <Badge variant="secondary">{t('datasets.annotation.tasks.classification.title')}</Badge>
-        {task.status === 'closed' && <Badge variant="outline">{t('datasets.annotation.api.status.closed')}</Badge>}
-        <span className="ml-auto text-sm text-muted-foreground">{t('datasets.annotation.progress', { done: progress.data?.mineSubmitted ?? 0, total: progress.data?.total ?? total })}</span>
-      </div>
-      {task.status === 'closed' && <p className="mt-2 text-sm text-muted-foreground">{t('datasets.annotation.api.statusHint.closed')}</p>}
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {page && page.splits.length > 1 && page.splits.map((s) => (
-          <Button key={s} size="sm" variant={s === current ? 'default' : 'outline'} aria-pressed={s === current} onClick={() => choose(s)}>{s}</Button>
-        ))}
-        <form className="ml-auto flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); const n = Number(jump); if (Number.isInteger(n) && n >= 1) go(n - 1) }}>
-          <Input className="h-8 w-24" type="number" min={1} max={Math.max(1, total)} aria-label={t('datasets.annotation.api.jump')} placeholder={t('datasets.annotation.api.jump')} value={jump} onChange={(e) => setJump(e.target.value)} />
-          <Button type="submit" size="sm" variant="outline" disabled={!jump}>{t('datasets.annotation.api.go')}</Button>
-        </form>
-      </div>
-      <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-        <Button size="sm" variant="ghost" disabled={idx <= 0} onClick={() => go(idx - 1)}>{t('datasets.annotation.api.previous')}</Button>
-        <span>{total ? t('datasets.annotation.api.position', { n: idx + 1, total }) : ''}</span>
-        <Button size="sm" variant="ghost" disabled={idx >= total - 1} onClick={() => go(idx + 1)}>{t('datasets.annotation.api.next')}</Button>
-      </div>
-
-      {rows.isError && <ErrorNotice error={rows.error} className="mt-4 text-sm text-destructive" />}
-      {rows.isPending && <Skeleton className="mt-6 h-40 rounded-xl" />}
-      {page && total === 0 && <p className="mt-6 rounded-lg border border-dashed py-10 text-center text-muted-foreground">{t('datasets.annotation.api.noRows')}</p>}
-      {row && <RowForm key={`${current}:${row.rowIndex}:${row.mine?.updatedAt ?? ''}`} task={task} split={current} row={row} last={idx >= total - 1} onNext={() => go(idx + 1)} />}
-    </Container>
-  )
+  return <TaskShell owner={owner} name={name} task={task} form={(props) => <RowForm {...props} />} />
 }

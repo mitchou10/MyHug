@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
@@ -62,26 +62,6 @@ class Reason(RootModel[str]):
 class Status(StrEnum):
     draft = "draft"
     submitted = "submitted"
-
-
-class AnswerIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    label_id: Annotated[UUID | None, Field(title="Label Id")] = None
-    reason: Annotated[Reason | None, Field(title="Reason")] = None
-    status: Annotated[Status | None, Field(title="Status")] = Status.submitted
-
-
-class AnswerOut(BaseModel):
-    split: Annotated[str, Field(title="Split")]
-    row_index: Annotated[int, Field(title="Row Index")]
-    status: Annotated[str, Field(title="Status")]
-    source: Annotated[str, Field(title="Source")]
-    label_id: Annotated[UUID | None, Field(title="Label Id")]
-    reason: Annotated[str | None, Field(title="Reason")]
-    version_number: Annotated[int, Field(title="Version Number")]
-    updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
 
 
 class ApiIn(BaseModel):
@@ -761,12 +741,41 @@ class LabelCountOut(BaseModel):
     answers: Annotated[int, Field(title="Answers")]
 
 
+class Kind2(StrEnum):
+    entity = "entity"
+    semantic = "semantic"
+
+
+class ValueType(StrEnum):
+    text = "text"
+    date = "date"
+    number = "number"
+    identifier = "identifier"
+    amount = "amount"
+
+
+class Format1(RootModel[str]):
+    root: Annotated[str, Field(max_length=500)]
+
+
+class Example(RootModel[str]):
+    root: Annotated[str, Field(max_length=500)]
+
+
 class LabelIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
     name: Annotated[str, Field(max_length=100, min_length=1, title="Name")]
     description: Annotated[str | None, Field(max_length=1000, title="Description")] = ""
+    kind: Annotated[Kind2 | None, Field(title="Kind")] = Kind2.entity
+    value_type: Annotated[ValueType | None, Field(title="Value Type")] = ValueType.text
+    formats: Annotated[list[Format1] | None, Field(max_length=20, title="Formats")] = (
+        None
+    )
+    examples: Annotated[
+        list[Example] | None, Field(max_length=20, title="Examples")
+    ] = None
 
 
 class LabelOut(BaseModel):
@@ -774,6 +783,10 @@ class LabelOut(BaseModel):
     name: Annotated[str, Field(title="Name")]
     description: Annotated[str, Field(title="Description")]
     position: Annotated[int, Field(title="Position")]
+    kind: Annotated[str, Field(title="Kind")]
+    value_type: Annotated[str, Field(title="Value Type")]
+    formats: Annotated[list[str], Field(title="Formats")]
+    examples: Annotated[list[str], Field(title="Examples")]
 
 
 class Name2(RootModel[str]):
@@ -784,12 +797,24 @@ class Description3(RootModel[str]):
     root: Annotated[str, Field(max_length=1000, title="Description")]
 
 
+class Formats(RootModel[list[Format1]]):
+    root: Annotated[list[Format1], Field(max_length=20, title="Formats")]
+
+
+class Examples(RootModel[list[Example]]):
+    root: Annotated[list[Example], Field(max_length=20, title="Examples")]
+
+
 class LabelPatch(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
     name: Annotated[Name2 | None, Field(title="Name")] = None
     description: Annotated[Description3 | None, Field(title="Description")] = None
+    kind: Annotated[Kind2 | None, Field(title="Kind")] = None
+    value_type: Annotated[ValueType | None, Field(title="Value Type")] = None
+    formats: Annotated[Formats | None, Field(title="Formats")] = None
+    examples: Annotated[Examples | None, Field(title="Examples")] = None
 
 
 class LikeOut(BaseModel):
@@ -821,14 +846,14 @@ class MemberOut(BaseModel):
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
 
 
-class Kind2(StrEnum):
+class Kind4(StrEnum):
     comment = "comment"
     status_change = "status_change"
 
 
 class MessageOut(BaseModel):
     id: Annotated[UUID, Field(title="Id")]
-    kind: Annotated[Kind2, Field(title="Kind")]
+    kind: Annotated[Kind4, Field(title="Kind")]
     body: Annotated[str, Field(title="Body")]
     author_username: Annotated[str, Field(title="Author Username")]
     author_is_staff: Annotated[bool, Field(title="Author Is Staff")]
@@ -1151,13 +1176,15 @@ class ProgressOut(BaseModel):
     by_label: Annotated[list[LabelCountOut], Field(title="By Label")]
 
 
-class RowOut(BaseModel):
-    row_index: Annotated[int, Field(title="Row Index")]
-    text: Annotated[str, Field(title="Text")]
-    mine: AnswerOut | None
+class Range(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    start: Annotated[int, Field(ge=0, title="Start")]
+    end: Annotated[int, Field(ge=1, title="End")]
 
 
-class Kind3(StrEnum):
+class Kind5(StrEnum):
     mlflow = "mlflow"
     custom = "custom"
 
@@ -1171,7 +1198,7 @@ class Output(StrEnum):
 
 
 class ServingOut(BaseModel):
-    kind: Annotated[Kind3, Field(title="Kind")]
+    kind: Annotated[Kind5, Field(title="Kind")]
     input: Annotated[Input, Field(title="Input")]
     output: Annotated[Output, Field(title="Output")]
 
@@ -1189,10 +1216,56 @@ class SignedPartOut(BaseModel):
     url: Annotated[str, Field(title="Url")]
 
 
+class SourceOut(BaseModel):
+    start: Annotated[int, Field(title="Start")]
+    end: Annotated[int, Field(title="End")]
+    text: Annotated[str, Field(title="Text")]
+
+
+class Value(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The normalized value, kept as it is written",
+            max_length=1000,
+            title="Value",
+        ),
+    ]
+
+
+class SpanIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    start: Annotated[int, Field(ge=0, title="Start")]
+    end: Annotated[int, Field(ge=1, title="End")]
+    label_id: Annotated[UUID, Field(title="Label Id")]
+    value: Annotated[
+        Value | None,
+        Field(description="The normalized value, kept as it is written", title="Value"),
+    ] = None
+    reason: Annotated[Reason | None, Field(title="Reason")] = None
+
+
+class SpanOut(BaseModel):
+    label_id: Annotated[UUID, Field(title="Label Id")]
+    start: Annotated[int, Field(title="Start")]
+    end: Annotated[int, Field(title="End")]
+    text: Annotated[str, Field(title="Text")]
+    value: Annotated[str | None, Field(title="Value")]
+    reason: Annotated[str | None, Field(title="Reason")]
+
+
 class SplitOut(BaseModel):
     name: Annotated[str, Field(title="Name")]
     rows: Annotated[int, Field(title="Rows")]
     files: Annotated[int, Field(title="Files")]
+
+
+class Type(StrEnum):
+    classification = "classification"
+    ner = "ner"
+    qa = "qa"
 
 
 class TaskIn(BaseModel):
@@ -1201,8 +1274,11 @@ class TaskIn(BaseModel):
     )
     name: Annotated[str, Field(max_length=100, min_length=1, title="Name")]
     type: Annotated[
-        Literal["classification"],
-        Field(description="The kind of answer. Others will come.", title="Type"),
+        Type,
+        Field(
+            description="The kind of answer: a label, passages marked with labels, or questions with their answers. Others will come.",
+            title="Type",
+        ),
     ]
     text_column: Annotated[
         str,
@@ -1213,9 +1289,12 @@ class TaskIn(BaseModel):
             title="Text Column",
         ),
     ]
-    labels: Annotated[list[LabelIn] | None, Field(max_length=200, title="Labels")] = (
-        None
-    )
+    labels: Annotated[
+        list[LabelIn] | None,
+        Field(
+            description="None for questions and answers", max_length=200, title="Labels"
+        ),
+    ] = None
 
 
 class TaskMetricsOut(BaseModel):
@@ -1352,11 +1431,12 @@ class VersionOut(BaseModel):
     columns: Annotated[list[ColumnOut], Field(title="Columns")]
 
 
-class AppSchemasAnnotationRowsOut(BaseModel):
-    split: Annotated[str, Field(title="Split")]
-    splits: Annotated[list[str], Field(title="Splits")]
-    total: Annotated[int, Field(title="Total")]
-    rows: Annotated[list[RowOut], Field(title="Rows")]
+class WarningOut(BaseModel):
+    label_id: Annotated[UUID, Field(title="Label Id")]
+    start: Annotated[int, Field(title="Start")]
+    end: Annotated[int, Field(title="End")]
+    value: Annotated[str, Field(title="Value")]
+    message: Annotated[str, Field(title="Message")]
 
 
 class AppSchemasDatasetRowsOut(BaseModel):
@@ -1379,6 +1459,10 @@ class AppSchemasEvaluationPartsRequest(BaseModel):
             title="Numbers",
         ),
     ]
+
+
+class Spans(RootModel[list[SpanIn]]):
+    root: Annotated[list[SpanIn], Field(max_length=500, title="Spans")]
 
 
 class DatasetOut(BaseModel):
@@ -1561,6 +1645,80 @@ class ModelUploadIn(BaseModel):
     code: CodeIn | None = None
 
 
+class PairIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    question: Annotated[str, Field(max_length=2000, title="Question")]
+    answer: Annotated[
+        str | None,
+        Field(
+            description="Typed by hand. Ignored when `answer_span` is given.",
+            max_length=4000,
+            title="Answer",
+        ),
+    ] = ""
+    answer_span: Annotated[
+        Range | None,
+        Field(description="The answer is this passage: the server copies it"),
+    ] = None
+    sources: Annotated[
+        list[Range] | None,
+        Field(description="What supports the answer", max_length=20, title="Sources"),
+    ] = None
+    reason: Annotated[Reason | None, Field(title="Reason")] = None
+
+
+class PairOut(BaseModel):
+    question: Annotated[str, Field(title="Question")]
+    answer: Annotated[str, Field(title="Answer")]
+    answer_span: Range | None
+    sources: Annotated[list[SourceOut], Field(title="Sources")]
+    reason: Annotated[str | None, Field(title="Reason")]
+
+
 class PartsOut(BaseModel):
     parts: Annotated[list[SignedPartOut], Field(title="Parts")]
     expires_in: Annotated[int, Field(title="Expires In")]
+
+
+class Pairs(RootModel[list[PairIn]]):
+    root: Annotated[list[PairIn], Field(max_length=50, title="Pairs")]
+
+
+class AnswerIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    label_id: Annotated[UUID | None, Field(title="Label Id")] = None
+    reason: Annotated[Reason | None, Field(title="Reason")] = None
+    spans: Annotated[Spans | None, Field(title="Spans")] = None
+    pairs: Annotated[Pairs | None, Field(title="Pairs")] = None
+    status: Annotated[Status | None, Field(title="Status")] = Status.submitted
+
+
+class AnswerOut(BaseModel):
+    split: Annotated[str, Field(title="Split")]
+    row_index: Annotated[int, Field(title="Row Index")]
+    status: Annotated[str, Field(title="Status")]
+    source: Annotated[str, Field(title="Source")]
+    label_id: Annotated[UUID | None, Field(title="Label Id")]
+    reason: Annotated[str | None, Field(title="Reason")]
+    version_number: Annotated[int, Field(title="Version Number")]
+    updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
+    spans: Annotated[list[SpanOut], Field(title="Spans")]
+    pairs: Annotated[list[PairOut], Field(title="Pairs")]
+    warnings: Annotated[list[WarningOut], Field(title="Warnings")]
+
+
+class RowOut(BaseModel):
+    row_index: Annotated[int, Field(title="Row Index")]
+    text: Annotated[str, Field(title="Text")]
+    mine: AnswerOut | None
+
+
+class AppSchemasAnnotationRowsOut(BaseModel):
+    split: Annotated[str, Field(title="Split")]
+    splits: Annotated[list[str], Field(title="Splits")]
+    total: Annotated[int, Field(title="Total")]
+    rows: Annotated[list[RowOut], Field(title="Rows")]
