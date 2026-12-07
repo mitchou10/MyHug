@@ -1,0 +1,403 @@
+import uuid
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Any
+
+from app.models import AnnotationLabel, AnnotationTask, PreannotationRun, Proposal, ProposalDecision
+from app.models.annotation import OPEN, SUBMITTED
+from app.models.preannotation import DELETED, DONE, RUNNING, STOPPED
+from app.repositories.annotations import AnnotationRepository
+from app.repositories.dataset_versions import DatasetVersionRepository
+from app.repositories.preannotations import ModelCounts, PreannotationRepository
+from app.services.actor import Actor
+from app.services.annotations import (
+    ANNOTATORS,
+    COLUMNAR,
+    TABULAR,
+    AnnotationService,
+    AnswerBody,
+    AnswerView,
+    CellInput,
+    PairInput,
+    SpanInput,
+)
+from app.services.dataset_access import EDITORS
+from app.services.dataset_versions import splits_of
+from app.services.errors import (
+    InvalidRun,
+    NotAllowed,
+    ProposalDecided,
+    ProposalNotFound,
+    RunNotFound,
+    RunNotRunning,
+    TaskClosed,
+    TaskNotFound,
+)
+from app.services.proposal_diff import payload_of
+
+# The kinds of task a model can propose an answer for: the ones that are answered row by row.
+PROPOSABLE = ("classification", "ner", "qa", "row_label", "regression", "cell_review")
+MAX_BATCH = 2000
+MAX_PARAMS_BYTES = 10_000
+# What a person may do to a run that is not deleted.
+MOVES = {RUNNING: (STOPPED, DONE), STOPPED: (RUNNING, DONE), DONE: (RUNNING,)}
+
+
+@dataclass(frozen=True)
+class ProposalItem:
+    """What a model says of one row of a split."""
+
+    split: str
+    row_index: int
+    body: AnswerBody
+    confidence: float | None = None
+
+
+@dataclass(frozen=True)
+class RunView:
+    run: PreannotationRun
+    # The proposals the run holds, how many of them are still the ones shown, and what people decided of them.
+    proposals: int
+    active: int
+    decisions: dict[str, int]
+    can_edit: bool
+
+
+@dataclass(frozen=True)
+class BatchResult:
+    created: int
+    replaced: int
+    # Rows somebody already decided on: what the model said of them no longer changes.
+    skipped: int
+    # The items that are not valid, by their place in the batch.
+    rejected: list[tuple[int, str]] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class ModelStats:
+    model: str
+    version: str
+    decided: int
+    accepted: int
+    edited: int
+    rejected: int
+    # The share of the decided proposals that were kept as they were, corrected, or rejected.
+    accept_rate: float
+    edit_rate: float
+    reject_rate: float
+    # (accepted + edited / 2) / decided: a corrected proposal still saved half of the work.
+    score: float
+    # How much was redone of the corrected proposals, from 0 to 1.
+    mean_edit_score: float | None
+    mean_decision_ms: float | None
+
+
+@dataclass(frozen=True)
+class Stats:
+    models: list[ModelStats]
+    # What the numbers cover: everybody's decisions (the people who edit the task) or only mine.
+    mine_only: bool
+
+
+def body_of(payload: dict[str, Any]) -> AnswerBody:
+    """The answer a proposal holds: what `payload_of` wrote, read back."""
+    spans = payload.get("spans")
+    pairs = payload.get("pairs")
+    cells = payload.get("cells")
+    return AnswerBody(
+        label_id=uuid.UUID(payload["label_id"]) if payload.get("label_id") else None,
+        reason=payload.get("reason"),
+        value=Decimal(payload["value"]) if payload.get("value") is not None else None,
+        spans=None
+        if spans is None
+        else [
+            SpanInput(uuid.UUID(s["label_id"]), s["start"], s["end"], s.get("value"), s.get("reason")) for s in spans
+        ],
+        pairs=None
+        if pairs is None
+        else [
+            PairInput(
+                p["question"],
+                p.get("answer") or "",
+                tuple(p["answer_span"]) if p.get("answer_span") else None,
+                tuple((a, b) for a, b in p.get("sources", [])),
+                p.get("reason"),
+            )
+            for p in pairs
+        ],
+        cells=None
+        if cells is None
+        else [
+            CellInput(c["column"], uuid.UUID(c["issue_label_id"]), c.get("corrected_value"), c.get("reason"))
+            for c in cells
+        ],
+    )
+
+
+def _stats(row: ModelCounts) -> ModelStats:
+    n = row.decided or 1
+    return ModelStats(
+        model=row.model,
+        version=row.version,
+        decided=row.decided,
+        accepted=row.accepted,
+        edited=row.edited,
+        rejected=row.rejected,
+        accept_rate=row.accepted / n,
+        edit_rate=row.edited / n,
+        reject_rate=row.rejected / n,
+        score=(row.accepted + row.edited / 2) / n,
+        mean_edit_score=row.mean_edit_score,
+        mean_decision_ms=row.mean_decision_ms,
+    )
+
+
+class PreannotationService:
+    """The proposals of models, kept apart from the answers. The platform runs no model: someone who does opens a
+    run, sends what the model said row by row, and people decide. A proposal is never counted, exported or compared
+    as an answer; only the answer a person gives (or accepts) is."""
+
+    def __init__(
+        self,
+        annotations: AnnotationService,
+        labels: AnnotationRepository,
+        proposals: PreannotationRepository,
+        versions: DatasetVersionRepository,
+    ) -> None:
+        self._annotations = annotations
+        self._labels = labels
+        self._proposals = proposals
+        self._versions = versions
+
+    # ---- finding things
+
+    async def _task(self, actor: Actor, task_id: uuid.UUID, *, edit: bool) -> tuple[AnnotationTask, Any, str | None]:
+        task, dataset, role = await self._annotations.load(actor, task_id)
+        if role not in (EDITORS if edit else ANNOTATORS):
+            raise NotAllowed
+        if task.type not in PROPOSABLE:
+            raise InvalidRun("A model cannot propose an answer for this kind of task")
+        return task, dataset, role
+
+    async def _run(self, actor: Actor, run_id: uuid.UUID, *, edit: bool) -> tuple[PreannotationRun, AnnotationTask]:
+        run = await self._proposals.run(run_id)
+        if run is None or run.status == DELETED:
+            raise RunNotFound
+        task, _, _ = await self._task(actor, run.task_id, edit=edit)
+        return run, task
+
+    async def _view(self, run: PreannotationRun, can_edit: bool) -> RunView:
+        return (await self._views([run], can_edit))[0]
+
+    async def _views(self, runs: list[PreannotationRun], can_edit: bool) -> list[RunView]:
+        ids = [r.id for r in runs]
+        proposals = await self._proposals.proposal_counts(ids)
+        decisions = await self._proposals.decision_counts(ids)
+        return [RunView(r, *proposals.get(r.id, (0, 0)), decisions.get(r.id, {}), can_edit) for r in runs]
+
+    # ---- runs
+
+    async def start(
+        self,
+        actor: Actor,
+        task_id: uuid.UUID,
+        *,
+        model: str,
+        version: str,
+        expected: int | None,
+        params: dict[str, Any],
+    ) -> RunView:
+        """Opens a run: the model and its version are named, so that what people decide can be told by version."""
+        task, _, _ = await self._task(actor, task_id, edit=True)
+        model, version = " ".join(model.split()), " ".join(version.split())
+        if not model:
+            raise InvalidRun("A run names its model")
+        if len(str(params)) > MAX_PARAMS_BYTES:
+            raise InvalidRun("The parameters of a run are small notes, not data")
+        run = PreannotationRun(
+            task_id=task.id,
+            model=model,
+            version=version,
+            expected=expected,
+            params=params,
+            started_by=actor.user_id,
+            started_by_username=actor.username,
+        )
+        self._proposals.add_run(run)
+        await self._proposals.commit()
+        return await self._view(run, True)
+
+    async def runs(self, actor: Actor, task_id: uuid.UUID) -> list[RunView]:
+        _, _, role = await self._task(actor, task_id, edit=False)
+        return await self._views(await self._proposals.runs_of(task_id), role in EDITORS)
+
+    async def get(self, actor: Actor, run_id: uuid.UUID) -> RunView:
+        run, _ = await self._run(actor, run_id, edit=False)
+        _, _, role = await self._annotations.load(actor, run.task_id)
+        return await self._view(run, role in EDITORS)
+
+    async def move(self, actor: Actor, run_id: uuid.UUID, status: str) -> RunView:
+        """Stops a run, resumes it, or says it is done."""
+        run, _ = await self._run(actor, run_id, edit=True)
+        if status != run.status:
+            if status not in MOVES.get(run.status, ()):
+                raise InvalidRun(f"A run that is {run.status} cannot become {status}")
+            run.status = status
+            await self._proposals.commit()
+            await self._proposals.refresh(run)
+        return await self._view(run, True)
+
+    async def delete(self, actor: Actor, run_id: uuid.UUID) -> None:
+        """Takes a run away with its proposals. What people decided stays, and so do the statistics of the model."""
+        run, _ = await self._run(actor, run_id, edit=True)
+        await self._proposals.delete_run(run)
+        await self._proposals.commit()
+
+    # ---- proposals
+
+    async def send(self, actor: Actor, run_id: uuid.UUID, items: list[ProposalItem]) -> BatchResult:
+        """A batch of proposals. Sending a row again replaces what the run said of it (unless somebody decided on it
+        already), so a batch that failed halfway is sent again whole. An item that is not valid is told and left out;
+        the others are kept."""
+        run, task = await self._run(actor, run_id, edit=True)
+        if run.status != RUNNING:
+            raise RunNotRunning
+        if not items or len(items) > MAX_BATCH:
+            raise InvalidRun(f"A batch has between 1 and {MAX_BATCH} proposals")
+        _, dataset, _ = await self._annotations.load(actor, task.id)
+        version = await self._versions.latest(dataset.id)
+        sizes = {s.name: s.rows for s in splits_of(await self._versions.files(version.id))} if version else {}
+        labels = {label.id: label for label in await self._labels.labels(task.id)}
+        rejected: list[tuple[int, str]] = []
+        kept: dict[tuple[str, int], dict[str, Any]] = {}
+        for place, item in enumerate(items):
+            key = (item.split, item.row_index)
+            try:
+                if item.split not in sizes or item.row_index >= sizes[item.split]:
+                    raise InvalidRun("The dataset has no such row")
+                if key in kept:
+                    raise InvalidRun("This row is in the batch twice")
+                self._check(task, labels, item.body)
+            except InvalidRun as error:
+                rejected.append((place, str(error)))
+                continue
+            kept[key] = {
+                "split": item.split,
+                "row_index": item.row_index,
+                "payload": payload_of(item.body),
+                "confidence": item.confidence,
+            }
+        rows = list(kept)
+        decided = await self._proposals.decided_rows(run.id, rows) if rows else set()
+        existing = await self._proposals.existing_rows(run.id, rows) if rows else set()
+        todo = [v for k, v in kept.items() if k not in decided]
+        if todo:
+            await self._proposals.put_proposals(run, todo)
+        await self._proposals.commit()
+        replaced = len([k for k in kept if k in existing and k not in decided])
+        return BatchResult(len(todo) - replaced, replaced, len(decided), rejected)
+
+    @staticmethod
+    def _check(task: AnnotationTask, labels: dict[uuid.UUID, AnnotationLabel], body: AnswerBody) -> None:
+        """What a proposal must hold, by kind of task. The offsets and the text are checked when a person validates
+        it (that is when the text of the row is read), but the labels and the shape are checked here."""
+        if task.type in COLUMNAR:
+            raise InvalidRun("This task has no rows")
+        used = {
+            "label_id": body.label_id is not None,
+            "value": body.value is not None,
+            "spans": body.spans is not None,
+            "pairs": body.pairs is not None,
+            "cells": body.cells is not None,
+        }
+        wanted = {
+            "classification": "label_id",
+            "row_label": "label_id",
+            "regression": "value",
+            "ner": "spans",
+            "qa": "pairs",
+            "cell_review": "cells",
+        }[task.type]
+        if [k for k, v in used.items() if v] != [wanted]:
+            raise InvalidRun(f"A proposal for this task holds {wanted} and nothing else")
+        if body.label_id is not None and body.label_id not in labels:
+            raise InvalidRun("This label is not in the task")
+        if body.value is not None:
+            low, high = task.config["min"], task.config["max"]
+            if not body.value.is_finite() or not low <= body.value <= high:
+                raise InvalidRun(f"The number lies within the scale: {low} to {high}")
+        if body.spans is not None and (not body.spans or any(s.label_id not in labels for s in body.spans)):
+            raise InvalidRun("Passages need labels of the task")
+        if body.spans is not None and any(not 0 <= s.start < s.end for s in body.spans):
+            raise InvalidRun("A passage starts before it ends")
+        if body.pairs is not None and (not body.pairs or any(not p.question.strip() for p in body.pairs)):
+            raise InvalidRun("A proposal asks at least one question")
+        if body.cells is not None and (not body.cells or any(c.issue_label_id not in labels for c in body.cells)):
+            raise InvalidRun("Cells need issues of the task")
+
+    # ---- decisions
+
+    async def _open(self, actor: Actor, proposal_id: uuid.UUID) -> tuple[Proposal, AnnotationTask, Any]:
+        proposal = await self._proposals.proposal(proposal_id)
+        if proposal is None:
+            raise ProposalNotFound
+        try:
+            task, dataset, role = await self._annotations.load(actor, proposal.task_id)
+        except TaskNotFound as error:  # a task the person cannot see: the proposal does not exist for them
+            raise ProposalNotFound from error
+        if role not in ANNOTATORS:
+            raise NotAllowed
+        if task.status != OPEN:
+            raise TaskClosed
+        return proposal, task, dataset
+
+    async def reject(self, actor: Actor, proposal_id: uuid.UUID, *, decision_ms: int | None = None) -> ProposalDecision:
+        """ "This proposal is wrong": it is not shown to me again, and the model's statistics count it."""
+        proposal, task, dataset = await self._open(actor, proposal_id)
+        if await self._proposals.decision(proposal.id, actor.user_id) is not None:
+            raise ProposalDecided
+        run = await self._proposals.run(proposal.run_id)
+        if run is None:
+            raise ProposalNotFound
+        decision = ProposalDecision(
+            proposal_id=proposal.id,
+            run_id=run.id,
+            task_id=task.id,
+            annotator=actor.user_id,
+            outcome="rejected",
+            model=run.model,
+            version=run.version,
+            task_type=task.type,
+            modality="table" if task.type in TABULAR else "text",
+            language=dataset.language,
+            confidence=proposal.confidence,
+            edit_score=None,
+            decision_ms=decision_ms,
+        )
+        self._proposals.add_decision(decision)
+        await self._proposals.commit()
+        return decision
+
+    async def accept(self, actor: Actor, proposal_id: uuid.UUID, *, decision_ms: int | None = None) -> AnswerView:
+        """ "This proposal is right": it becomes my answer, as it was, and the decision is recorded."""
+        proposal, task, _ = await self._open(actor, proposal_id)
+        return await self._annotations.answer(
+            actor,
+            task.id,
+            proposal.split,
+            proposal.row_index,
+            body=body_of(proposal.payload),
+            status=SUBMITTED,
+            proposal_id=proposal.id,
+            decision_ms=decision_ms,
+        )
+
+    # ---- statistics
+
+    async def stats(self, actor: Actor, task_id: uuid.UUID) -> Stats:
+        """What people decided of the proposals of each version of a model. The people who edit the task see
+        everybody's decisions; an annotator sees only their own: nobody sees how fast another one accepts."""
+        _, _, role = await self._task(actor, task_id, edit=False)
+        mine_only = role not in EDITORS
+        rows = await self._proposals.stats(task_id, actor.user_id if mine_only else None)
+        return Stats([_stats(r) for r in rows], mine_only)

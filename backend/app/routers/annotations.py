@@ -132,7 +132,8 @@ async def list_rows(
 @router.put(
     "/api/tasks/{task_id}/rows/{split}/{row_index}/annotation",
     summary="Answer a row (or change my answer): the same call twice changes nothing",
-    description="One answer per person and per row. The answer keeps the version of the dataset it was given on.",
+    description="One answer per person and per row. The answer keeps the version of the dataset it was given on. "
+    "With `proposal_id`, the answer is about a proposal of a model: the server says whether it was kept or corrected.",
 )
 async def put_answer(
     task_id: uuid.UUID,
@@ -150,7 +151,16 @@ async def put_answer(
         cells=AnswerOut.cell_inputs(data.cells),
         value=Decimal(str(data.value)) if data.value is not None else None,
     )
-    view = await service.answer(actor, task_id, split, row_index, body=body, status=data.status)
+    view = await service.answer(
+        actor,
+        task_id,
+        split,
+        row_index,
+        body=body,
+        status=data.status,
+        proposal_id=data.proposal_id,
+        decision_ms=data.decision_ms,
+    )
     return AnswerOut.of(view)
 
 

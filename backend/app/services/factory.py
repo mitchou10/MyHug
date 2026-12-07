@@ -16,6 +16,7 @@ from app.repositories.model_evaluations import ModelEvaluationRepository
 from app.repositories.model_uploads import ModelUploadRepository
 from app.repositories.model_versions import ModelVersionRepository
 from app.repositories.models import ModelRepository
+from app.repositories.preannotations import PreannotationRepository
 from app.repositories.storage_references import StorageReferenceRepository
 from app.services.annotations import AnnotationService
 from app.services.column_annotations import ColumnAnnotationService
@@ -37,6 +38,7 @@ from app.services.model_serving import ModelServingService
 from app.services.model_uploads import ModelUploadService
 from app.services.model_versions import ModelVersionService
 from app.services.models import ModelService
+from app.services.preannotations import PreannotationService
 from app.services.storage_garbage import StorageGarbage
 from app.serving import RateLimiter, ServingClient
 from app.storage import ObjectStore
@@ -81,6 +83,7 @@ def build_annotations(db: AsyncSession, store: ObjectStore) -> AnnotationService
         AnnotationRepository(db),
         versions,
         build_dataset_versions(db, store, NoJobs()),
+        PreannotationRepository(db),
         max_tasks=settings.ANNOTATION_TASKS_MAX,
     )
 
@@ -254,4 +257,13 @@ def build_model_serving(db: AsyncSession, client: ServingClient, limiter: RateLi
         limiter,
         origins=settings.MODEL_SERVING_ORIGINS,
         rate_per_minute=settings.SERVING_RATE_PER_MINUTE,
+    )
+
+
+def build_preannotations(db: AsyncSession, store: ObjectStore) -> PreannotationService:
+    return PreannotationService(
+        build_annotations(db, store),
+        AnnotationRepository(db),
+        PreannotationRepository(db),
+        DatasetVersionRepository(db),
     )

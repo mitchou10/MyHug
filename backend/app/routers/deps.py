@@ -51,6 +51,7 @@ from app.services.factory import (
     build_model_uploads,
     build_model_versions,
     build_models,
+    build_preannotations,
     build_storage_garbage,
 )
 from app.services.feedback import FeedbackService
@@ -66,6 +67,7 @@ from app.services.model_uploads import ModelUploadService
 from app.services.model_versions import ModelVersionService
 from app.services.models import ModelService
 from app.services.notifications import NotificationService
+from app.services.preannotations import PreannotationService
 from app.services.profile import ProfileService
 from app.services.storage_garbage import StorageGarbage
 from app.services.workflow import FeedbackWorkflow
@@ -324,3 +326,10 @@ def get_model_serving(
 
 
 ModelServingDep = Annotated[ModelServingService, Depends(get_model_serving)]
+
+
+def get_preannotation_service(db: DB, store: Store) -> PreannotationService:
+    return build_preannotations(db, store)
+
+
+PreannotationServiceDep = Annotated[PreannotationService, Depends(get_preannotation_service)]

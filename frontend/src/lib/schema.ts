@@ -1039,7 +1039,7 @@ export interface paths {
         get?: never;
         /**
          * Answer a row (or change my answer): the same call twice changes nothing
-         * @description One answer per person and per row. The answer keeps the version of the dataset it was given on.
+         * @description One answer per person and per row. The answer keeps the version of the dataset it was given on. With `proposal_id`, the answer is about a proposal of a model: the server says whether it was kept or corrected.
          */
         put: operations["put_answer_api_tasks__task_id__rows__split___row_index__annotation_put"];
         post?: never;
@@ -1136,6 +1136,123 @@ export interface paths {
          * @description Only the people who can edit the dataset. It is the only way for an annotation to change the schema of reference of a dataset.
          */
         post: operations["apply_column_api_tasks__task_id__columns__column_name__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/preannotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The runs of a task, the latest first */
+        get: operations["list_runs_api_tasks__task_id__preannotations_get"];
+        put?: never;
+        /**
+         * Open a run: a model is about to send its proposals for the rows of this task
+         * @description Only the people who can edit the task's dataset. The platform runs no model: whoever does sends what it predicted to `/api/preannotations/{id}/proposals`, in batches.
+         */
+        post: operations["start_run_api_tasks__task_id__preannotations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/preannotations/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What people decided of each version of a model */
+        get: operations["get_stats_api_tasks__task_id__preannotations_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/preannotations/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One run, with what was decided of its proposals */
+        get: operations["get_run_api_preannotations__run_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a run and its proposals
+         * @description The answers people made stay, and so do their decisions and the statistics of the model.
+         */
+        delete: operations["delete_run_api_preannotations__run_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Stop a run, resume it, or say it is done
+         * @description A run takes proposals only while it is `running`. Proposals already sent stay.
+         */
+        patch: operations["move_run_api_preannotations__run_id__patch"];
+        trace?: never;
+    };
+    "/api/preannotations/{run_id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a batch of proposals: the same call twice changes nothing
+         * @description Up to 2000 per call. A row sent again replaces what the run said of it (unless somebody decided on it), so a batch that failed halfway is sent again whole. An item that is not valid is told in `rejected` and left out; the others are kept. Offsets and text are checked when a person validates the proposal.
+         */
+        post: operations["send_proposals_api_preannotations__run_id__proposals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/proposals/{proposal_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep a proposal as it is: it becomes my answer */
+        post: operations["accept_proposal_api_proposals__proposal_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/proposals/{proposal_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a proposal: it is not shown to me again, and counts against the model */
+        post: operations["reject_proposal_api_proposals__proposal_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1375,6 +1492,16 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "submitted";
+            /**
+             * Proposal Id
+             * @description This answer is about that proposal of a model. Send it with the answer you submit: the server compares the two, says whether you kept or corrected it, and records your decision (once).
+             */
+            proposal_id?: string | null;
+            /**
+             * Decision Ms
+             * @description How long you took on the row
+             */
+            decision_ms?: number | null;
         };
         /** AnswerOut */
         AnswerOut: {
@@ -1386,6 +1513,13 @@ export interface components {
             status: string;
             /** Source */
             source: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "human" | "model_accepted" | "model_edited";
+            /** Proposal Id */
+            proposal_id: string | null;
             /** Label Id */
             label_id: string | null;
             /** Reason */
@@ -1464,6 +1598,28 @@ export interface components {
              * @description Where the image is served from: it needs a login and the right to see the feedback.
              */
             readonly url: string;
+        };
+        /** BatchIn */
+        BatchIn: {
+            /** Items */
+            items: components["schemas"]["ProposalIn"][];
+        };
+        /** BatchOut */
+        BatchOut: {
+            /** Created */
+            created: number;
+            /**
+             * Replaced
+             * @description Rows this run had already proposed: replaced, so a batch can be sent again
+             */
+            replaced: number;
+            /**
+             * Skipped
+             * @description Rows somebody already decided on: they no longer change
+             */
+            skipped: number;
+            /** Rejected */
+            rejected: components["schemas"]["RejectedItem"][];
         };
         /** Body_add_message_api_feedback__feedback_id__messages_post */
         Body_add_message_api_feedback__feedback_id__messages_post: {
@@ -1956,6 +2112,14 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** DecisionIn */
+        DecisionIn: {
+            /**
+             * Decision Ms
+             * @description How long you took on the row
+             */
+            decision_ms?: number | null;
         };
         /** EmittedOut */
         EmittedOut: {
@@ -2846,6 +3010,45 @@ export interface components {
             mlflow_url?: string | null;
             serving?: components["schemas"]["ServingOut"] | null;
         };
+        /** ModelStatsOut */
+        ModelStatsOut: {
+            /** Model */
+            model: string;
+            /** Version */
+            version: string;
+            /** Decided */
+            decided: number;
+            /**
+             * Accepted
+             * @description Kept as the model said
+             */
+            accepted: number;
+            /**
+             * Edited
+             * @description Corrected
+             */
+            edited: number;
+            /** Rejected */
+            rejected: number;
+            /** Accept Rate */
+            accept_rate: number;
+            /** Edit Rate */
+            edit_rate: number;
+            /** Reject Rate */
+            reject_rate: number;
+            /**
+             * Score
+             * @description (accepted + edited / 2) / decided
+             */
+            score: number;
+            /**
+             * Mean Edit Score
+             * @description How much of a corrected proposal was redone, from 0 to 1
+             */
+            mean_edit_score: number | null;
+            /** Mean Decision Ms */
+            mean_decision_ms: number | null;
+        };
         /**
          * ModelSummaryOut
          * @description A line of the list: no card.
@@ -3174,6 +3377,53 @@ export interface components {
             /** By Label */
             by_label: components["schemas"]["LabelCountOut"][];
         };
+        /** ProposalIn */
+        ProposalIn: {
+            /** Split */
+            split: string;
+            /** Row Index */
+            row_index: number;
+            payload: components["schemas"]["ProposalPayload"];
+            /** Confidence */
+            confidence?: number | null;
+        };
+        /**
+         * ProposalOut
+         * @description What a model proposed for a row. Not an answer: nothing counts until you validate it.
+         */
+        ProposalOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Confidence */
+            confidence: number | null;
+            payload: components["schemas"]["ProposalPayload"];
+        };
+        /**
+         * ProposalPayload
+         * @description What a model says of a row: the same fields as an answer (which are used depends on the task).
+         */
+        ProposalPayload: {
+            /** Label Id */
+            label_id?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Value */
+            value?: number | null;
+            /** Spans */
+            spans?: components["schemas"]["SpanIn"][] | null;
+            /** Pairs */
+            pairs?: components["schemas"]["PairIn"][] | null;
+            /** Cells */
+            cells?: components["schemas"]["CellIn"][] | null;
+        };
         /**
          * Range
          * @description A passage of the text, in **characters**: the first one, and the one after the last (the end is excluded).
@@ -3184,6 +3434,30 @@ export interface components {
             /** End */
             end: number;
         };
+        /** RejectOut */
+        RejectOut: {
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /**
+             * Outcome
+             * @default rejected
+             * @constant
+             */
+            outcome: "rejected";
+        };
+        /** RejectedItem */
+        RejectedItem: {
+            /**
+             * Index
+             * @description Its place in the batch
+             */
+            index: number;
+            /** Message */
+            message: string;
+        };
         /** RowOut */
         RowOut: {
             /** Row Index */
@@ -3193,6 +3467,99 @@ export interface components {
             /** Values */
             values: unknown[];
             mine: components["schemas"]["AnswerOut"] | null;
+            proposal: components["schemas"]["ProposalOut"] | null;
+        };
+        /** RunIn */
+        RunIn: {
+            /**
+             * Model
+             * @description The model that made the proposals
+             */
+            model: string;
+            /**
+             * Version
+             * @description Its version: the statistics are told by version
+             * @default
+             */
+            version: string;
+            /**
+             * Expected
+             * @description How many proposals are planned, to show how far it is
+             */
+            expected?: number | null;
+            /**
+             * Params
+             * @description How the model was run: kept, never read
+             */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /** RunOut */
+        RunOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "stopped" | "done" | "deleted";
+            /** Model */
+            model: string;
+            /** Version */
+            version: string;
+            /** Expected */
+            expected: number | null;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Started By Username */
+            started_by_username: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Proposals
+             * @description The proposals the run holds
+             */
+            proposals: number;
+            /**
+             * Active
+             * @description Those that are still shown: no later run proposed the same row
+             */
+            active: number;
+            /** Accepted */
+            accepted: number;
+            /** Edited */
+            edited: number;
+            /** Rejected */
+            rejected: number;
+            /** Can Edit */
+            can_edit: boolean;
+        };
+        /** RunPatch */
+        RunPatch: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "stopped" | "done";
         };
         /**
          * ScaleIn
@@ -3387,6 +3754,16 @@ export interface components {
             rows: number;
             /** Files */
             files: number;
+        };
+        /** StatsOut */
+        StatsOut: {
+            /** Models */
+            models: components["schemas"]["ModelStatsOut"][];
+            /**
+             * Mine Only
+             * @description The numbers are only my own decisions: I do not edit the task
+             */
+            mine_only: boolean;
         };
         /** TaskIn */
         TaskIn: {
@@ -6637,6 +7014,303 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SchemaColumnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_runs_api_tasks__task_id__preannotations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_run_api_tasks__task_id__preannotations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stats_api_tasks__task_id__preannotations_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_api_preannotations__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_run_api_preannotations__run_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_run_api_preannotations__run_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_proposals_api_preannotations__run_id__proposals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_proposal_api_proposals__proposal_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_proposal_api_proposals__proposal_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RejectOut"];
                 };
             };
             /** @description Validation Error */

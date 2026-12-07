@@ -2,7 +2,7 @@ import hashlib
 import json
 import math
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -15,6 +15,8 @@ from app.models import (
     AnnotationTask,
     Dataset,
     DatasetColumn,
+    Proposal,
+    ProposalDecision,
     QaPair,
     QaSource,
 )
@@ -23,6 +25,8 @@ from app.models.dataset_member import ANNOTATOR
 from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.datasets import DatasetRepository
+from app.repositories.preannotations import PreannotationRepository
+from app.services import proposal_diff
 from app.services.actor import Actor
 from app.services.dataset_access import EDITORS, DatasetAccess
 from app.services.dataset_versions import DatasetVersionService, splits_of
@@ -30,6 +34,8 @@ from app.services.errors import (
     InvalidTask,
     LabelNotFound,
     NotAllowed,
+    ProposalDecided,
+    ProposalNotFound,
     RowNotFound,
     TaskClosed,
     TaskNameTaken,
@@ -182,6 +188,8 @@ class RowToAnnotate:
     # The answer of the person who asks, if there is one.
     mine: AnswerView | None
     values: list[Any] = field(default_factory=list)
+    # What a model proposed for the row, when the person has neither answered nor decided on it: never an answer.
+    proposal: Proposal | None = None
 
 
 @dataclass(frozen=True)
@@ -293,6 +301,7 @@ class AnnotationService:
         annotations: AnnotationRepository,
         versions: DatasetVersionRepository,
         reading: DatasetVersionService,
+        proposals: PreannotationRepository,
         *,
         max_tasks: int,
     ) -> None:
@@ -301,6 +310,7 @@ class AnnotationService:
         self._annotations = annotations
         self._versions = versions
         self._reading = reading
+        self._proposals = proposals
         self._max_tasks = max_tasks
 
     # ---- finding things
@@ -549,7 +559,7 @@ class AnnotationService:
     ) -> RowsToAnnotate:
         """A window of the rows of a split, each with my answer. A table can be filtered (the rows I answered, or not
         yet) and sorted by a column; the other tasks read a text and are not."""
-        task, dataset, _ = await self._load(actor, task_id)
+        task, dataset, role = await self._load(actor, task_id)
         if filter not in FILTERS:
             raise InvalidTask(f"The filter is one of: {', '.join(FILTERS)}")
         if task.type in COLUMNAR:
@@ -560,7 +570,8 @@ class AnnotationService:
                 raise InvalidTask("Only a review of cells has flagged rows")
             filter = "done"
         if task.type in TABULAR:
-            return await self._table_rows(actor, task, dataset, split, offset, limit, filter, sort, descending)
+            page = await self._table_rows(actor, task, dataset, split, offset, limit, filter, sort, descending)
+            return await self._proposed(actor, task, role, page)
         if filter != "all" or sort:
             raise InvalidTask("Only the rows of a table can be filtered and sorted")
         page = await self._reading.rows(
@@ -581,7 +592,20 @@ class AnnotationService:
             RowToAnnotate(page.split, offset + i, str(row[column] or ""), views.get(offset + i))
             for i, row in enumerate(page.rows)
         ]
-        return RowsToAnnotate(page.split, page.splits, page.total, rows)
+        return await self._proposed(actor, task, role, RowsToAnnotate(page.split, page.splits, page.total, rows))
+
+    async def _proposed(
+        self, actor: Actor, task: AnnotationTask, role: str | None, page: RowsToAnnotate
+    ) -> RowsToAnnotate:
+        """Puts on each row the proposal of a model, for the people who can answer it and have not yet: a proposal is
+        shown next to the row, never in `mine`."""
+        if role not in ANNOTATORS or not page.rows:
+            return page
+        found = await self._proposals.active_for(task.id, actor.user_id, page.split, [r.row_index for r in page.rows])
+        if not found:
+            return page
+        rows = [replace(r, proposal=None if r.mine else found.get(r.row_index)) for r in page.rows]
+        return replace(page, rows=rows)
 
     async def _views(self, mine: dict[int, Annotation]) -> dict[int, AnswerView]:
         ids = [a.id for a in mine.values()]
@@ -736,11 +760,24 @@ class AnnotationService:
         return names, page.rows[0], version.number if version else 0, key, schema
 
     async def answer(
-        self, actor: Actor, task_id: uuid.UUID, split: str, row_index: int, *, body: AnswerBody, status: str
+        self,
+        actor: Actor,
+        task_id: uuid.UUID,
+        split: str,
+        row_index: int,
+        *,
+        body: AnswerBody,
+        status: str,
+        proposal_id: uuid.UUID | None = None,
+        decision_ms: int | None = None,
     ) -> AnswerView:
         """My answer to a row: made, or replaced (sending the same thing twice changes nothing). What it holds
         depends on the kind of task, and the passages are checked against the text of the row, which the server
-        reads itself."""
+        reads itself.
+
+        `proposal_id` says "this answer is about that proposal of a model". The client never says whether it kept or
+        corrected it: the server compares the answer with the proposal, keeps where the answer comes from, and when
+        the answer is submitted, makes the decision (once: it does not change)."""
         task, dataset, role = await self._load(actor, task_id)
         if role not in ANNOTATORS:
             raise NotAllowed
@@ -794,6 +831,11 @@ class AnnotationService:
             if body.label_id is not None or body.spans is not None or body.pairs is not None:
                 raise InvalidTask("A review is answered with the cells that are flagged")
             flagged, cell_warnings = self._cells(body.cells or [], names, cells, labels, schema, status)
+        proposal = await self._linked(actor, task, split, row_index, proposal_id)
+        origin, run_id, given = "human", None, proposal_diff.payload_of(body)
+        if proposal is not None:
+            run_id = proposal.run_id
+            origin = "model_accepted" if proposal_diff.same(proposal.payload, given) else "model_edited"
         annotation = await self._annotations.put(
             {
                 "task_id": task.id,
@@ -809,12 +851,64 @@ class AnnotationService:
                 "reason": (body.reason or "").strip() or None,
                 "value": value,
                 "row_key": row_key,
+                "origin": origin,
+                "proposal_id": proposal.id if proposal else None,
+                "run_id": run_id,
             }
         )
+        if proposal is not None and proposal_id is not None and status == SUBMITTED:
+            await self._decide(actor, task, dataset, proposal, given, decision_ms)
         await self._annotations.replace_content(annotation.id, spans, pairs)
         await self._annotations.replace_cells(annotation.id, flagged)
         await self._annotations.commit()
         return AnswerView(annotation, spans, [PairView(p, s) for p, s in pairs], warnings, flagged, cell_warnings)
+
+    async def _linked(
+        self, actor: Actor, task: AnnotationTask, split: str, row_index: int, proposal_id: uuid.UUID | None
+    ) -> Proposal | None:
+        """The proposal an answer is about: the one named, or the one my answer to this row was already made from."""
+        if proposal_id is None:
+            mine = await self._annotations.mine(task.id, actor.user_id, split, row_index)
+            return await self._proposals.proposal(mine.proposal_id) if mine and mine.proposal_id else None
+        proposal = await self._proposals.proposal(proposal_id)
+        if proposal is None or (proposal.task_id, proposal.split, proposal.row_index) != (task.id, split, row_index):
+            raise ProposalNotFound
+        if await self._proposals.decision(proposal.id, actor.user_id) is not None:
+            raise ProposalDecided
+        return proposal
+
+    async def _decide(
+        self,
+        actor: Actor,
+        task: AnnotationTask,
+        dataset: Dataset,
+        proposal: Proposal,
+        given: dict[str, Any],
+        decision_ms: int | None,
+    ) -> None:
+        """The decision of a person on a proposal, made from what the proposal said and what the answer says."""
+        run = await self._proposals.run(proposal.run_id)
+        if run is None:  # cannot be: a run is never deleted while its proposals are
+            raise ProposalNotFound
+        same = proposal_diff.same(proposal.payload, given)
+        scale = (float(task.config["min"]), float(task.config["max"])) if task.type == "regression" else None
+        self._proposals.add_decision(
+            ProposalDecision(
+                proposal_id=proposal.id,
+                run_id=run.id,
+                task_id=task.id,
+                annotator=actor.user_id,
+                outcome="accepted" if same else "edited",
+                model=run.model,
+                version=run.version,
+                task_type=task.type,
+                modality="table" if task.type in TABULAR else "text",
+                language=dataset.language,
+                confidence=proposal.confidence,
+                edit_score=proposal_diff.effort(task.type, proposal.payload, given, scale),
+                decision_ms=decision_ms,
+            )
+        )
 
     @staticmethod
     def _cells(

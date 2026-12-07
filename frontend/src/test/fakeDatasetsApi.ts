@@ -316,11 +316,11 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
           })
           picked = [...present, ...picked.filter((p) => missing(p.row[c]))]
         }
-        const rows = picked.slice(offset, offset + limit).map((p) => ({ row_index: p.index, text: '', values: p.row, mine: task.answers.get(`${split}/${p.index}`) ?? null }))
+        const rows = picked.slice(offset, offset + limit).map((p) => ({ row_index: p.index, text: '', values: p.row, mine: task.answers.get(`${split}/${p.index}`) ?? null, proposal: null }))
         return new Reply(200, { split, splits: splitsOf(dataset), total: picked.length, columns, rows })
       }
       if (params.get('filter') && params.get('filter') !== 'all') return fail(422, 'Only the rows of a table can be filtered and sorted')
-      const rows = all.slice(offset, offset + limit).map((row, i) => ({ row_index: offset + i, text: textOf(task, dataset, row), values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null }))
+      const rows = all.slice(offset, offset + limit).map((row, i) => ({ row_index: offset + i, text: textOf(task, dataset, row), values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: null }))
       return new Reply(200, { split, splits: splitsOf(dataset), total: all.length, columns: [], rows })
     }
 
@@ -392,7 +392,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       }
       if (['classification', 'row_label'].includes(type) && !data.label_id && (data.status ?? 'submitted') === 'submitted') return fail(422, 'An answer needs a label')
       const answer: WireAnswer = {
-        split: decodeURIComponent(annotation[1]), row_index: Number(annotation[2]), status: data.status ?? 'submitted', source: 'human', label_id: data.label_id ?? null,
+        split: decodeURIComponent(annotation[1]), row_index: Number(annotation[2]), status: data.status ?? 'submitted', source: 'human', origin: 'human', proposal_id: null, label_id: data.label_id ?? null,
         reason: data.reason ?? null, value: data.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`, spans, pairs, warnings, cells, cell_warnings: cellWarnings,
       }
       task.answers.set(key, answer)

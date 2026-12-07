@@ -344,6 +344,38 @@ Conversions à prévoir:
 
 Chaque étape: migration Alembic, tests, mise à jour de `docs/data-model.*`.
 
+## 12bis. Ce qui est construit (issue 84)
+
+La couche des propositions existe, **sans file ni worker**: la plateforme n'exécute aucun modèle. Celui ou celle qui en
+fait tourner un (un script, un carnet) ouvre un traitement, envoie ses prédictions **en lots JSON** (jusqu'à 2000 lignes
+par appel) et le ferme. Un envoi de fichier pourra s'ajouter plus tard sur la même couche.
+
+| Ce qui est dans le code | Où |
+|---|---|
+| Tables `preannotation_runs`, `proposals`, `proposal_decisions`; `annotations.origin`, `proposal_id`, `run_id` | `models/preannotation.py` |
+| Ouvrir, lister, arrêter, reprendre, terminer, supprimer un traitement; envoyer un lot | `routers/preannotations.py` |
+| Valider (`PUT …/annotation` avec `proposal_id`, ou `POST /proposals/{id}/accept`), rejeter | idem, `services/annotations.py` |
+| Statistiques d'une tâche par version de modèle: `GET /tasks/{id}/preannotations/stats` | `services/preannotations.py` |
+| Effort de correction par type de tâche | `services/proposal_diff.py` (vecteurs dans `tests/services/test_proposal_diff.py`) |
+
+Écarts avec les sections précédentes, voulus:
+- Le modèle est **nommé** (`model`, `version`, texte libre) et non lié au catalogue (étape 1 de l'ordre ci-dessus): les
+  statistiques se regroupent par ce couple. Le lien vers le catalogue viendra avec lui.
+- Pas de table `preannotation_run_items` ni de sélection d'éléments: l'envoi est idempotent par (traitement, ligne), ce
+  qui rend un lot qui a échoué à moitié rejouable tel quel. Une ligne déjà décidée par quelqu'un n'est plus modifiée.
+- Statuts d'un traitement: `running` (il prend des lots), `stopped`, `done`, `deleted`. Supprimer efface les
+  propositions, **pas** les réponses ni les décisions (`proposal_decisions` n'a aucune clé étrangère bloquante).
+- Un lot est vérifié **en forme** (le bon champ pour la tâche, des étiquettes de la tâche, une valeur dans l'échelle, des
+  lignes qui existent); les positions et le texte d'une entité ne sont vérifiés que lorsque quelqu'un valide, puisque
+  c'est là que le texte de la ligne est lu. Un élément invalide est renvoyé dans `rejected`, les autres sont gardés.
+- La décision est **créée à la soumission** (pas pour un brouillon) et seulement si `proposal_id` est envoyé: le serveur
+  compare la réponse à la proposition (une raison est un commentaire, pas une correction), pose `origin`
+  (`model_accepted`, `model_edited`) et note `accepted` ou `edited` avec son `edit_score`. Une décision ne change plus; si
+  la réponse est modifiée ensuite, `origin` suit la réponse, la décision reste.
+- Un annotateur ne voit que ses décisions dans les statistiques; ceux qui peuvent éditer la tâche voient celles de tous.
+- Pas encore: `GET /model-stats` entre tâches, l'intervalle de Wilson, le mode à l'aveugle, les types d'image, audio et
+  vidéo (leur `payload` et leur `edit_score` viendront avec leurs tâches).
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le
