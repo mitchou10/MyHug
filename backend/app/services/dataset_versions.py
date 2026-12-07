@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from app.jobs import Jobs, NoJobs
 from app.models import Dataset, DatasetFile, DatasetFileDerivative, DatasetVersion
+from app.models.dataset_derivative import PEAKS, PROXY
 from app.models.dataset_version import READY
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.datasets import DatasetRepository
@@ -229,6 +230,13 @@ class DatasetVersionService:
                 rows=file.rows,
                 columns=file.columns,
                 storage_key=file.storage_key,
+                duration_s=file.duration_s,
+                sample_rate=file.sample_rate,
+                channels=file.channels,
+                codec=file.codec,
+                fps=file.fps,
+                width=file.width,
+                height=file.height,
             )
             self._versions.add_file(copy)
         # Only what is known without reading the files: how big they are. The rows, the columns and the parts come when
@@ -280,6 +288,18 @@ class DatasetVersionService:
             for f in files
             if tables.suffix_of(f.path) == tables.PARQUET or self._usable(copies.get(f.storage_key)) is not None
         }
+
+    async def prepared(self, files: list[DatasetFile]) -> dict[str, bool]:
+        """For the sounds and the videos that were looked into: whether what a screen draws from is ready (the peaks of
+        a sound, the light copy of a video). Nothing for the other files."""
+        if self._derivatives is None:
+            return {}
+        out: dict[str, bool] = {}
+        for kind, prefix in ((PEAKS, "audio/"), (PROXY, "video/")):
+            wanted = [f for f in files if f.duration_s is not None and f.content_type.startswith(prefix)]
+            ready = await self._derivatives.ready_kind([f.storage_key for f in wanted], kind)
+            out.update({f.path: f.storage_key in ready for f in wanted})
+        return out
 
     @staticmethod
     def _usable(copy: DatasetFileDerivative | None) -> str | None:

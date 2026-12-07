@@ -2625,6 +2625,22 @@ export interface components {
              * @default false
              */
             columnar: boolean;
+            /** Duration S */
+            duration_s?: number | null;
+            /** Sample Rate */
+            sample_rate?: number | null;
+            /** Channels */
+            channels?: number | null;
+            /** Codec */
+            codec?: string | null;
+            /** Fps */
+            fps?: number | null;
+            /** Width */
+            width?: number | null;
+            /** Height */
+            height?: number | null;
+            /** Prepared */
+            prepared?: boolean | null;
         };
         /** GpuIn */
         GpuIn: {

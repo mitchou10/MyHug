@@ -3,7 +3,7 @@ from datetime import datetime
 
 from sqlalchemy import and_, delete, func, or_, select, update
 
-from app.models import Dataset, DatasetColumn, DatasetFile, DatasetVersion
+from app.models import Dataset, DatasetColumn, DatasetFile, DatasetSeries, DatasetVersion
 from app.models.dataset_version import FAILED, PENDING, PROCESSING
 from app.repositories.base import Repository
 
@@ -14,6 +14,27 @@ class DatasetVersionRepository(Repository):
 
     def add_file(self, file: DatasetFile) -> None:
         self._db.add(file)
+
+    def add_series(self, series: DatasetSeries) -> None:
+        self._db.add(series)
+
+    async def series_of(self, version_id: uuid.UUID) -> dict[uuid.UUID, DatasetSeries]:
+        """The series a version already knows, by the file they come from."""
+        result = await self._db.execute(select(DatasetSeries).where(DatasetSeries.version_id == version_id))
+        return {s.file_id: s for s in result.scalars()}
+
+    async def series_twins(self, keys: set[str]) -> dict[str, DatasetSeries]:
+        """For files of this content (their storage keys), a series read in any version: the same content is the same
+        series, so it is not read twice."""
+        if not keys:
+            return {}
+        result = await self._db.execute(
+            select(DatasetFile.storage_key, DatasetSeries)
+            .join(DatasetFile, DatasetFile.id == DatasetSeries.file_id)
+            .where(DatasetFile.storage_key.in_(keys))
+            .order_by(DatasetSeries.id)
+        )
+        return {key: series for key, series in result.all()}
 
     async def get_by_id(self, version_id: uuid.UUID) -> DatasetVersion | None:
         return await self._db.get(DatasetVersion, version_id)

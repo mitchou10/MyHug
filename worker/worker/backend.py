@@ -20,6 +20,9 @@ class FileToRead:
     url: str
     needs_fingerprint: bool
     needs_rows: bool
+    # A sound or a video to look into; a file to read as a series.
+    needs_media: bool = False
+    needs_series: bool = False
 
 
 @dataclass(frozen=True)
@@ -60,6 +63,8 @@ class CopyToMake:
     source_path: str
     source_size_bytes: int
     part_bytes: int
+    # What the copy is: `parquet` (a table), `peaks` (a sound), `proxy` (a video), `summary` (a series).
+    kind: str = "parquet"
 
 
 class Backend:
@@ -99,6 +104,8 @@ class Backend:
                 url=file["url"],
                 needs_fingerprint=file["needs_fingerprint"],
                 needs_rows=file["needs_rows"],
+                needs_media=file.get("needs_media", False),
+                needs_series=file.get("needs_series", False),
             )
             for file in answer["files"]
         ]
@@ -219,16 +226,18 @@ class Backend:
             source_path=answer["source_path"],
             source_size_bytes=answer["source_size_bytes"],
             part_bytes=answer["part_bytes"],
+            kind=answer.get("kind") or "parquet",
         )
 
     def sign_copy_parts(self, derivative_id: uuid.UUID, numbers: list[int]) -> dict[int, str]:
         answer = self._call("POST", f"/derivatives/{derivative_id}/parts", json={"numbers": numbers})
         return {part["number"]: part["url"] for part in answer["parts"]}
 
-    def copy_result(self, derivative_id: uuid.UUID, rows: int, columns: list[dict[str, str]]) -> str:
-        return self._call("POST", f"/derivatives/{derivative_id}/result", json={"rows": rows, "columns": columns})[
-            "status"
-        ]
+    def copy_result(
+        self, derivative_id: uuid.UUID, rows: int, columns: list[dict[str, str]], info: dict[str, Any] | None = None
+    ) -> str:
+        body = {"rows": rows, "columns": columns, "info": info or {}}
+        return self._call("POST", f"/derivatives/{derivative_id}/result", json=body)["status"]
 
     def copy_failure(self, derivative_id: uuid.UUID, error: str) -> str:
         return self._call("POST", f"/derivatives/{derivative_id}/failure", json={"error": error[:2000]})["status"]

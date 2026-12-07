@@ -343,6 +343,28 @@ Conversions au branchement:
 - **Temps de la vidéo**: arrondi à 1/25 s dans le frontend; passer au `fps` réel renvoyé par l'API.
 - Les `id` de régions et de pistes générés côté client deviennent des UUID serveur à la première écriture.
 
+> **Réalisé (#92), étape 1 de la section 8.** Ce qui existe, avec les écarts par rapport au texte ci-dessus :
+>
+> - `dataset_files` reçoit `duration_s`, `sample_rate`, `channels`, `codec`, `fps`, `width`, `height` (pas de table
+>   `media_files`). Le worker les trouve avec `ffprobe` pendant la lecture de la version; un son ou une vidéo illisible
+>   fait échouer la version avec le nom du fichier. Un fichier gardé d'une version à l'autre garde ses valeurs.
+> - `dataset_series` : **un fichier de données (csv, tsv, jsonl, parquet) est une série** (`key` = son chemin sans suffixe,
+>   `points`, `time_column`, `start`, `end`, `freq` en ISO 8601 quand le pas est constant, `value_columns`). Elle n'a pas de
+>   `storage_key` : les valeurs restent dans le fichier. Une série de même contenu n'est pas relue dans une autre version.
+> - Les pics, la copie légère et le résumé sont des **copies** (`dataset_file_derivatives`, nouveaux `kind` : `peaks`,
+>   `proxy`, `summary`, et une colonne `info`), faites comme la copie Parquet : par contenu, jamais deux fois, jamais
+>   comptées dans le jeu. Elles sont demandées quand la version est prête.
+> - **Pics** : fichier binaire `MHPK` (en-tête JSON, puis des octets min/max par fenêtre), son lu en mono à 8 kHz, un pic
+>   par 64 échantillons, puis des niveaux 8 fois plus petits jusqu'à 512 pics. **Copie légère** : 480 de haut au plus,
+>   H.264, image clé toutes les 15 images, index au début du fichier. **Résumé** de série : JSON avec, pour chaque
+>   fenêtre, `[min, max, moyenne, nombre]`, sur des niveaux 8 fois plus petits, seulement pour une série de 20 000 points
+>   au moins.
+> - `GET /files` dit pour chaque son et vidéo sa durée et son encodage, et `prepared` (les pics ou la copie légère sont
+>   prêts).
+> - Pas encore : vignettes, découpage HLS/DASH, pyramide servie par fenêtre (`GET …/peaks?from&to`), routes de lecture
+>   des séries (`GET …/series/{id}`, LTTB) et état « prêt » par tâche : ils viennent avec les tâches (#93 à #95).
+> - Le worker a besoin de `ffmpeg` (ajouté aux images).
+
 ## 8. Ordre de construction proposé
 
 1. **Médias et séries**: `dataset_files` enrichi (durée, fps…), `dataset_series`, tâche de fond pour les pics, les
