@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.12.0...sdk-v0.13.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** image tasks with geometry ([0fb8ef1](https://github.com/mitchou10/MyHug/commit/0fb8ef1d9301ffcba85241eff2a2a50c087c55f0)), closes [#90](https://github.com/mitchou10/MyHug/issues/90)
+
 ## [0.12.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.11.0...sdk-v0.12.0) (2026-12-07)
 
 
