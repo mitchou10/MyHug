@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.20.0...frontend-v0.21.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** image tasks of the answer type ([513e242](https://github.com/mitchou10/MyHug/commit/513e242939ca9e4df5ac2a91782e61dc40ea386e)), closes [#89](https://github.com/mitchou10/MyHug/issues/89)
+
 ## [0.20.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.19.0...frontend-v0.20.0) (2026-12-07)
 
 

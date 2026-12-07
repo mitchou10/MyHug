@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/mitchou10/MyHug/compare/v0.35.0...v0.36.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** image tasks of the answer type ([513e242](https://github.com/mitchou10/MyHug/commit/513e242939ca9e4df5ac2a91782e61dc40ea386e)), closes [#89](https://github.com/mitchou10/MyHug/issues/89)
+
 ## [0.35.0](https://github.com/mitchou10/MyHug/compare/v0.34.0...v0.35.0) (2026-12-07)
 
 
