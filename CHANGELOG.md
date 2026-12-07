@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.40.0](https://github.com/mitchou10/MyHug/compare/v0.39.0...v0.40.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** audio, video and time series tasks of the answer type ([fea50c0](https://github.com/mitchou10/MyHug/commit/fea50c0c3145b87920f6c5d4043bcb444a105925)), closes [#93](https://github.com/mitchou10/MyHug/issues/93)
+
 ## [0.39.0](https://github.com/mitchou10/MyHug/compare/v0.38.0...v0.39.0) (2026-12-07)
 
 

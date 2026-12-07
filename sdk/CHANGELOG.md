@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.14.0...sdk-v0.15.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** audio, video and time series tasks of the answer type ([fea50c0](https://github.com/mitchou10/MyHug/commit/fea50c0c3145b87920f6c5d4043bcb444a105925)), closes [#93](https://github.com/mitchou10/MyHug/issues/93)
+
 ## [0.14.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.13.0...sdk-v0.14.0) (2026-12-07)
 
 
