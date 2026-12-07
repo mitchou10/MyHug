@@ -190,6 +190,9 @@ jobs:
       contents: read
     with:
       CHART_DIRS: .
+      # The README of the chart is generated from values.yaml and README.md.gotmpl: it must be up to date.
+      LINT_DOCS: true
+      DOCS_DIR: helm
       # Only the dependencies that are not OCI need a repository.
       CHART_REPOS: cnpg=https://cloudnative-pg.github.io/charts,community-charts=https://community-charts.github.io/helm-charts
 
