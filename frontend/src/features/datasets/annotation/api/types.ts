@@ -63,12 +63,17 @@ export interface ApiCell { column: string; position: number; issueLabelId: strin
 /** A corrected value that does not follow the formats of its column: kept as written, and told. */
 export interface ApiCellWarning { column: string; value: string; formats: string[] }
 
-/** My answer to one row. `source`: `human`, or the model whose proposal it started from. */
+/** Where an answer comes from: written by me, or made from a proposal of a model (kept as it was, or corrected). */
+export type AnswerOrigin = 'human' | 'model_accepted' | 'model_edited'
+
+/** My answer to one row. */
 export interface ApiAnswer {
   split: string
   rowIndex: number
   status: AnswerStatus
   source: string
+  origin: AnswerOrigin
+  proposalId: string | null
   labelId: string | null
   reason: string | null
   versionNumber: number
@@ -82,8 +87,14 @@ export interface ApiAnswer {
   cellWarnings: ApiCellWarning[]
 }
 
+/**
+ * What a model proposed for a row. Not an answer: nothing counts until I validate it. `answer` has the shape of an answer,
+ * so a form starts from it as it starts from mine; the server alone says afterwards whether I kept or corrected it.
+ */
+export interface ApiProposal { id: string; runId: string; confidence: number | null; answer: ApiAnswer }
+
 /** A row to annotate: its text, or for a table its cells (in the order of the columns of the page). */
-export interface ApiRow { rowIndex: number; text: string; values: unknown[]; mine: ApiAnswer | null }
+export interface ApiRow { rowIndex: number; text: string; values: unknown[]; mine: ApiAnswer | null; proposal: ApiProposal | null }
 export interface ApiRows { split: string; splits: string[]; total: number; columns: string[]; rows: ApiRow[] }
 
 export interface ApiProgress {
@@ -123,3 +134,41 @@ export interface ApiColumnDescription {
   updatedAt: string
 }
 export interface ApiColumnSummary { column: ApiSchemaColumn; proposals: ApiColumnDescription[]; disagreements: string[] }
+
+/** A run: one model, one version, the proposals it sent. The platform runs no model: the sender is a script (see the SDK). */
+export interface ApiRun {
+  id: string
+  taskId: string
+  status: 'running' | 'stopped' | 'done' | 'deleted'
+  model: string
+  version: string
+  expected: number | null
+  startedByUsername: string
+  createdAt: string
+  /** The proposals it holds, those still shown, and what people decided of them. */
+  proposals: number
+  active: number
+  accepted: number
+  edited: number
+  rejected: number
+  canEdit: boolean
+}
+
+/** What was decided of the proposals of one version of a model. The rates are 0 to 1. */
+export interface ApiModelStats {
+  model: string
+  version: string
+  decided: number
+  accepted: number
+  edited: number
+  rejected: number
+  acceptRate: number
+  editRate: number
+  rejectRate: number
+  score: number
+  /** How much of a corrected proposal was redone, 0 to 1. */
+  meanEditScore: number | null
+  meanDecisionMs: number | null
+}
+export interface ApiStats { models: ApiModelStats[]; mineOnly: boolean }
+export interface ApiBatchResult { created: number; replaced: number; skipped: number; rejected: { index: number; message: string }[] }

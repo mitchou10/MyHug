@@ -1,8 +1,10 @@
-"""What a client gives access to: `client.datasets` and `client.models`."""
+"""What a client gives access to: `client.datasets`, `client.models` and `client.tasks`."""
 
 from myhug.adatasets import AsyncDatasets
 from myhug.amodels import AsyncModels
+from myhug.atasks import AsyncTasks
 from myhug.datasets import Datasets
 from myhug.models import Models
+from myhug.tasks import Tasks
 
-__all__ = ["AsyncDatasets", "AsyncModels", "Datasets", "Models"]
+__all__ = ["AsyncDatasets", "AsyncModels", "AsyncTasks", "Datasets", "Models", "Tasks"]

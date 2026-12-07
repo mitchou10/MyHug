@@ -40,10 +40,11 @@ class Client:
         self._sleep = sleep
         self.cache_dir = Path(cache_dir) if cache_dir else None
         from myhug.metrics import Metrics
-        from myhug.resources import Datasets, Models
+        from myhug.resources import Datasets, Models, Tasks
 
         self.datasets = Datasets(self)
         self.models = Models(self)
+        self.tasks = Tasks(self)
         self.metrics = Metrics(self)
 
     def __repr__(self) -> str:  # no token in it

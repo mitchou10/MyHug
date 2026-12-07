@@ -1,4 +1,4 @@
-import { Lock, Pencil, Plus, Users } from 'lucide-react'
+import { Lock, Pencil, Plus, Sparkles, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -10,7 +10,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatCount } from '../format'
 import type { Dataset } from '../mockData'
 import { useProgress, useTasks } from './api/tasks'
-import type { ApiTask } from './api/types'
+import { isColumnar, type ApiTask } from './api/types'
+import { ApiPreannotationDialog } from './ApiPreannotationDialog'
 import { EditTaskDialog } from './EditTaskDialog'
 import { NewTaskDialog } from './NewTaskDialog'
 
@@ -19,6 +20,7 @@ const CLASSIFIABLE = ['text', 'tabular']
 
 function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; onEdit: () => void }) {
   const { t } = useTranslation()
+  const [pre, setPre] = useState(false)
   const progress = useProgress(task.id)
   const total = progress.data?.total ?? 0
   const mine = progress.data?.mineSubmitted ?? 0
@@ -39,7 +41,10 @@ function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; o
         <div className="flex gap-2">
           <Button size="sm" className="flex-1" render={<Link to={`/datasets/${address}/annotate/${task.id}`} />}>{t('datasets.annotation.start')}</Button>
           {task.canEdit && <Button size="sm" variant="outline" onClick={onEdit}><Pencil />{t('datasets.annotation.edit')}</Button>}
+          {/* A model proposes an answer per row: the tasks answered row by row. */}
+          {!isColumnar(task.type) && task.canAnnotate && <Button size="sm" variant="outline" onClick={() => setPre(true)}><Sparkles />{t('datasets.annotation.pre.button')}</Button>}
         </div>
+        {pre && <ApiPreannotationDialog task={task} open onOpenChange={(o) => !o && setPre(false)} />}
       </CardContent>
     </Card>
   )

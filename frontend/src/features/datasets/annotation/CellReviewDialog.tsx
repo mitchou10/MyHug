@@ -22,7 +22,7 @@ export function CellReviewDialog({ task, split, row, columns, schema, onClose }:
   const put = usePutAnswer(task.id)
   const remove = useDeleteAnswer(task.id)
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() =>
-    Object.fromEntries((row.mine?.cells ?? []).map((c) => [c.column, { issue: c.issueLabelId, corrected: c.correctedValue ?? '', reason: c.reason ?? '' }])))
+    Object.fromEntries(((row.mine ?? row.proposal?.answer)?.cells ?? []).map((c) => [c.column, { issue: c.issueLabelId, corrected: c.correctedValue ?? '', reason: c.reason ?? '' }])))
   const open = task.canAnnotate && task.status === 'open'
   const busy = put.isPending || remove.isPending
   const flagged = columns.filter((c) => drafts[c]?.issue)
@@ -30,7 +30,7 @@ export function CellReviewDialog({ task, split, row, columns, schema, onClose }:
 
   const save = () => {
     const cells: CellDraft[] = flagged.map((c) => ({ column: c, issueLabelId: drafts[c].issue, correctedValue: drafts[c].corrected.trim() || null, reason: drafts[c].reason.trim() || null }))
-    put.mutate({ split, rowIndex: row.rowIndex, cells }, { onSuccess: onClose })
+    put.mutate({ split, rowIndex: row.rowIndex, cells, proposalId: row.proposal?.id }, { onSuccess: onClose })
   }
 
   return (

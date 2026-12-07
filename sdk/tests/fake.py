@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx2
 
+from tests.annotation_fake import FakeAnnotation
 from tests.catalog import Catalog
 
 API = "https://api.test"
@@ -59,6 +60,7 @@ class FakePlatform:
         self.running = 0
         self.most_running = 0
         self.catalog = Catalog(self)
+        self.annotation = FakeAnnotation()
         self.upload_entity: dict[
             str, tuple[Any, dict]
         ] = {}  # upload id -> the dataset or model it is for, its announcement
@@ -114,7 +116,7 @@ class FakePlatform:
             return httpx2.Response(302, headers={"location": self.address(name)})
         if method == "GET" and path == "/api/nowhere":
             return httpx2.Response(200, json={"not": "a redirection"})
-        answer = self.catalog.handle(request, body)
+        answer = self.annotation.handle(request, body) or self.catalog.handle(request, body)
         if answer is not None:
             return answer
         return self.uploads_api(request, method, path, body, params)
