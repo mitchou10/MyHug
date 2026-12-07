@@ -122,6 +122,36 @@ class AnnotationRepository(Repository):
         )
         return {a.row_index: a for a in result.scalars()}
 
+    async def mine_at(
+        self, task_id: uuid.UUID, annotator: str, split: str, indices: list[int]
+    ) -> dict[int, Annotation]:
+        """My answers to some rows of a split, by row."""
+        if not indices:
+            return {}
+        result = await self._db.execute(
+            select(Annotation).where(
+                Annotation.task_id == task_id,
+                Annotation.annotator == annotator,
+                Annotation.split == split,
+                Annotation.row_index.in_(indices),
+            )
+        )
+        return {a.row_index: a for a in result.scalars()}
+
+    async def submitted_rows(self, task_id: uuid.UUID, annotator: str, split: str) -> list[int]:
+        """The rows of a split I have answered for good (not as a draft), in order."""
+        result = await self._db.execute(
+            select(Annotation.row_index)
+            .where(
+                Annotation.task_id == task_id,
+                Annotation.annotator == annotator,
+                Annotation.split == split,
+                Annotation.status == "submitted",
+            )
+            .order_by(Annotation.row_index)
+        )
+        return list(result.scalars())
+
     async def counts(self, task_id: uuid.UUID, annotator: str) -> tuple[int, int, int, int]:
         """My answers, those of them that are submitted, the rows that have at least one answer, and how many people
         answered."""

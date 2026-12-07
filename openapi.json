@@ -4462,10 +4462,56 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "maximum": 50,
+              "maximum": 200,
               "minimum": 1,
               "default": 20,
               "title": "Limit"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "todo",
+                "done"
+              ],
+              "type": "string",
+              "description": "A table only: the rows I answered, or not yet",
+              "default": "all",
+              "title": "Filter"
+            },
+            "description": "A table only: the rows I answered, or not yet"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A table only: the column to sort by",
+              "title": "Sort"
+            },
+            "description": "A table only: the column to sort by"
+          },
+          {
+            "name": "descending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Descending"
             }
           }
         ],
@@ -4643,6 +4689,117 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProgressOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/{owner}/{name}/schema": {
+      "get": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "The columns of a dataset and what each should hold",
+        "operationId": "get_schema_api_datasets__owner___name__schema_get",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Say what the columns of the latest version hold",
+        "description": "Only the people who can edit the dataset. Only the columns that are named change.",
+        "operationId": "put_schema_api_datasets__owner___name__schema_put",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchemaIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaOut"
                 }
               }
             }
@@ -5396,6 +5553,18 @@
             ],
             "title": "Reason"
           },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "The number of a regression"
+          },
           "spans": {
             "anyOf": [
               {
@@ -5491,6 +5660,17 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
           "spans": {
             "items": {
               "$ref": "#/components/schemas/SpanOut"
@@ -5523,6 +5703,7 @@
           "reason",
           "version_number",
           "updated_at",
+          "value",
           "spans",
           "pairs",
           "warnings"
@@ -10012,6 +10193,11 @@
             "type": "string",
             "title": "Text"
           },
+          "values": {
+            "items": {},
+            "type": "array",
+            "title": "Values"
+          },
           "mine": {
             "anyOf": [
               {
@@ -10027,9 +10213,289 @@
         "required": [
           "row_index",
           "text",
+          "values",
           "mine"
         ],
         "title": "RowOut"
+      },
+      "ScaleIn": {
+        "properties": {
+          "min": {
+            "type": "number",
+            "title": "Min"
+          },
+          "max": {
+            "type": "number",
+            "title": "Max"
+          },
+          "step": {
+            "type": "number",
+            "title": "Step",
+            "description": "The size of one click: a number outside of it is accepted",
+            "default": 1
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "min_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Label"
+          },
+          "max_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "ScaleIn",
+        "description": "What a regression asks for: a number from `min` to `max`."
+      },
+      "SchemaColumnIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "description": "The column to describe, found by its name"
+          },
+          "value_type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "date",
+              "number",
+              "identifier",
+              "amount"
+            ],
+            "title": "Value Type",
+            "default": "text"
+          },
+          "formats": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Formats"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Description",
+            "default": ""
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "is_row_key": {
+            "type": "boolean",
+            "title": "Is Row Key",
+            "description": "The key of the rows: at most one column",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "SchemaColumnIn"
+      },
+      "SchemaColumnOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "dtype": {
+            "type": "string",
+            "title": "Dtype"
+          },
+          "value_type": {
+            "type": "string",
+            "title": "Value Type"
+          },
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Formats"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "is_row_key": {
+            "type": "boolean",
+            "title": "Is Row Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "name",
+          "dtype",
+          "value_type",
+          "formats",
+          "unit",
+          "description",
+          "role",
+          "is_row_key"
+        ],
+        "title": "SchemaColumnOut"
+      },
+      "SchemaIn": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/SchemaColumnIn"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Columns",
+            "description": "Only these columns change"
+          },
+          "null_tokens": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Null Tokens",
+            "description": "What counts as a missing value, as written in the files"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SchemaIn"
+      },
+      "SchemaOut": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version of the dataset the schema is of: the latest"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/SchemaColumnOut"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "null_tokens": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Null Tokens"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "columns",
+          "null_tokens",
+          "can_edit"
+        ],
+        "title": "SchemaOut"
       },
       "ServingOut": {
         "properties": {
@@ -10274,17 +10740,26 @@
             "enum": [
               "classification",
               "ner",
-              "qa"
+              "qa",
+              "row_label",
+              "regression"
             ],
             "title": "Type",
-            "description": "The kind of answer: a label, passages marked with labels, or questions with their answers. Others will come."
+            "description": "The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, or a number. Others will come."
           },
           "text_column": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Text Column",
-            "description": "The column that holds the text to annotate"
+            "description": "The column that holds the text to annotate. Required for a text, none for a table."
           },
           "labels": {
             "items": {
@@ -10293,15 +10768,25 @@
             "type": "array",
             "maxItems": 200,
             "title": "Labels",
-            "description": "None for questions and answers"
+            "description": "None for questions and answers, and for a regression"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScaleIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a regression, and only for it"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
-          "type",
-          "text_column"
+          "type"
         ],
         "title": "TaskIn"
       },
@@ -10433,6 +10918,17 @@
               }
             ],
             "title": "Status"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScaleIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Changes the scale of a regression: the values given stay"
           }
         },
         "additionalProperties": false,
@@ -10918,7 +11414,15 @@
           },
           "total": {
             "type": "integer",
-            "title": "Total"
+            "title": "Total",
+            "description": "The rows that pass the filter"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
           },
           "rows": {
             "items": {
@@ -10933,6 +11437,7 @@
           "split",
           "splits",
           "total",
+          "columns",
           "rows"
         ],
         "title": "RowsOut"

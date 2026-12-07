@@ -7,30 +7,36 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { useCreateTask } from './api/tasks'
-import type { ApiTaskType } from './api/types'
+import { isTabular, type ApiTaskType } from './api/types'
 import { LabelsEditor, labelsValid } from './LabelsEditor'
+import { emptyScale, ScaleForm, scaleValid, toScale } from './ScaleForm'
 import type { LabelDef } from './store'
 
-const TYPES: ApiTaskType[] = ['classification', 'ner', 'qa']
+const TEXT_TYPES: ApiTaskType[] = ['classification', 'ner', 'qa']
+/** What a table can also be asked: a label or a number for each row. */
+const TABLE_TYPES: ApiTaskType[] = ['row_label', 'regression']
 
 /** Makes a task on a dataset of the API: its kind, a name, the column that holds the text, and the labels (none for questions). */
-export function NewTaskDialog({ dataset, columns, open, onOpenChange }: { dataset: string; columns: string[]; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function NewTaskDialog({ dataset, columns, tabular = false, open, onOpenChange }: { dataset: string; columns: string[]; tabular?: boolean; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation()
   const create = useCreateTask(dataset)
   const [name, setName] = useState('')
   const [column, setColumn] = useState('')
   const [labels, setLabels] = useState<LabelDef[]>([])
-  const [type, setType] = useState<ApiTaskType>('classification')
+  const [type, setType] = useState<ApiTaskType>(tabular ? 'row_label' : 'classification')
+  const [scale, setScale] = useState(emptyScale)
+  const types = tabular ? [...TABLE_TYPES, ...TEXT_TYPES] : TEXT_TYPES
+  const needsLabels = type !== 'qa' && type !== 'regression'
   const textColumn = column || (columns.includes('text') ? 'text' : (columns[0] ?? ''))
-  const valid = !!name.trim() && !!textColumn && (type === 'qa' || labelsValid(labels, type === 'ner' ? 1 : 2))
+  const valid = !!name.trim() && (isTabular(type) || !!textColumn) && (!needsLabels || labelsValid(labels, type === 'ner' ? 1 : 2)) && (type !== 'regression' || scaleValid(toScale(scale)))
 
   const submit = () =>
     create.mutate(
       {
-        name: name.trim(), type, textColumn,
-        labels: type === 'qa' ? [] : labels.map((l) => ({ name: l.name.trim(), description: l.description.trim(), kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples })),
+        name: name.trim(), type, textColumn: isTabular(type) ? undefined : textColumn, scale: type === 'regression' ? toScale(scale) : undefined,
+        labels: !needsLabels ? [] : labels.map((l) => ({ name: l.name.trim(), description: l.description.trim(), kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples })),
       },
-      { onSuccess: () => { setName(''); setColumn(''); setLabels([]); setType('classification'); onOpenChange(false) } },
+      { onSuccess: () => { setName(''); setColumn(''); setLabels([]); setScale(emptyScale); setType(tabular ? 'row_label' : 'classification'); onOpenChange(false) } },
     )
 
   return (
@@ -43,8 +49,8 @@ export function NewTaskDialog({ dataset, columns, open, onOpenChange }: { datase
         <div className="max-h-[55vh] space-y-4 overflow-y-auto pr-1">
           <div className="space-y-1.5">
             <Label>{t('datasets.annotation.api.type')}</Label>
-            <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label={t('datasets.annotation.api.type')}>
-              {TYPES.map((k) => (
+            <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label={t('datasets.annotation.api.type')}>
+              {types.map((k) => (
                 <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)}
                   className={cn('rounded-lg border p-2.5 text-left text-sm transition-colors hover:bg-muted/50', type === k && 'border-primary bg-muted/50')}>
                   <div className="font-medium">{t(`datasets.annotation.tasks.${k}.title`)}</div>
@@ -57,14 +63,14 @@ export function NewTaskDialog({ dataset, columns, open, onOpenChange }: { datase
             <Label htmlFor="nt-name">{t('datasets.annotation.name')}</Label>
             <Input id="nt-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          <div className="space-y-1.5">
+          {!isTabular(type) && <div className="space-y-1.5">
             <Label htmlFor="nt-column">{t('datasets.annotation.api.textColumn')}</Label>
             <select id="nt-column" value={textColumn} onChange={(e) => setColumn(e.target.value)} className="h-9 w-full rounded-md border bg-background px-3 text-sm">
               {columns.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
             <p className="text-xs text-muted-foreground">{t('datasets.annotation.api.textColumnHint')}</p>
-          </div>
-          {type === 'qa' ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : <LabelsEditor key={type} labels={labels} onChange={setLabels} showKind={type === 'ner'} min={type === 'ner' ? 1 : 2} />}
+          </div>}
+          {type === 'regression' ? <ScaleForm value={scale} onChange={setScale} /> : type === 'qa' ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : <LabelsEditor key={type} labels={labels} onChange={setLabels} showKind={type === 'ner'} min={type === 'ner' ? 1 : 2} />}
         </div>
         <ErrorNotice error={create.error} />
         <DialogFooter>

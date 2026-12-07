@@ -1,7 +1,10 @@
 import hashlib
+import json
+import math
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 
 from app.models import Annotation, AnnotationLabel, AnnotationSpan, AnnotationTask, Dataset, QaPair, QaSource
@@ -25,11 +28,18 @@ from app.services.errors import (
 from app.services.value_formats import matches
 
 # The kinds of task that can be made today: the others are known (the list of the interface) but come later.
-IMPLEMENTED = ("classification", "ner", "qa")
+IMPLEMENTED = ("classification", "ner", "qa", "row_label", "regression")
+# The tasks on a table: they read the whole row, not one column of text.
+TABULAR = ("row_label", "regression")
+TEXTUAL = ("classification", "ner", "qa")
 # Who may answer: the people who may edit, and the members given the role of annotator.
 ANNOTATORS = (*EDITORS, ANNOTATOR)
 MAX_LABELS = 200
 MAX_ROWS_PAGE = 100
+MAX_TABLE_PAGE = 200
+# Sorting reads a whole split: not beyond this many rows.
+MAX_SORT_ROWS = 20_000
+FILTERS = ("all", "todo", "done")
 MAX_SPANS = 500
 MAX_PAIRS = 50
 MAX_SOURCES = 20
@@ -48,6 +58,18 @@ class LabelInput:
     value_type: str = "text"
     formats: tuple[str, ...] = ()
     examples: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ScaleInput:
+    """The scale of a regression: the numbers an annotator may give, from `min` to `max`."""
+
+    min: float
+    max: float
+    step: float = 1
+    unit: str | None = None
+    min_label: str | None = None
+    max_label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -77,6 +99,8 @@ class AnswerBody:
     reason: str | None = None
     spans: list[SpanInput] | None = None
     pairs: list[PairInput] | None = None
+    # Regression: the number given.
+    value: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +145,7 @@ class RowToAnnotate:
     text: str
     # The answer of the person who asks, if there is one.
     mine: AnswerView | None
+    values: list[Any] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -129,6 +154,8 @@ class RowsToAnnotate:
     splits: list[str]
     total: int
     rows: list[RowToAnnotate]
+    # A table: the names of its columns (nothing for a text), and the cells of each row in `RowToAnnotate.values`.
+    columns: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -177,6 +204,43 @@ def _label_extras(kind: str, value_type: str, formats: Any, examples: Any) -> di
 
 def _plain(label: LabelInput) -> bool:
     return (label.kind, label.value_type, label.formats, label.examples) == (ENTITY, "text", (), ())
+
+
+def _missing(value: Any, nulls: set[str]) -> bool:
+    return value is None or str(value) in nulls
+
+
+def _sort_key(value: Any) -> tuple[int, float, str]:
+    """Numbers before text, each in its own order."""
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return (0, float(value), "")
+    return (1, 0.0, str(value).lower())
+
+
+def _scale_config(scale: ScaleInput) -> dict[str, Any]:
+    """The scale of a regression as the task keeps it. What is outside of it is refused when answering."""
+    numbers = (scale.min, scale.max, scale.step)
+    if not all(isinstance(n, int | float) and math.isfinite(n) for n in numbers):
+        raise InvalidTask("The scale is made of finite numbers")
+    if scale.min >= scale.max:
+        raise InvalidTask("The minimum of the scale is below its maximum")
+    if scale.step <= 0:
+        raise InvalidTask("The step of the scale is above zero")
+    return {
+        "min": scale.min,
+        "max": scale.max,
+        "step": scale.step,
+        "unit": _short(scale.unit),
+        "min_label": _short(scale.min_label),
+        "max_label": _short(scale.max_label),
+    }
+
+
+def _short(value: str | None) -> str | None:
+    cleaned = " ".join((value or "").split())
+    if len(cleaned) > 100:
+        raise InvalidTask("A unit or a name of an end of the scale has at most 100 characters")
+    return cleaned or None
 
 
 class AnnotationService:
@@ -260,8 +324,9 @@ class AnnotationService:
         *,
         task_name: str,
         type: str,
-        text_column: str,
+        text_column: str | None,
         labels: list[LabelInput],
+        scale: ScaleInput | None = None,
     ) -> TaskView:
         dataset = await self._access.get_editable(actor, owner, name)
         if type not in TASK_TYPES or type not in IMPLEMENTED:
@@ -271,14 +336,24 @@ class AnnotationService:
             raise TaskNameTaken
         if len(await self._annotations.tasks_of(dataset.id)) >= self._max_tasks:
             raise InvalidTask(f"A dataset has at most {self._max_tasks} tasks")
-        if text_column not in await self._text_columns(dataset):
+        columns = await self._text_columns(dataset)
+        if type in TEXTUAL and text_column not in columns:
             raise InvalidTask(f"The dataset has no column {text_column!r}")
+        if type in TABULAR and text_column is not None:
+            raise InvalidTask("A task on a table reads the whole row: it has no text column")
+        if scale is not None and type != "regression":
+            raise InvalidTask("Only a regression has a scale")
         cleaned = self._checked_labels(type, labels)
+        config: dict[str, Any] = {"text_column": text_column} if type in TEXTUAL else {}
+        if type == "regression":
+            if scale is None:
+                raise InvalidTask("A regression needs its scale")
+            config = _scale_config(scale)
         task = AnnotationTask(
             dataset_id=dataset.id,
             name=task_name,
             type=type,
-            config={"text_column": text_column},
+            config=config,
             created_by=actor.user_id,
             created_by_username=actor.username,
         )
@@ -297,8 +372,10 @@ class AnnotationService:
     def _checked_labels(type: str, labels: list[LabelInput]) -> list[tuple[LabelInput, dict[str, Any]]]:
         """The labels of a new task with what each one is given. Questions have none, and only an extraction of
         entities has kinds, types of value, formats and examples."""
-        if type == "qa" and labels:
-            raise InvalidTask("A task of questions and answers has no labels")
+        if type in ("qa", "regression") and labels:
+            raise InvalidTask("A task of this kind has no labels")
+        if type == "row_label" and not labels:
+            raise InvalidTask("A task of labels for the rows needs labels")
         if len(labels) > MAX_LABELS:
             raise InvalidTask(f"A task has at most {MAX_LABELS} labels")
         if type != "ner" and not all(_plain(label) for label in labels):
@@ -314,7 +391,9 @@ class AnnotationService:
             raise InvalidTask("Two labels have the same name")
         return cleaned
 
-    async def update(self, actor: Actor, task_id: uuid.UUID, *, name: str | None, status: str | None) -> TaskView:
+    async def update(
+        self, actor: Actor, task_id: uuid.UUID, *, name: str | None, status: str | None, scale: ScaleInput | None = None
+    ) -> TaskView:
         task, dataset = await self._editable(actor, task_id)
         if name is not None:
             name = _clean(name, "task")
@@ -325,6 +404,11 @@ class AnnotationService:
             if status not in (OPEN, CLOSED):
                 raise InvalidTask("A task is open or closed")
             task.status = status
+        if scale is not None:
+            # The values already given stay as they are, even outside of the new scale.
+            if task.type != "regression":
+                raise InvalidTask("Only a regression has a scale")
+            task.config = _scale_config(scale)
         await self._annotations.commit()
         return await self._view(task, dataset, await self._access.role(actor, dataset))
 
@@ -412,9 +496,26 @@ class AnnotationService:
     # ---- rows and answers
 
     async def rows(
-        self, actor: Actor, task_id: uuid.UUID, *, split: str | None, offset: int, limit: int
+        self,
+        actor: Actor,
+        task_id: uuid.UUID,
+        *,
+        split: str | None,
+        offset: int,
+        limit: int,
+        filter: str = "all",
+        sort: str | None = None,
+        descending: bool = False,
     ) -> RowsToAnnotate:
+        """A window of the rows of a split, each with my answer. A table can be filtered (the rows I answered, or not
+        yet) and sorted by a column; the other tasks read a text and are not."""
         task, dataset, _ = await self._load(actor, task_id)
+        if filter not in FILTERS:
+            raise InvalidTask(f"The filter is one of: {', '.join(FILTERS)}")
+        if task.type in TABULAR:
+            return await self._table_rows(actor, task, dataset, split, offset, limit, filter, sort, descending)
+        if filter != "all" or sort:
+            raise InvalidTask("Only the rows of a table can be filtered and sorted")
         page = await self._reading.rows(
             actor,
             dataset.owner,
@@ -426,19 +527,127 @@ class AnnotationService:
             query=None,
         )
         column = self._column_index(task, [c.name for c in page.columns])
-        mine = await self._annotations.mine_in(task.id, actor.user_id, page.split, offset, offset + len(page.rows))
-        ids = [a.id for a in mine.values()]
-        spans = await self._annotations.spans_of(ids)
-        pairs = await self._annotations.pairs_of(ids)
-        views = {
-            i: AnswerView(a, spans.get(a.id, []), [PairView(p, s) for p, s in pairs.get(a.id, [])], [])
-            for i, a in mine.items()
-        }
+        views = await self._views(
+            await self._annotations.mine_in(task.id, actor.user_id, page.split, offset, offset + len(page.rows))
+        )
         rows = [
             RowToAnnotate(page.split, offset + i, str(row[column] or ""), views.get(offset + i))
             for i, row in enumerate(page.rows)
         ]
         return RowsToAnnotate(page.split, page.splits, page.total, rows)
+
+    async def _views(self, mine: dict[int, Annotation]) -> dict[int, AnswerView]:
+        ids = [a.id for a in mine.values()]
+        spans = await self._annotations.spans_of(ids)
+        pairs = await self._annotations.pairs_of(ids)
+        return {
+            i: AnswerView(a, spans.get(a.id, []), [PairView(p, s) for p, s in pairs.get(a.id, [])], [])
+            for i, a in mine.items()
+        }
+
+    async def _read(self, actor: Actor, dataset: Dataset, split: str | None, offset: int, limit: int):  # noqa: ANN202
+        return await self._reading.rows(
+            actor, dataset.owner, dataset.name, split=split, number=None, offset=offset, limit=limit, query=None
+        )
+
+    async def _table_rows(
+        self,
+        actor: Actor,
+        task: AnnotationTask,
+        dataset: Dataset,
+        split: str | None,
+        offset: int,
+        limit: int,
+        filter: str,
+        sort: str | None,
+        descending: bool,
+    ) -> RowsToAnnotate:
+        limit = min(limit, MAX_TABLE_PAGE)
+        plain = filter == "all" and not sort
+        page = await self._read(actor, dataset, split, offset if plain else 0, limit if plain else 1)
+        if not page.splits:
+            return RowsToAnnotate("", [], 0, [])
+        names = [c.name for c in page.columns]
+        picked: list[tuple[int, list[Any]]]
+        if plain:
+            picked, count = [(offset + i, row) for i, row in enumerate(page.rows)], page.total
+        else:
+            done = await self._annotations.submitted_rows(task.id, actor.user_id, page.split)
+            version = await self._versions.latest(dataset.id)
+            nulls = set(version.null_tokens) if version else set()
+            picked, count = await self._filtered(
+                actor, dataset, page.split, names, page.total, done, nulls, offset, limit, filter, sort, descending
+            )
+        views = await self._views(
+            await self._annotations.mine_at(task.id, actor.user_id, page.split, [i for i, _ in picked])
+        )
+        rows = [RowToAnnotate(page.split, i, "", views.get(i), row) for i, row in picked]
+        return RowsToAnnotate(page.split, page.splits, count, rows, names)
+
+    async def _filtered(
+        self,
+        actor: Actor,
+        dataset: Dataset,
+        split: str,
+        names: list[str],
+        total: int,
+        done: list[int],
+        nulls: set[str],
+        offset: int,
+        limit: int,
+        filter: str,
+        sort: str | None,
+        descending: bool,
+    ) -> tuple[list[tuple[int, list[Any]]], int]:
+        """The window asked for among the rows that pass the filter, in the order asked, and how many pass it."""
+        answered = set(done)
+        if sort:
+            if sort not in names:
+                raise InvalidTask(f"The dataset has no column {sort!r}")
+            if total > MAX_SORT_ROWS:
+                raise InvalidTask(f"A split of more than {MAX_SORT_ROWS} rows cannot be sorted")
+            column = names.index(sort)
+            every: list[tuple[int, list[Any]]] = []
+            while len(every) < total:
+                chunk = await self._read(actor, dataset, split, len(every), MAX_TABLE_PAGE)
+                if not chunk.rows:
+                    break
+                first = len(every)
+                every.extend((first + i, row) for i, row in enumerate(chunk.rows))
+            kept = [r for r in every if filter == "all" or (r[0] in answered) == (filter == "done")]
+            # The missing values come last, whichever way the column is sorted.
+            present = [r for r in kept if not _missing(r[1][column], nulls)]
+            absent = [r for r in kept if _missing(r[1][column], nulls)]
+            present.sort(key=lambda r: _sort_key(r[1][column]), reverse=descending)
+            ordered = present + absent
+            return ordered[offset : offset + limit], len(ordered)
+        if filter == "done":
+            wanted = done[offset : offset + limit]
+            found: list[tuple[int, list[Any]]] = []
+            start = 0
+            while start < len(wanted):
+                end = start
+                while end + 1 < len(wanted) and wanted[end + 1] == wanted[end] + 1:
+                    end += 1
+                chunk = await self._read(actor, dataset, split, wanted[start], end - start + 1)
+                found.extend(zip(wanted[start : end + 1], chunk.rows, strict=False))
+                start = end + 1
+            return found, len(done)
+        # What is left to do: the row where the `offset`th of them stands, then the rows nobody answered.
+        first = offset
+        for index in done:
+            if index > first:
+                break
+            first += 1
+        todo: list[tuple[int, list[Any]]] = []
+        position = first
+        while len(todo) < limit and position < total:
+            chunk = await self._read(actor, dataset, split, position, limit)
+            if not chunk.rows:
+                break
+            todo.extend((position + i, r) for i, r in enumerate(chunk.rows) if position + i not in answered)
+            position += len(chunk.rows)
+        return todo[:limit], total - len(done)
 
     @staticmethod
     def _column_index(task: AnnotationTask, columns: list[str]) -> int:
@@ -459,6 +668,21 @@ class AnnotationService:
         version = await self._versions.latest(dataset.id)
         return str(text or ""), version.number if version else 0
 
+    async def _row_of(
+        self, actor: Actor, dataset: Dataset, split: str, row: int
+    ) -> tuple[list[str], list[Any], int, str | None]:
+        """A whole row of a table: its columns, its cells, the version number, and its key if the dataset has one."""
+        page = await self._read(actor, dataset, split, row, 1)
+        if page.split != split or not page.rows:
+            raise RowNotFound
+        names = [c.name for c in page.columns]
+        version = await self._versions.latest(dataset.id)
+        key = None
+        if version is not None:
+            keys = [c.name for c in await self._versions.columns(version.id) if c.is_row_key and c.name in names]
+            key = None if not keys else str(page.rows[0][names.index(keys[0])])
+        return names, page.rows[0], version.number if version else 0, key
+
     async def answer(
         self, actor: Actor, task_id: uuid.UUID, split: str, row_index: int, *, body: AnswerBody, status: str
     ) -> AnswerView:
@@ -473,12 +697,20 @@ class AnnotationService:
         if status not in (DRAFT, SUBMITTED):
             raise InvalidTask("An answer is a draft or submitted")
         labels = {label.id: label for label in await self._annotations.labels(task.id)}
-        text, number = await self._text_of(actor, task, dataset, split, row_index)
+        row_key: str | None = None
+        if task.type in TABULAR:
+            _, cells, number, row_key = await self._row_of(actor, dataset, split, row_index)
+            text = json.dumps(cells, ensure_ascii=False, default=str)  # what is fingerprinted: the whole row
+        else:
+            text, number = await self._text_of(actor, task, dataset, split, row_index)
         label_id: uuid.UUID | None = None
+        value: Decimal | None = None
         spans: list[AnnotationSpan] = []
         pairs: list[tuple[QaPair, list[QaSource]]] = []
         warnings: list[ValueWarning] = []
-        if task.type == "classification":
+        if task.type != "regression" and body.value is not None:
+            raise InvalidTask("Only a regression is answered with a number")
+        if task.type in ("classification", "row_label"):
             if body.spans is not None or body.pairs is not None:
                 raise InvalidTask("A classification is answered with a label")
             if body.label_id is not None:
@@ -495,6 +727,10 @@ class AnnotationService:
             if body.label_id is not None or body.spans is not None:
                 raise InvalidTask("Questions are answered with pairs")
             pairs = self._pairs(body.pairs or [], text)
+        elif task.type == "regression":
+            if body.label_id is not None or body.spans is not None or body.pairs is not None:
+                raise InvalidTask("A regression is answered with a number")
+            value = self._checked_value(task, body.value, status)
         annotation = await self._annotations.put(
             {
                 "task_id": task.id,
@@ -508,11 +744,28 @@ class AnnotationService:
                 "source": HUMAN,
                 "label_id": label_id,
                 "reason": (body.reason or "").strip() or None,
+                "value": value,
+                "row_key": row_key,
             }
         )
         await self._annotations.replace_content(annotation.id, spans, pairs)
         await self._annotations.commit()
         return AnswerView(annotation, spans, [PairView(p, s) for p, s in pairs], warnings)
+
+    @staticmethod
+    def _checked_value(task: AnnotationTask, given: Decimal | None, status: str) -> Decimal | None:
+        """The number of a regression: within the scale of the task, rounded to six decimals. Not a multiple of the step
+        is fine: the field is free."""
+        if given is None:
+            if status == SUBMITTED:
+                raise InvalidTask("A submitted answer needs a number")
+            return None
+        if not given.is_finite():
+            raise InvalidTask("The number must be finite")
+        low, high = task.config["min"], task.config["max"]
+        if not low <= given <= high:
+            raise InvalidTask(f"The number lies within the scale: {low} to {high}")
+        return round(given, 6)
 
     @staticmethod
     def _range(start: int, end: int, text: str) -> tuple[int, int]:

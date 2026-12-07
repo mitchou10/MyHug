@@ -2,6 +2,7 @@ from app.models.access_token import AccessToken
 from app.models.annotation import Annotation, AnnotationLabel, AnnotationSpan, AnnotationTask, QaPair, QaSource
 from app.models.base import Base
 from app.models.dataset import Dataset
+from app.models.dataset_column import DatasetColumn
 from app.models.dataset_derivative import DatasetFileDerivative
 from app.models.dataset_member import DatasetLike, DatasetMember
 from app.models.dataset_upload import DatasetUpload, DatasetUploadFile
@@ -28,6 +29,7 @@ __all__ = [
     "AnnotationTask",
     "Base",
     "Dataset",
+    "DatasetColumn",
     "DatasetFile",
     "DatasetFileDerivative",
     "DatasetLike",

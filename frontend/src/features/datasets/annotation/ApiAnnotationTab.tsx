@@ -34,6 +34,7 @@ function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; o
           <p className="mt-1 text-xs text-muted-foreground">{t('datasets.annotation.api.mine', { done: formatCount(mine), total: formatCount(total) })}</p>
         </div>
         {task.status === 'closed' && <Badge variant="outline"><Lock className="size-3" />{t('datasets.annotation.api.status.closed')}</Badge>}
+        {task.scale && <p className="text-xs text-muted-foreground">{t('datasets.annotation.api.scaleOf', { min: task.scale.min, max: task.scale.max, unit: task.scale.unit ?? '' })}</p>}
         <div className="flex flex-wrap gap-1">{task.labels.map((l) => <Badge key={l.id} variant="outline" title={l.description}>{l.name}</Badge>)}</div>
         <div className="flex gap-2">
           <Button size="sm" className="flex-1" render={<Link to={`/datasets/${address}/annotate/${task.id}`} />}>{t('datasets.annotation.start')}</Button>
@@ -68,7 +69,7 @@ export function ApiAnnotationTab({ dataset: d }: { dataset: Dataset }) {
         {tasks.data?.map((task) => <TaskCard key={task.id} task={task} address={address} onEdit={() => setEditing(task.id)} />)}
       </div>
       {edited && <EditTaskDialog key={edited.id} task={edited} open onOpenChange={(o) => !o && setEditing(null)} />}
-      <NewTaskDialog dataset={address} columns={d.columns} open={open} onOpenChange={setOpen} />
+      <NewTaskDialog dataset={address} columns={d.columns} tabular={d.modality === 'tabular'} open={open} onOpenChange={setOpen} />
     </div>
   )
 }

@@ -1,9 +1,9 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 
-from app.models import Dataset, DatasetFile, DatasetVersion
+from app.models import Dataset, DatasetColumn, DatasetFile, DatasetVersion
 from app.models.dataset_version import FAILED, PENDING, PROCESSING
 from app.repositories.base import Repository
 
@@ -45,6 +45,20 @@ class DatasetVersionRepository(Repository):
             select(DatasetFile).where(DatasetFile.version_id == version_id).order_by(DatasetFile.path)
         )
         return list(result.scalars())
+
+    async def columns(self, version_id: uuid.UUID) -> list[DatasetColumn]:
+        result = await self._db.execute(
+            select(DatasetColumn).where(DatasetColumn.version_id == version_id).order_by(DatasetColumn.position)
+        )
+        return list(result.scalars())
+
+    async def set_columns(self, version_id: uuid.UUID, found: list[dict]) -> None:
+        """The columns of a version as the files say it: their names and physical types, in order."""
+        await self._db.execute(delete(DatasetColumn).where(DatasetColumn.version_id == version_id))
+        for position, column in enumerate(found):
+            self._db.add(
+                DatasetColumn(version_id=version_id, position=position, name=column["name"], dtype=column["dtype"])
+            )
 
     async def file(self, version_id: uuid.UUID, path: str) -> DatasetFile | None:
         result = await self._db.execute(

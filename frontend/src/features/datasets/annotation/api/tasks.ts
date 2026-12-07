@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import type { ValueType } from '../format'
+import type { Scale } from '../store'
 import { toAnswer, toProgress, toRows, toTask } from './mappers'
 import type { ApiAnswer, ApiLabel, ApiProgress, ApiRange, ApiRows, ApiTask, ApiTaskType } from './types'
 import type { WireAnswer, WireProgress, WireRows, WireTask } from './wire'
@@ -55,13 +56,16 @@ const labelBody = (type: ApiTaskType, l: LabelWrite) => ({
   ...(type === 'ner' ? { kind: l.kind ?? 'entity', value_type: l.valueType ?? 'text', formats: l.formats ?? [], examples: l.examples ?? [] } : {}),
 })
 
-export interface NewTask { name: string; type: ApiTaskType; textColumn: string; labels: LabelWrite[] }
+/** The scale as the server takes it (snake_case). */
+const scaleBody = (s: Scale) => ({ min: s.min, max: s.max, step: s.step, unit: s.unit ?? null, min_label: s.minLabel ?? null, max_label: s.maxLabel ?? null })
+
+export interface NewTask { name: string; type: ApiTaskType; textColumn?: string; labels: LabelWrite[]; scale?: Scale }
 
 export function useCreateTask(dataset: string) {
   const refresh = useRefresh()
   return useMutation({
     mutationFn: async (input: NewTask): Promise<ApiTask> =>
-      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: input.type, text_column: input.textColumn, labels: input.labels.map((l) => labelBody(input.type, l)) } })),
+      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: input.type, ...(input.textColumn ? { text_column: input.textColumn } : {}), labels: input.labels.map((l) => labelBody(input.type, l)), ...(input.scale ? { scale: scaleBody(input.scale) } : {}) } })),
     onSuccess: refresh,
   })
 }
@@ -69,7 +73,7 @@ export function useCreateTask(dataset: string) {
 export function useUpdateTask(task: ApiTask) {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: async (patch: { name?: string; status?: 'open' | 'closed' }): Promise<ApiTask> => toTask(await api<WireTask>(one(task.id), { method: 'PATCH', json: patch })),
+    mutationFn: async ({ scale, ...patch }: { name?: string; status?: 'open' | 'closed'; scale?: Scale }): Promise<ApiTask> => toTask(await api<WireTask>(one(task.id), { method: 'PATCH', json: { ...patch, ...(scale ? { scale: scaleBody(scale) } : {}) } })),
     onSuccess: refresh,
   })
 }
@@ -102,13 +106,19 @@ export function useDeleteLabel(task: ApiTask) {
 
 export const ROWS_PER_PAGE = 20
 
+/** What a table is asked for besides its window: the rows I answered or not yet, and a column to sort by. */
+export interface TableView { filter: 'all' | 'todo' | 'done'; sort: string | null; descending: boolean }
+export const plainView: TableView = { filter: 'all', sort: null, descending: false }
+
 /** A page of the rows of a task, each with my answer. `split` empty: the one the server picks. */
-export function useTaskRows(id: string, split: string | null, offset: number) {
+export function useTaskRows(id: string, split: string | null, offset: number, view: TableView = plainView, limit = ROWS_PER_PAGE) {
   return useQuery({
-    queryKey: keys.rows(id, split, offset),
+    queryKey: [...keys.rows(id, split, offset), view, limit],
     queryFn: async (): Promise<ApiRows> => {
-      const params = new URLSearchParams({ offset: String(offset), limit: String(ROWS_PER_PAGE) })
+      const params = new URLSearchParams({ offset: String(offset), limit: String(limit) })
       if (split) params.set('split', split)
+      if (view.filter !== 'all') params.set('filter', view.filter)
+      if (view.sort) { params.set('sort', view.sort); if (view.descending) params.set('descending', 'true') }
       return toRows(await api<WireRows>(`${one(id)}/rows?${params}`))
     },
     placeholderData: (previous) => previous,
@@ -132,13 +142,16 @@ export interface AnswerInput {
   rowIndex: number
   labelId?: string | null
   reason?: string | null
+  /** A regression: the number, or null for none. */
+  value?: number | null
   spans?: SpanDraft[]
   pairs?: PairDraft[]
   status?: 'draft' | 'submitted'
 }
 
-const answerBody = ({ labelId, reason, spans, pairs, status = 'submitted' }: AnswerInput) => ({
+const answerBody = ({ labelId, reason, value, spans, pairs, status = 'submitted' }: AnswerInput) => ({
   status,
+  ...(value !== undefined ? { value } : {}),
   ...(labelId !== undefined ? { label_id: labelId } : {}),
   ...(reason !== undefined ? { reason } : {}),
   ...(spans ? { spans: spans.map((s) => ({ label_id: s.labelId, start: s.start, end: s.end, value: s.value, reason: s.reason })) } : {}),
@@ -163,7 +176,7 @@ export function useDeleteAnswer(taskId: string) {
   })
 }
 
-export interface TaskEdit { name: string; status: 'open' | 'closed'; labels: ({ id: string } & LabelWrite)[] }
+export interface TaskEdit { name: string; status: 'open' | 'closed'; scale?: Scale; labels: ({ id: string } & LabelWrite)[] }
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 const unchanged = (old: ApiLabel, l: LabelWrite) =>
@@ -177,7 +190,8 @@ export function useSaveTask(task: ApiTask) {
   const refresh = useRefresh()
   return useMutation({
     mutationFn: async (edit: TaskEdit): Promise<ApiTask> => {
-      if (edit.name !== task.name || edit.status !== task.status) await api(one(task.id), { method: 'PATCH', json: { name: edit.name, status: edit.status } })
+      const scaleChanged = !!edit.scale && JSON.stringify(scaleBody(edit.scale)) !== JSON.stringify(task.scale && scaleBody(task.scale))
+      if (edit.name !== task.name || edit.status !== task.status || scaleChanged) await api(one(task.id), { method: 'PATCH', json: { name: edit.name, status: edit.status, ...(scaleChanged ? { scale: scaleBody(edit.scale!) } : {}) } })
       const known = new Map(task.labels.map((l) => [l.id, l]))
       for (const old of task.labels) if (!edit.labels.some((l) => l.id === old.id)) await api(`${one(task.id)}/labels/${encodeURIComponent(old.id)}`, { method: 'DELETE' })
       for (const label of edit.labels) {

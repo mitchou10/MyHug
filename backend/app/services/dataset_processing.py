@@ -88,7 +88,7 @@ class DatasetProcessing:
         files = await self._versions.files(version.id)
         wanted = [f for f in files if self._needs_fingerprint(f) or self._needs_rows(f)]
         if not wanted:  # everything was read in an earlier version
-            self._summarize(version, files)
+            await self._summarize(version, files)
             await self._finish(version, READY, None, set())
             return None
         return [
@@ -116,7 +116,7 @@ class DatasetProcessing:
         except (UnreadableDataFile, FingerprintMismatch) as error:
             logger.warning("Dataset version %s cannot be read: %s", version.id, error)
             return await self._finish(version, FAILED, str(error), obsolete)
-        self._summarize(version, files)
+        await self._summarize(version, files)
         return await self._finish(version, READY, None, obsolete)
 
     async def fail(self, version_id: uuid.UUID, error: str) -> DatasetVersion:
@@ -211,14 +211,15 @@ class DatasetProcessing:
             await self._versions.repoint(file.storage_key, twin.storage_key)
             file.storage_key = twin.storage_key
 
-    @staticmethod
-    def _summarize(version: DatasetVersion, files: list[DatasetFile]) -> None:
+    async def _summarize(self, version: DatasetVersion, files: list[DatasetFile]) -> None:
         """What the version holds: the rows of its data files, or else how many images, sounds and videos."""
         data = sorted((f for f in files if f.split is not None), key=lambda f: (_order(f.split), f.path))
         count = sum(f.rows or 0 for f in data) if data else sum(1 for f in files if f.content_type.startswith(MEDIA))
         version.rows = count
         # The preview shows the columns of the first file of the first part.
         version.columns = data[0].columns if data else []
+        # The same columns as rows of a table, where someone who can edit the dataset says what each one should hold.
+        await self._versions.set_columns(version.id, version.columns)
 
 
 def _order(split: str | None) -> int:

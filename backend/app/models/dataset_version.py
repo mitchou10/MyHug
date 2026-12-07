@@ -25,6 +25,8 @@ from app.models.base import Base
 # columns and the parts, then it is `ready`. The API never reads the content of a file to answer a request that writes.
 PENDING, PROCESSING, READY, FAILED = "pending", "processing", "ready", "failed"
 STATUSES = (PENDING, PROCESSING, READY, FAILED)
+NULL_TOKENS = ("", "null", "NaN", "n/a")
+NULL_DEFAULT = '\'["", "null", "NaN", "n/a"]\'::jsonb'
 
 
 class DatasetVersion(Base):
@@ -54,6 +56,10 @@ class DatasetVersion(Base):
     size_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     # What the preview shows as columns: [{"name": "text", "dtype": "string"}], read from the first data file.
     columns: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
+    # What counts as a missing value in a table. The cells are kept as they are in the files and read with this rule.
+    null_tokens: Mapped[list[str]] = mapped_column(
+        JSONB, default=lambda: list(NULL_TOKENS), server_default=text(NULL_DEFAULT)
+    )
     message: Mapped[str] = mapped_column(Text, default="", server_default="")
     created_by: Mapped[str] = mapped_column(String(255))
     created_by_username: Mapped[str] = mapped_column(String(255))

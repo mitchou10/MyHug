@@ -304,3 +304,24 @@ questions-réponses (`qa`), décrites en fin de section.
   renvoyée dans `warnings` (avertissement, pas une erreur).
 - **Avancement** : `by_label` compte, pour `ner`, les réponses qui ont au moins un passage de ce label.
 - Le frontend travaille en indices de mots et convertit en caractères à la frontière (`passages.ts`).
+
+### Tableaux : schéma, lignes par fenêtre, `row_label` et `regression` (issue #86)
+
+- **Schéma** : `dataset_columns` (une ligne par colonne de la version) est remplie par le worker en même temps que
+  `dataset_versions.columns`, et par la migration pour les versions déjà là. `GET/PUT /api/datasets/{owner}/{name}/schema`
+  lit et édite la dernière version : seules les colonnes nommées changent (`value_type`, `formats`, `unit`,
+  `description`, `role`, `is_row_key`), le nom et le `dtype` restent ceux des fichiers. Au plus une colonne clé.
+  `dataset_versions.null_tokens` (par défaut `['', 'null', 'NaN', 'n/a']`) se change par le même `PUT`.
+- **Tâches** : `row_label` (des labels, pas de colonne de texte) et `regression` (pas de labels, `scale` = `min`, `max`,
+  `step`, `unit`, `min_label`, `max_label`, rangés à plat dans `config`). `PATCH` change l'échelle : les valeurs déjà
+  données restent, même hors de la nouvelle échelle.
+- **Réponses** : `row_label` réutilise `label_id` et `reason` ; `regression` écrit `annotations.value` (`NUMERIC(20, 6)`),
+  refusée hors de `[min, max]` (422), arrondie à 6 décimales, sans exiger un multiple du pas. Si le dataset a une colonne
+  clé, `annotations.row_key` garde la clé de la ligne ; l'empreinte `text_sha256` est celle de la ligne entière.
+- **Lignes** : `GET /api/tasks/{id}/rows` renvoie, pour un tableau, `columns` et les `values` de chaque ligne, par
+  fenêtres de 200 lignes au plus. `filter` (`all`, `todo`, `done`: mes réponses envoyées, un brouillon ne compte pas) et
+  `sort` + `descending` (valeurs absentes en dernier, nombres avant texte). Sans tri, on lit seulement la fenêtre ;
+  avec un tri, le split est lu en entier, donc refusé au-delà de 20 000 lignes (DuckDB viendra pour les gros fichiers).
+- Le frontend remplace la grille simulée par `TableWorkspace` pour ces deux types ; `cell_review` et `column_schema`
+  restent à faire.
+

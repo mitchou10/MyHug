@@ -745,7 +745,23 @@
         "passages": "Passages",
         "removePassage": "Retirer ce passage",
         "removePair": "Retirer la question {{n}}",
-        "removeSource": "Retirer cette source"
+        "removeSource": "Retirer cette source",
+        "scaleOf": "De {{min}} à {{max}} {{unit}}",
+        "table": {
+          "labelOf": "Label de la ligne {{n}}",
+          "noLabel": "— aucun label —",
+          "valueOf": "Valeur de la ligne {{n}}",
+          "show": "Afficher",
+          "filter": {
+            "all": "Toutes les lignes",
+            "todo": "À faire",
+            "done": "Faites"
+          },
+          "noneHere": "Aucune ligne ici.",
+          "sortBy": "Trier par {{column}}",
+          "answer": "Ma réponse",
+          "range": "Lignes {{from}}–{{to}} sur {{total}}"
+        }
       },
       "labelsHintOne": "1 label minimum, chacun avec un nom différent."
     },

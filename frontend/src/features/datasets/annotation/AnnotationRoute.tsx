@@ -6,6 +6,8 @@ import { useDatasetOrDemo } from '../api/datasets'
 import { useTask } from './api/tasks'
 import { ClassificationWorkspace } from './ClassificationWorkspace'
 import { ExtractionWorkspace } from './ExtractionWorkspace'
+import { TableWorkspace } from './TableWorkspace'
+import { isTabular } from './api/types'
 import { AnnotationWorkspace } from './AnnotationWorkspace'
 import { AudioWorkspace } from './AudioWorkspace'
 import { VideoWorkspace } from './VideoWorkspace'
@@ -25,9 +27,11 @@ export function AnnotationRoute() {
   if (found.isLoading || (d?.fromApi && apiTask.isPending)) return <Container className="max-w-4xl py-6"><Skeleton className="h-64 rounded-xl" /></Container>
   // A task of the API (classification, entities or questions on a text): it reads and writes the server. The other kinds still run on the simulation.
   if (d?.fromApi && apiTask.data) {
-    return apiTask.data.type === 'classification'
-      ? <ClassificationWorkspace owner={d.owner} name={d.name} task={apiTask.data} />
-      : <ExtractionWorkspace owner={d.owner} name={d.name} task={apiTask.data} />
+    const task = apiTask.data
+    if (isTabular(task.type)) return <TableWorkspace owner={d.owner} name={d.name} task={task} />
+    return task.type === 'classification'
+      ? <ClassificationWorkspace owner={d.owner} name={d.name} task={task} />
+      : <ExtractionWorkspace owner={d.owner} name={d.name} task={task} />
   }
   if (!d || !project) return <NotFoundPage />
   if (d.modality === 'timeseries') return <TimeSeriesWorkspace dataset={d} project={project} />
