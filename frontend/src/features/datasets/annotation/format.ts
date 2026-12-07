@@ -26,7 +26,7 @@ export function formatToRegex(format: string, type: ValueType = 'text'): RegExp 
 }
 
 /** True when the value matches at least one of the formats of the label (or when it has none). */
-export const matchesFormat = (value: string, l: LabelDef) => !l.formats?.length || l.formats.some((f) => formatToRegex(f, l.valueType).test(value.trim()))
+export const matchesFormat = (value: string, l: { formats?: string[]; valueType?: ValueType }) => !l.formats?.length || l.formats.some((f) => formatToRegex(f, l.valueType).test(value.trim()))
 
 /** Whether the annotator is asked for a normalized value next to the selected text. */
 export const needsValue = (l?: LabelDef) => !!l && (!!l.formats?.length || (l.valueType ?? 'text') !== 'text')

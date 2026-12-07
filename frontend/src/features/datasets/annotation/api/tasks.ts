@@ -107,7 +107,7 @@ export function useDeleteLabel(task: ApiTask) {
 export const ROWS_PER_PAGE = 20
 
 /** What a table is asked for besides its window: the rows I answered or not yet, and a column to sort by. */
-export interface TableView { filter: 'all' | 'todo' | 'done'; sort: string | null; descending: boolean }
+export interface TableView { filter: 'all' | 'todo' | 'done' | 'flagged'; sort: string | null; descending: boolean }
 export const plainView: TableView = { filter: 'all', sort: null, descending: false }
 
 /** A page of the rows of a task, each with my answer. `split` empty: the one the server picks. */
@@ -137,6 +137,8 @@ const answerAddress = (id: string, split: string, rowIndex: number) => `${one(id
 /** What I say about a row: a label (classification), the passages (extraction) or the pairs (questions), in characters. Only what is given is sent. */
 export interface SpanDraft extends ApiRange { labelId: string; value: string | null; reason: string | null }
 export interface PairDraft { question: string; answer: string; answerSpan: ApiRange | null; sources: ApiRange[]; reason: string | null }
+/** A cell flagged in a row, found by the name of its column. */
+export interface CellDraft { column: string; issueLabelId: string; correctedValue: string | null; reason: string | null }
 export interface AnswerInput {
   split: string
   rowIndex: number
@@ -146,15 +148,17 @@ export interface AnswerInput {
   value?: number | null
   spans?: SpanDraft[]
   pairs?: PairDraft[]
+  cells?: CellDraft[]
   status?: 'draft' | 'submitted'
 }
 
-const answerBody = ({ labelId, reason, value, spans, pairs, status = 'submitted' }: AnswerInput) => ({
+const answerBody = ({ labelId, reason, value, spans, pairs, cells, status = 'submitted' }: AnswerInput) => ({
   status,
   ...(value !== undefined ? { value } : {}),
   ...(labelId !== undefined ? { label_id: labelId } : {}),
   ...(reason !== undefined ? { reason } : {}),
   ...(spans ? { spans: spans.map((s) => ({ label_id: s.labelId, start: s.start, end: s.end, value: s.value, reason: s.reason })) } : {}),
+  ...(cells ? { cells: cells.map((c) => ({ column: c.column, issue_label_id: c.issueLabelId, corrected_value: c.correctedValue, reason: c.reason })) } : {}),
   ...(pairs ? { pairs: pairs.map((p) => ({ question: p.question, answer: p.answer, answer_span: p.answerSpan, sources: p.sources.map(({ start, end }) => ({ start, end })), reason: p.reason })) } : {}),
 })
 

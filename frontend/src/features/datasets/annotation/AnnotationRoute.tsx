@@ -6,8 +6,9 @@ import { useDatasetOrDemo } from '../api/datasets'
 import { useTask } from './api/tasks'
 import { ClassificationWorkspace } from './ClassificationWorkspace'
 import { ExtractionWorkspace } from './ExtractionWorkspace'
+import { ColumnsWorkspace } from './ColumnsWorkspace'
 import { TableWorkspace } from './TableWorkspace'
-import { isTabular } from './api/types'
+import { isColumnar, isTabular } from './api/types'
 import { AnnotationWorkspace } from './AnnotationWorkspace'
 import { AudioWorkspace } from './AudioWorkspace'
 import { VideoWorkspace } from './VideoWorkspace'
@@ -28,6 +29,7 @@ export function AnnotationRoute() {
   // A task of the API (classification, entities or questions on a text): it reads and writes the server. The other kinds still run on the simulation.
   if (d?.fromApi && apiTask.data) {
     const task = apiTask.data
+    if (isColumnar(task.type)) return <ColumnsWorkspace owner={d.owner} name={d.name} task={task} />
     if (isTabular(task.type)) return <TableWorkspace owner={d.owner} name={d.name} task={task} />
     return task.type === 'classification'
       ? <ClassificationWorkspace owner={d.owner} name={d.name} task={task} />

@@ -1,5 +1,14 @@
 from app.models.access_token import AccessToken
-from app.models.annotation import Annotation, AnnotationLabel, AnnotationSpan, AnnotationTask, QaPair, QaSource
+from app.models.annotation import (
+    Annotation,
+    AnnotationCell,
+    AnnotationLabel,
+    AnnotationSpan,
+    AnnotationTask,
+    ColumnAnnotation,
+    QaPair,
+    QaSource,
+)
 from app.models.base import Base
 from app.models.dataset import Dataset
 from app.models.dataset_column import DatasetColumn
@@ -24,10 +33,12 @@ from app.models.user_profile import UserProfile
 __all__ = [
     "AccessToken",
     "Annotation",
+    "AnnotationCell",
     "AnnotationLabel",
     "AnnotationSpan",
     "AnnotationTask",
     "Base",
+    "ColumnAnnotation",
     "Dataset",
     "DatasetColumn",
     "DatasetFile",

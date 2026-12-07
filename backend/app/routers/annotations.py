@@ -117,7 +117,8 @@ async def list_rows(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 20,
     filter: Annotated[
-        Literal["all", "todo", "done"], Query(description="A table only: the rows I answered, or not yet")
+        Literal["all", "todo", "done", "flagged"],
+        Query(description="A table only: the rows I answered, or not yet; `flagged`: where I flagged a cell"),
     ] = "all",
     sort: Annotated[str | None, Query(max_length=255, description="A table only: the column to sort by")] = None,
     descending: Annotated[bool, Query()] = False,
@@ -146,6 +147,7 @@ async def put_answer(
         reason=data.reason,
         spans=AnswerOut.span_inputs(data.spans),
         pairs=AnswerOut.pair_inputs(data.pairs),
+        cells=AnswerOut.cell_inputs(data.cells),
         value=Decimal(str(data.value)) if data.value is not None else None,
     )
     view = await service.answer(actor, task_id, split, row_index, body=body, status=data.status)

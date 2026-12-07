@@ -755,12 +755,48 @@
           "filter": {
             "all": "All rows",
             "todo": "To do",
-            "done": "Done"
+            "done": "Done",
+            "flagged": "Flagged"
           },
           "noneHere": "No row here.",
           "sortBy": "Sort by {{column}}",
           "answer": "My answer",
-          "range": "Rows {{from}}–{{to}} of {{total}}"
+          "range": "Rows {{from}}–{{to}} of {{total}}",
+          "review": "Review",
+          "reviewOf": "Review of row {{n}}",
+          "reviewHint": "For each cell with a problem, say which one, and what it should be. The cells without a problem are left alone.",
+          "noProblem": "No problem",
+          "problemWith": "Problem with {{column}}",
+          "correctedOf": "Corrected value of {{column}}",
+          "corrected": "Corrected value",
+          "reasonFor": "Reason for {{column}}",
+          "now": "Now: {{value}}",
+          "removeReview": "Remove my review",
+          "flaggedCount": "{{count}} flagged"
+        },
+        "columns": {
+          "described": "Described",
+          "role": "Role",
+          "noRole": "— no role —",
+          "remove": "Remove my description",
+          "saveOf": "Save {{column}}",
+          "list": "Columns",
+          "hint": "Say what each column is: its role, the type of its values, their formats, the unit and what it means. The people who edit the dataset choose which description becomes its schema.",
+          "progress": "{{done}} / {{total}} columns described by you",
+          "proposals": "Proposals",
+          "proposalsHint": "What each person said of each column. Apply one to make it the schema of the column in the dataset.",
+          "noProposal": "Nobody described a column yet.",
+          "apply": "Apply",
+          "applyOf": "Apply the proposal of {{user}} to {{column}}",
+          "disagree": "They differ: {{fields}}",
+          "reference": "Schema now: {{type}} · role {{role}}",
+          "field": {
+            "role_label_id": "role",
+            "value_type": "type",
+            "formats": "formats",
+            "unit": "unit",
+            "description": "description"
+          }
         }
       },
       "labelsHintOne": "At least 1 label, each with a different name."

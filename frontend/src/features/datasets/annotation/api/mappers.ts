@@ -1,7 +1,7 @@
 import type { ValueType } from '../format'
 import type { Scale } from '../store'
-import type { ApiAnswer, ApiLabel, ApiProgress, ApiRows, ApiTask, AnswerStatus } from './types'
-import type { WireAnswer, WireLabel, WireProgress, WireRows, WireTask } from './wire'
+import type { ApiAnswer, ApiColumnDescription, ApiColumnSummary, ApiLabel, ApiSchema, ApiSchemaColumn, ApiProgress, ApiRows, ApiTask, AnswerStatus } from './types'
+import type { WireAnswer, WireColumnDescription, WireColumnSummary, WireLabel, WireProgress, WireRows, WireSchema, WireSchemaColumn, WireTask } from './wire'
 
 export const toLabel = (wire: WireLabel): ApiLabel => ({
   id: wire.id,
@@ -47,6 +47,8 @@ export const toAnswer = (wire: WireAnswer): ApiAnswer => ({
   spans: wire.spans.map((s) => ({ labelId: s.label_id, start: s.start, end: s.end, text: s.text, value: s.value, reason: s.reason })),
   pairs: wire.pairs.map((p) => ({ question: p.question, answer: p.answer, answerSpan: p.answer_span, sources: p.sources, reason: p.reason })),
   warnings: wire.warnings.map((w) => ({ labelId: w.label_id, start: w.start, end: w.end, value: w.value, message: w.message })),
+  cells: wire.cells.map((c) => ({ column: c.column, position: c.position, issueLabelId: c.issue_label_id, originalValue: c.original_value, correctedValue: c.corrected_value, reason: c.reason })),
+  cellWarnings: wire.cell_warnings.map((w) => ({ column: w.column, value: w.value, formats: w.formats })),
 })
 
 export const toRows = (wire: WireRows): ApiRows => ({
@@ -65,3 +67,15 @@ export const toProgress = (wire: WireProgress): ApiProgress => ({
   annotators: wire.annotators,
   byLabel: wire.by_label.map((b) => ({ labelId: b.label_id, answers: b.answers })),
 })
+
+export const toSchemaColumn = (c: WireSchemaColumn): ApiSchemaColumn => ({
+  id: c.id, position: c.position, name: c.name, dtype: c.dtype, valueType: c.value_type as ValueType, formats: c.formats, unit: c.unit, description: c.description, role: c.role, isRowKey: c.is_row_key,
+})
+
+export const toSchema = (wire: WireSchema): ApiSchema => ({ version: wire.version, columns: wire.columns.map(toSchemaColumn), nullTokens: wire.null_tokens, canEdit: wire.can_edit })
+
+export const toColumnDescription = (c: WireColumnDescription): ApiColumnDescription => ({
+  column: c.column, annotator: c.annotator, annotatorUsername: c.annotator_username, roleLabelId: c.role_label_id, valueType: c.value_type as ValueType, formats: c.formats, unit: c.unit, description: c.description, updatedAt: c.updated_at,
+})
+
+export const toColumnSummary = (s: WireColumnSummary): ApiColumnSummary => ({ column: toSchemaColumn(s.column), proposals: s.proposals.map(toColumnDescription), disagreements: s.disagreements })

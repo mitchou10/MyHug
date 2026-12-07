@@ -23,6 +23,7 @@ from app.services.access_tokens import AccessTokenService
 from app.services.actor import Actor
 from app.services.annotations import AnnotationService
 from app.services.attachments import AttachmentService
+from app.services.column_annotations import ColumnAnnotationService
 from app.services.dataset_derivatives import DatasetDerivatives
 from app.services.dataset_members import DatasetMemberService
 from app.services.dataset_processing import DatasetProcessing
@@ -33,6 +34,7 @@ from app.services.datasets import DatasetService
 from app.services.evaluation_processing import EvaluationProcessing
 from app.services.factory import (
     build_annotations,
+    build_column_annotations,
     build_dataset_derivatives,
     build_dataset_members,
     build_dataset_processing,
@@ -236,6 +238,13 @@ def get_annotation_service(db: DB, store: Store) -> AnnotationService:
 
 
 AnnotationServiceDep = Annotated[AnnotationService, Depends(get_annotation_service)]
+
+
+def get_column_annotation_service(db: DB, store: Store) -> ColumnAnnotationService:
+    return build_column_annotations(db, store)
+
+
+ColumnAnnotationServiceDep = Annotated[ColumnAnnotationService, Depends(get_column_annotation_service)]
 
 
 def get_dataset_schema_service(db: DB) -> DatasetSchemaService:

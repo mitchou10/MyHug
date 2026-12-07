@@ -5,25 +5,31 @@
  * answers, the progress. The screens are tested against it, the real backend against its own tests.
  */
 import type { WireDataset, WirePage } from '@/features/datasets/api/wire'
-import type { WireAnswer, WireLabel, WireProgress, WireTask } from '@/features/datasets/annotation/api/wire'
+import type { WireAnswer, WireColumnDescription, WireLabel, WireProgress, WireSchemaColumn, WireTask } from '@/features/datasets/annotation/api/wire'
 import { Reply, type FakeUser } from './fakeFeedbackApi'
 
 const T = '2026-11-01T09:00:00Z'
 const fail = (status: number, detail: string) => new Reply(status, { detail })
 
 const TEXTUAL = ['classification', 'ner', 'qa']
-const TABULAR = ['row_label', 'regression']
+const TABULAR = ['row_label', 'regression', 'cell_review']
+const COLUMNAR = ['column_schema']
 
 /** What a task keeps besides its labels: the column of its text, or the scale of a regression. */
 const configOf = (task: SeedTask): Record<string, unknown> =>
   task.type === 'regression' ? { step: 1, unit: null, min_label: null, max_label: null, ...task.scale }
-    : TABULAR.includes(task.type ?? '') ? {} : { text_column: task.textColumn ?? 'text' }
+    : [...TABULAR, ...COLUMNAR].includes(task.type ?? '') ? {} : { text_column: task.textColumn ?? 'text' }
 
 const scaleError = (s: { min?: unknown; max?: unknown; step?: unknown } | undefined) =>
   !s || typeof s.min !== 'number' || typeof s.max !== 'number' || s.min >= s.max || ((s.step ?? 1) as number) <= 0 ? 'The scale is not valid' : null
 
 /** Missing values come last, whichever way a column is sorted. */
 const missing = (v: unknown) => v === null || v === undefined || ['', 'null', 'NaN', 'n/a'].includes(String(v))
+
+/** A column of the schema of reference, as the server holds it: the files say its name and type, people say the rest. */
+const schemaColumn = (s: StoredDataset, name: string, dtype: string, position: number): WireSchemaColumn => ({
+  id: `col-${name}`, position, name, dtype, value_type: 'text', formats: [], unit: null, description: '', role: null, is_row_key: false, ...s.schema[name],
+})
 
 /** A label as the server holds it: what only an extraction has takes the defaults for the other tasks. */
 const labelOf = (id: string, position: number, l: Partial<WireLabel> & { name: string }): WireLabel => ({
@@ -66,7 +72,7 @@ export interface SeedDataset {
 export interface SeedTask {
   dataset: string
   name: string
-  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression'
+  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema'
   /** A regression: the numbers that may be given. */
   scale?: { min: number; max: number; step?: number; unit?: string }
   labels?: string[]
@@ -75,8 +81,8 @@ export interface SeedTask {
   createdBy?: string
 }
 
-interface StoredDataset { wire: WireDataset; rows: Record<string, unknown[][]> }
-interface StoredTask { wire: WireTask; answers: Map<string, WireAnswer> }
+interface StoredDataset { wire: WireDataset; rows: Record<string, unknown[][]>; /** What was said of the columns: the schema of reference. */ schema: Record<string, Partial<WireSchemaColumn>> }
+interface StoredTask { wire: WireTask; answers: Map<string, WireAnswer>; /** The descriptions of the columns, by person and column. */ columns: Map<string, WireColumnDescription> }
 
 export interface FakeDatasetsApi {
   handle: (url: string, init?: RequestInit) => Reply | undefined
@@ -101,6 +107,7 @@ const build = (seed: SeedDataset): StoredDataset => {
   const rows = Object.values(splits).reduce((sum, r) => sum + r.length, 0)
   return {
     rows: splits,
+    schema: {},
     wire: {
       id: uuid(), owner: seed.owner, name: seed.name, description: seed.description ?? '', modality: seed.modality ?? 'text', language: 'fr', license: 'mit',
       tags: seed.tags ?? [], visibility: seed.visibility ?? 'public', downloads: seed.downloads ?? 0, likes: seed.likes ?? 0, liked: false, version: 1, rows,
@@ -122,7 +129,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         labels: (task.labels ?? []).map((name, position) => labelOf(uuid(), position, { name })), created_by_username: task.createdBy ?? found.wire.owner,
         created_at: T, can_edit: false, can_annotate: true,
       }
-      stored.push({ wire, answers: new Map() })
+      stored.push({ wire, answers: new Map(), columns: new Map() })
       return wire
     },
   }
@@ -180,15 +187,19 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         const all = s.rows[split] ?? []
         return new Reply(200, { split, splits: splitsOf(s), columns: s.wire.columns, rows: all.slice(offset, offset + limit), total: all.length, limit, offset })
       }
+      if (rest === '/schema' && method === 'GET') {
+        const columns = s.wire.columns!.map((c, position) => schemaColumn(s, c.name, c.dtype, position))
+        return new Reply(200, { version: 1, columns, null_tokens: ['', 'null', 'NaN', 'n/a'], can_edit: canEdit(s) })
+      }
       if (rest === '/tasks' && method === 'GET') return new Reply(200, stored.filter((t) => datasetOf(t) === s).map(taskView))
       if (rest === '/tasks' && method === 'POST') {
         if (!canEdit(s)) return fail(403, 'You cannot change this dataset')
         const data = body()
         if (TEXTUAL.includes(data.type) && !s.wire.columns!.some((c) => c.name === data.text_column)) return fail(422, `The dataset has no column '${data.text_column}'`)
-        if (![...TEXTUAL, ...TABULAR].includes(data.type)) return fail(422, 'Unknown kind of task')
+        if (![...TEXTUAL, ...TABULAR, ...COLUMNAR].includes(data.type)) return fail(422, 'Unknown kind of task')
         if (['qa', 'regression'].includes(data.type) && data.labels?.length) return fail(422, 'A task of this kind has no labels')
-        if (data.type === 'row_label' && !data.labels?.length) return fail(422, 'A task of labels for the rows needs labels')
-        if (TABULAR.includes(data.type) && data.text_column) return fail(422, 'A task on a table has no text column')
+        if (['row_label', 'cell_review', 'column_schema'].includes(data.type) && !data.labels?.length) return fail(422, 'A task of this kind needs labels')
+        if ([...TABULAR, ...COLUMNAR].includes(data.type) && data.text_column) return fail(422, 'A task on a table has no text column')
         if (data.type === 'regression' && scaleError(data.scale)) return fail(422, 'The scale is not valid')
         const wire = api.addTask({ dataset: `${s.wire.owner}/${s.wire.name}`, name: data.name, type: data.type, textColumn: data.text_column, scale: data.scale && { ...data.scale, min_label: data.scale.min_label ?? null, max_label: data.scale.max_label ?? null }, labels: [], createdBy: user.username })
         const task = stored.find((t) => t.wire.id === wire.id)!
@@ -219,6 +230,42 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       return new Reply(200, taskView(task))
     }
 
+    const columnRoute = rest.match(/^\/columns(?:\/(summary)|\/([^/]+)(\/apply)?)?$/)
+    if (columnRoute) {
+      if (task.wire.type !== 'column_schema') return fail(422, 'Only a task that describes the columns has columns to describe')
+      const schema = dataset.wire.columns!.map((c, position) => schemaColumn(dataset, c.name, c.dtype, position))
+      if (!columnRoute[1] && !columnRoute[2]) return new Reply(200, [...task.columns.values()].filter((c) => c.annotator === user.username))
+      if (columnRoute[1]) {
+        if (!canEdit(dataset)) return fail(403, 'You cannot see what everybody said')
+        const all = [...task.columns.values()]
+        return new Reply(200, schema.map((column) => {
+          const proposals = all.filter((c) => c.column === column.name)
+          const fields = ['role_label_id', 'value_type', 'formats', 'unit', 'description'] as const
+          return { column, proposals, disagreements: fields.filter((f) => new Set(proposals.map((p) => JSON.stringify(p[f]))).size > 1) }
+        }))
+      }
+      const column = decodeURIComponent(columnRoute[2])
+      if (!schema.some((c) => c.name === column)) return fail(422, `The dataset has no column '${column}'`)
+      if (columnRoute[3]) {
+        if (!canEdit(dataset)) return fail(403, 'You cannot change this dataset')
+        const chosen = task.columns.get(`${body().annotator}/${column}`)
+        if (!chosen) return fail(422, 'This person did not describe this column')
+        const role = task.wire.labels.find((l) => l.id === chosen.role_label_id)?.name ?? null
+        dataset.schema[column] = { value_type: chosen.value_type, formats: chosen.formats, unit: chosen.unit, description: chosen.description, role }
+        return new Reply(200, schemaColumn(dataset, column, schema.find((c) => c.name === column)!.dtype, 0))
+      }
+      if (task.wire.status === 'closed') return fail(409, 'This task is closed')
+      if (method === 'DELETE') { task.columns.delete(`${user.username}/${column}`); return new Reply(204) }
+      const data = body()
+      if (data.role_label_id && !task.wire.labels.some((l) => l.id === data.role_label_id)) return fail(422, 'This label does not exist')
+      const description: WireColumnDescription = {
+        column, annotator: user.username, annotator_username: user.username, role_label_id: data.role_label_id ?? null, value_type: data.value_type ?? 'text', formats: data.formats ?? [],
+        unit: data.unit ?? null, description: data.description ?? '', updated_at: `2026-11-02T09:00:${String(task.columns.size).padStart(2, '0')}Z`,
+      }
+      task.columns.set(`${user.username}/${column}`, description)
+      return new Reply(200, description)
+    }
+
     const label = rest.match(/^\/labels(?:\/([^/]+))?$/)
     if (label) {
       if (!canEdit(dataset)) return fail(403, 'You cannot change this task')
@@ -244,13 +291,15 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
     }
 
     if (rest === '/rows' && method === 'GET') {
+      if (COLUMNAR.includes(task.wire.type)) return fail(422, 'This task describes the columns: it has no rows to answer')
       const split = pick(dataset, params.get('split'))
       const limit = Number(params.get('limit') ?? 20)
       const offset = Number(params.get('offset') ?? 0)
       const all = dataset.rows[split] ?? []
       if (TABULAR.includes(task.wire.type)) {
         if (limit > 200) return fail(422, 'A window has at most 200 rows')
-        const filter = params.get('filter') ?? 'all'
+        const filter = params.get('filter') === 'flagged' ? (task.wire.type === 'cell_review' ? 'done' : 'invalid') : (params.get('filter') ?? 'all')
+        if (filter === 'invalid') return fail(422, 'Only a review of cells has flagged rows')
         const sort = params.get('sort')
         const columns = dataset.wire.columns!.map((c) => c.name)
         let picked = all.map((row, index) => ({ index, row }))
@@ -294,11 +343,14 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         else if (data.value < min || data.value > max) return fail(422, `The number lies within the scale: ${min} to ${max}`)
       }
       if (type !== 'ner' && data.spans) return fail(422, 'This task has no spans')
+      if (type !== 'cell_review' && data.cells) return fail(422, 'Only a review of cells is answered with cells')
       if (type !== 'qa' && data.pairs) return fail(422, 'This task has no questions')
       const inText = (r: { start: number; end: number }) => Number.isInteger(r.start) && Number.isInteger(r.end) && r.start >= 0 && r.end > r.start && r.end <= text.length
       const warnings: WireAnswer['warnings'] = []
       const spans: WireAnswer['spans'] = []
       const pairs: WireAnswer['pairs'] = []
+      const cells: WireAnswer['cells'] = []
+      const cellWarnings: WireAnswer['cell_warnings'] = []
       if (type === 'ner') {
         const given = (data.spans ?? []) as { label_id: string; start: number; end: number; value?: string | null; reason?: string | null }[]
         if (!given.length && data.status !== 'draft') return fail(422, 'An extraction needs at least one passage')
@@ -323,21 +375,44 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
           pairs.push({ question: p.question.trim(), answer, answer_span: p.answer_span ?? null, sources: (p.sources ?? []).map((x) => ({ ...x, text: text.slice(x.start, x.end) })), reason: p.reason ?? null })
         }
       }
+      if (type === 'cell_review') {
+        const given = (data.cells ?? []) as { column: string; issue_label_id: string; corrected_value?: string | null; reason?: string | null }[]
+        if (!given.length && (data.status ?? 'submitted') === 'submitted') return fail(422, 'Flag at least one cell')
+        const names = dataset.wire.columns!.map((c) => c.name)
+        if (new Set(given.map((c) => c.column)).size !== given.length) return fail(422, 'A column is flagged once in a row')
+        for (const c of [...given].sort((a, b) => names.indexOf(a.column) - names.indexOf(b.column))) {
+          const position = names.indexOf(c.column)
+          if (position < 0) return fail(422, `The dataset has no column '${c.column}'`)
+          if (!task.wire.labels.some((l) => l.id === c.issue_label_id)) return fail(422, 'This label does not exist')
+          const corrected = (c.corrected_value ?? '').trim() || null
+          cells.push({ column: c.column, position, issue_label_id: c.issue_label_id, original_value: rowCells[position] === null || rowCells[position] === undefined ? null : String(rowCells[position]), corrected_value: corrected, reason: c.reason ?? null })
+          const reference = schemaColumn(dataset, c.column, 'string', position)
+          if (corrected && !matchesFormats(corrected, reference.formats, reference.value_type)) cellWarnings.push({ column: c.column, value: corrected, formats: reference.formats, code: 'format_mismatch' })
+        }
+      }
       if (['classification', 'row_label'].includes(type) && !data.label_id && (data.status ?? 'submitted') === 'submitted') return fail(422, 'An answer needs a label')
       const answer: WireAnswer = {
         split: decodeURIComponent(annotation[1]), row_index: Number(annotation[2]), status: data.status ?? 'submitted', source: 'human', label_id: data.label_id ?? null,
-        reason: data.reason ?? null, value: data.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`, spans, pairs, warnings,
+        reason: data.reason ?? null, value: data.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`, spans, pairs, warnings, cells, cell_warnings: cellWarnings,
       }
       task.answers.set(key, answer)
       return new Reply(200, answer)
     }
 
+    if (rest === '/progress' && COLUMNAR.includes(task.wire.type)) {
+      const described = [...task.columns.values()]
+      const progress: WireProgress = {
+        total: dataset.wire.columns!.length, mine: described.length, mine_submitted: described.length, answered_rows: new Set(described.map((c) => c.column)).size, annotators: described.length ? 1 : 0,
+        by_label: task.wire.labels.map((l) => ({ label_id: l.id, answers: described.filter((c) => c.role_label_id === l.id).length })).filter((b) => b.answers > 0),
+      }
+      return new Reply(200, progress)
+    }
     if (rest === '/progress') {
       const total = Object.values(dataset.rows).reduce((sum, r) => sum + r.length, 0)
       const mine = [...task.answers.values()]
       const progress: WireProgress = {
         total, mine: mine.length, mine_submitted: mine.filter((a) => a.status === 'submitted').length, answered_rows: mine.length, annotators: mine.length ? 1 : 0,
-        by_label: task.wire.labels.map((l) => ({ label_id: l.id, answers: mine.filter((a) => a.label_id === l.id || a.spans.some((s) => s.label_id === l.id)).length })).filter((b) => b.answers > 0),
+        by_label: task.wire.labels.map((l) => ({ label_id: l.id, answers: mine.filter((a) => a.label_id === l.id || a.spans.some((s) => s.label_id === l.id) || a.cells.some((c) => c.issue_label_id === l.id)).length })).filter((b) => b.answers > 0),
       }
       return new Reply(200, progress)
     }

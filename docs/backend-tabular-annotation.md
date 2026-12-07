@@ -325,3 +325,25 @@ questions-réponses (`qa`), décrites en fin de section.
 - Le frontend remplace la grille simulée par `TableWorkspace` pour ces deux types ; `cell_review` et `column_schema`
   restent à faire.
 
+### Revue de cellules et description des colonnes (issues #87 et #88)
+
+- **`cell_review`** : les labels sont les types de problème. `PUT …/annotation` prend `cells` (`column`,
+  `issue_label_id`, `corrected_value`, `reason`) et remplace les cellules signalées de la ligne ; une cellule sans
+  problème n'a pas de ligne. Table `annotation_cells`, unique par `(annotation_id, column_name)`. Les colonnes sont
+  trouvées par leur nom ; `original_value` est copiée de la ligne par le serveur, jamais lue du client. Une revue
+  envoyée ne peut pas être vide (un brouillon le peut) : on retire sa réponse à la place.
+- **Formats** : une valeur corrigée qui ne suit pas les `formats` de sa colonne dans `dataset_columns` est gardée telle
+  qu'écrite et renvoyée dans `cell_warnings` (`code: format_mismatch`) ; un avertissement, jamais une erreur. Même
+  syntaxe que le frontend (`value_formats.py`).
+- **Lignes** : `filter=flagged` rend les lignes où j'ai signalé une cellule. L'avancement compte, par type de problème,
+  les réponses qui ont au moins une cellule de ce type.
+- **`column_schema`** : les labels sont les rôles. Aucune ligne à répondre (`GET …/rows` refuse) : `GET
+  /api/tasks/{id}/columns` (les miennes), `PUT/DELETE …/columns/{column}` (ma description : rôle, type de valeur,
+  formats, unité, description), table `column_annotations` unique par `(task_id, annotator, column_name)`. Le nombre de
+  colonnes décrites tient lieu d'avancement.
+- **Synthèse et application** (ceux qui éditent le dataset) : `GET …/columns/summary` donne, par colonne, le schéma
+  actuel, chaque proposition et les champs où elles diffèrent (la même réponse de deux personnes n'est pas un
+  désaccord) ; `POST …/columns/{column}/apply` (`{annotator}`) écrit la proposition choisie dans `dataset_columns` de la
+  dernière version : le seul moyen pour une annotation de changer le schéma de référence.
+- Frontend : `CellReviewDialog` (depuis la grille) et `ColumnsWorkspace`.
+

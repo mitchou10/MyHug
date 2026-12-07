@@ -225,3 +225,53 @@ class QaSource(Base):
     start_char: Mapped[int] = mapped_column(Integer)
     end_char: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
+
+
+class AnnotationCell(Base):
+    """A cell of a row that someone flagged (review of the cells of a table): what is wrong with it (`issue_label_id`),
+    what it should be (`corrected_value`, text: the right value may not be a number) and why. A row has one per column
+    at most, and a cell with no problem has none. `original_value` is a copy made by the server from the row, so that
+    the answer can be read without the dataset."""
+
+    __tablename__ = "annotation_cells"
+    __table_args__ = (
+        UniqueConstraint("annotation_id", "column_name", name="uq_annotation_cells_column"),
+        Index("ix_annotation_cells_column_name_issue_label_id", "column_name", "issue_label_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    annotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"), index=True)
+    # The column is found by its name, never by its place; its place is kept for information.
+    column_name: Mapped[str] = mapped_column(String(255))
+    column_position: Mapped[int] = mapped_column(Integer)
+    issue_label_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_labels.id"))
+    original_value: Mapped[str | None] = mapped_column(Text)
+    corrected_value: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+
+
+class ColumnAnnotation(Base):
+    """What one annotator says a column is: its role (a label of the task), the type of its values, its formats, its
+    unit and what it means. It belongs to no row, so it is not in `annotations`. It only proposes: the schema of the
+    dataset changes when someone who can edit it applies a proposal."""
+
+    __tablename__ = "column_annotations"
+    __table_args__ = (
+        CheckConstraint(f"value_type IN ({', '.join(repr(v) for v in VALUE_TYPES)})", name="value_type"),
+        UniqueConstraint("task_id", "annotator", "column_name", name="uq_column_annotations_column"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    task_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_tasks.id", ondelete="CASCADE"), index=True)
+    annotator: Mapped[str] = mapped_column(String(255))
+    annotator_username: Mapped[str] = mapped_column(String(255))
+    column_name: Mapped[str] = mapped_column(String(255))
+    role_label_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("annotation_labels.id"))
+    value_type: Mapped[str] = mapped_column(String(10), default="text", server_default="text")
+    formats: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    unit: Mapped[str | None] = mapped_column(String(50))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
