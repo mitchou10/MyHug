@@ -3,7 +3,7 @@ import { api } from '@/lib/api'
 import type { ValueType } from '../format'
 import type { Scale } from '../store'
 import { toAnswer, toProgress, toRows, toTask } from './mappers'
-import type { ApiAnswer, ApiLabel, ApiProgress, ApiRange, ApiRows, ApiTask, ApiTaskType } from './types'
+import type { ApiAnswer, ApiKeypoint, ApiLabel, ApiProgress, ApiRange, ApiRows, ApiShape, ApiTask, ApiTaskType } from './types'
 import type { WireAnswer, WireProgress, WireRows, WireTask } from './wire'
 
 export const keys = {
@@ -59,13 +59,13 @@ const labelBody = (type: ApiTaskType, l: LabelWrite) => ({
 /** The scale as the server takes it (snake_case). */
 const scaleBody = (s: Scale) => ({ min: s.min, max: s.max, step: s.step, unit: s.unit ?? null, min_label: s.minLabel ?? null, max_label: s.maxLabel ?? null })
 
-export interface NewTask { name: string; type: ApiTaskType; textColumn?: string; labels: LabelWrite[]; scale?: Scale; multiple?: boolean }
+export interface NewTask { name: string; type: ApiTaskType; textColumn?: string; labels: LabelWrite[]; scale?: Scale; multiple?: boolean; maxPoints?: number }
 
 export function useCreateTask(dataset: string) {
   const refresh = useRefresh()
   return useMutation({
     mutationFn: async (input: NewTask): Promise<ApiTask> =>
-      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: input.type, ...(input.textColumn ? { text_column: input.textColumn } : {}), labels: input.labels.map((l) => labelBody(input.type, l)), ...(input.scale ? { scale: scaleBody(input.scale) } : {}), ...(input.multiple ? { multiple: true } : {}) } })),
+      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: input.type, ...(input.textColumn ? { text_column: input.textColumn } : {}), labels: input.labels.map((l) => labelBody(input.type, l)), ...(input.scale ? { scale: scaleBody(input.scale) } : {}), ...(input.multiple ? { multiple: true } : {}), ...(input.maxPoints ? { max_points: input.maxPoints } : {}) } })),
     onSuccess: refresh,
   })
 }
@@ -152,13 +152,16 @@ export interface AnswerInput {
   /** An image that may have several labels, and its descriptions. */
   labels?: string[]
   captions?: string[]
+  /** An image: the shapes drawn on it, or the points of its instances. */
+  objects?: ApiShape[]
+  keypoints?: ApiKeypoint[]
   status?: 'draft' | 'submitted'
   /** The proposal of a model this answer is about: the server says whether it was kept or corrected, and records it. */
   proposalId?: string | null
   decisionMs?: number
 }
 
-const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, captions, status = 'submitted', proposalId, decisionMs }: AnswerInput) => ({
+const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, captions, objects, keypoints, status = 'submitted', proposalId, decisionMs }: AnswerInput) => ({
   status,
   ...(proposalId ? { proposal_id: proposalId } : {}),
   ...(decisionMs !== undefined ? { decision_ms: Math.round(decisionMs) } : {}),
@@ -166,6 +169,8 @@ const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, capti
   ...(labelId !== undefined ? { label_id: labelId } : {}),
   ...(labels ? { labels } : {}),
   ...(captions ? { captions } : {}),
+  ...(objects ? { objects: objects.map((o) => ({ label_id: o.labelId, points: o.points, reason: o.reason })) } : {}),
+  ...(keypoints ? { keypoints: keypoints.map((k) => ({ instance: k.instance, label_id: k.labelId, x: k.x, y: k.y, occluded: k.occluded })) } : {}),
   ...(reason !== undefined ? { reason } : {}),
   ...(spans ? { spans: spans.map((s) => ({ label_id: s.labelId, start: s.start, end: s.end, value: s.value, reason: s.reason })) } : {}),
   ...(cells ? { cells: cells.map((c) => ({ column: c.column, issue_label_id: c.issueLabelId, corrected_value: c.correctedValue, reason: c.reason })) } : {}),

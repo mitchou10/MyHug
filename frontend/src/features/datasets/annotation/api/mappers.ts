@@ -28,6 +28,7 @@ export const toTask = (wire: WireTask): ApiTask => ({
   textColumn: String((wire.config as { text_column?: unknown }).text_column ?? ''),
   scale: scaleOf(wire.config as Record<string, unknown>),
   multiple: Boolean((wire.config as { multiple?: unknown }).multiple),
+  maxPoints: Number((wire.config as { max_points?: unknown }).max_points ?? 500),
   labels: wire.labels.map(toLabel).sort((a, b) => a.position - b.position),
   createdByUsername: wire.created_by_username,
   createdAt: wire.created_at,
@@ -54,6 +55,8 @@ export const toAnswer = (wire: WireAnswer): ApiAnswer => ({
   cellWarnings: wire.cell_warnings.map((w) => ({ column: w.column, value: w.value, formats: w.formats })),
   labels: wire.labels,
   captions: wire.captions,
+  objects: wire.objects.map((o) => ({ labelId: o.label_id, points: o.points.map(([x, y]) => [x, y] as [number, number]), reason: o.reason })),
+  keypoints: wire.keypoints.map((k) => ({ instance: k.instance, labelId: k.label_id, x: k.x, y: k.y, occluded: k.occluded })),
 })
 
 /** A proposal as an answer to start a form from: the passages have no copy of their text here, the form does not need it. */
@@ -75,6 +78,8 @@ export const toProposal = (wire: WireProposal): ApiProposal => {
       cellWarnings: [],
       labels: [],
       captions: [],
+      objects: [],
+      keypoints: [],
     },
   }
 }

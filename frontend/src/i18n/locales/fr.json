@@ -564,7 +564,9 @@
         "multiple": "Une image peut avoir plusieurs étiquettes",
         "single": "Choisissez l'étiquette de l'image.",
         "alt": "Image {{path}}",
-        "several": "Choisissez toutes les étiquettes qui conviennent."
+        "several": "Choisissez toutes les étiquettes qui conviennent.",
+        "removeShape": "Supprimer la forme",
+        "maxPoints": "Nombre maximal de points d'une forme (facultatif, 500 par défaut)"
       },
       "multiLabel": {
         "title": "Plusieurs labels par élément",

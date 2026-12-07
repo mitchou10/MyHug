@@ -564,7 +564,9 @@
         "multiple": "An image may have several labels",
         "single": "Choose the label of the image.",
         "alt": "Image {{path}}",
-        "several": "Choose every label that applies."
+        "several": "Choose every label that applies.",
+        "removeShape": "Remove the shape",
+        "maxPoints": "Most points in one shape (optional, 500 by default)"
       },
       "multiLabel": {
         "title": "Several labels per item",

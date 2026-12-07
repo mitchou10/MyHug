@@ -15,8 +15,8 @@ const dot = (label: string) => `hsl(${hue(label)} 75% 48%)`
  * Keypoints: the labels of the task are the points to place, in order, on each instance (a person, a sign…).
  * A click places the next missing point of the active instance; a placed point can be dragged or marked hidden.
  */
-export function KeypointsEditor({ file, W, H, project, draft, setDraft, footer }: {
-  file: string; W: number; H: number; project: AnnotationProject; draft: Answer; setDraft: (a: Answer) => void; footer: ReactNode
+export function KeypointsEditor({ file, src, W, H, project, draft, setDraft, footer }: {
+  file: string; src?: string; W: number; H: number; project: Pick<AnnotationProject, 'labels'>; draft: Answer; setDraft: (a: Answer) => void; footer: ReactNode
 }) {
   const { t } = useTranslation()
   const labels = project.labels
@@ -78,7 +78,7 @@ export function KeypointsEditor({ file, W, H, project, draft, setDraft, footer }
       <div className="space-y-2">
         <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="block w-full touch-none select-none rounded-lg border bg-muted" style={{ cursor: 'crosshair' }}
           onPointerDown={(e) => place(toNorm(e))} onPointerMove={move} onPointerUp={() => setDrag(null)}>
-          <SceneGraphics file={file} width={W} height={H} />
+          {src ? <image href={src} width={W} height={H} preserveAspectRatio="none" /> : <SceneGraphics file={file} width={W} height={H} />}
           {instances.map((it, n) => {
             const ordered = labels.flatMap((l) => it.points.filter((p) => p.label === l.id))
             const on = it.id === inst?.id

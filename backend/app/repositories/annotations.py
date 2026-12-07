@@ -12,6 +12,8 @@ from app.models import (
     AnnotationTask,
     ColumnAnnotation,
     ImageCaption,
+    ImageKeypoint,
+    ImageObject,
     QaPair,
     QaSource,
 )
@@ -90,8 +92,28 @@ class AnnotationRepository(Repository):
             .where(Annotation.task_id == task_id)
             .group_by(AnnotationChoice.label_id)
         )
+        drawn = await self._db.execute(
+            select(ImageObject.label_id, func.count(func.distinct(ImageObject.annotation_id)))
+            .join(Annotation, Annotation.id == ImageObject.annotation_id)
+            .where(Annotation.task_id == task_id)
+            .group_by(ImageObject.label_id)
+        )
+        placed = await self._db.execute(
+            select(ImageKeypoint.label_id, func.count(func.distinct(ImageKeypoint.annotation_id)))
+            .join(Annotation, Annotation.id == ImageKeypoint.annotation_id)
+            .where(Annotation.task_id == task_id)
+            .group_by(ImageKeypoint.label_id)
+        )
         usage: dict[uuid.UUID, int] = {}
-        for label_id, count in [*chosen.all(), *marked.all(), *flagged.all(), *roles.all(), *several.all()]:
+        for label_id, count in [
+            *chosen.all(),
+            *marked.all(),
+            *flagged.all(),
+            *roles.all(),
+            *several.all(),
+            *drawn.all(),
+            *placed.all(),
+        ]:
             if label_id is not None:
                 usage[label_id] = usage.get(label_id, 0) + count
         return usage
@@ -232,6 +254,40 @@ class AnnotationRepository(Repository):
             item.annotation_id = annotation_id
             self._db.add(item)
         await self._db.flush()
+
+    async def replace_shapes(
+        self, annotation_id: uuid.UUID, objects: list[ImageObject], keypoints: list[ImageKeypoint]
+    ) -> None:
+        """The shapes and the points of my answer to an image, replaced as a whole."""
+        await self._db.execute(delete(ImageObject).where(ImageObject.annotation_id == annotation_id))
+        await self._db.execute(delete(ImageKeypoint).where(ImageKeypoint.annotation_id == annotation_id))
+        for item in (*objects, *keypoints):
+            item.annotation_id = annotation_id
+            self._db.add(item)
+        await self._db.flush()
+
+    async def objects_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[ImageObject]]:
+        found: dict[uuid.UUID, list[ImageObject]] = {}
+        if annotation_ids:
+            result = await self._db.execute(
+                select(ImageObject).where(ImageObject.annotation_id.in_(annotation_ids)).order_by(ImageObject.position)
+            )
+            for item in result.scalars():
+                found.setdefault(item.annotation_id, []).append(item)
+        return found
+
+    async def keypoints_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[ImageKeypoint]]:
+        found: dict[uuid.UUID, list[ImageKeypoint]] = {}
+        if annotation_ids:
+            result = await self._db.execute(
+                select(ImageKeypoint)
+                .join(AnnotationLabel, AnnotationLabel.id == ImageKeypoint.label_id)
+                .where(ImageKeypoint.annotation_id.in_(annotation_ids))
+                .order_by(ImageKeypoint.instance, AnnotationLabel.position)
+            )
+            for item in result.scalars():
+                found.setdefault(item.annotation_id, []).append(item)
+        return found
 
     async def choices_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[AnnotationChoice]]:
         found: dict[uuid.UUID, list[AnnotationChoice]] = {}

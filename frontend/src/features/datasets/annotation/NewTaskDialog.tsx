@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { useCreateTask } from './api/tasks'
-import { hasNoText, type ApiTaskType } from './api/types'
+import { hasNoText, isShapes, type ApiTaskType } from './api/types'
 import { LabelsEditor, labelsValid } from './LabelsEditor'
 import { emptyScale, ScaleForm, scaleValid, toScale } from './ScaleForm'
 import type { LabelDef } from './store'
@@ -15,8 +15,8 @@ import type { LabelDef } from './store'
 const TEXT_TYPES: ApiTaskType[] = ['classification', 'ner', 'qa']
 /** What a table can also be asked: a label or a number for each row. */
 const TABLE_TYPES: ApiTaskType[] = ['row_label', 'regression', 'cell_review', 'column_schema']
-/** And an image: labels, descriptions or questions. */
-const IMAGE_TYPES: ApiTaskType[] = ['image_classification', 'image_caption', 'image_vqa']
+/** And an image: labels, descriptions, questions, shapes or points. */
+const IMAGE_TYPES: ApiTaskType[] = ['image_classification', 'image_caption', 'image_vqa', 'image_detection', 'image_segmentation', 'image_polyline', 'image_keypoints']
 
 /** Makes a task on a dataset of the API: its kind, a name, the column that holds the text, and the labels (none for questions). */
 export function NewTaskDialog({ dataset, columns, tabular = false, image = false, open, onOpenChange }: { dataset: string; columns: string[]; tabular?: boolean; image?: boolean; open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -28,21 +28,25 @@ export function NewTaskDialog({ dataset, columns, tabular = false, image = false
   const first: ApiTaskType = image ? 'image_classification' : tabular ? 'row_label' : 'classification'
   const [type, setType] = useState<ApiTaskType>(first)
   const [multiple, setMultiple] = useState(false)
+  const [maxPoints, setMaxPoints] = useState('')
   const [scale, setScale] = useState(emptyScale)
   const types = image ? IMAGE_TYPES : tabular ? [...TABLE_TYPES, ...TEXT_TYPES] : TEXT_TYPES
   const needsLabels = !['qa', 'regression', 'image_caption', 'image_vqa'].includes(type)
   /** Two labels to choose from; one when they are what to look for (entities, problems, roles). */
-  const minLabels = ['ner', 'cell_review', 'column_schema'].includes(type) ? 1 : 2
+  const minLabels = ['ner', 'cell_review', 'column_schema', 'image_detection', 'image_segmentation', 'image_polyline', 'image_keypoints'].includes(type) ? 1 : 2
   const textColumn = column || (columns.includes('text') ? 'text' : (columns[0] ?? ''))
-  const valid = !!name.trim() && (hasNoText(type) || !!textColumn) && (!needsLabels || labelsValid(labels, minLabels)) && (type !== 'regression' || scaleValid(toScale(scale)))
+  const shapes = isShapes(type)
+  const limit = Number(maxPoints)
+  const limitValid = !shapes || !maxPoints.trim() || (Number.isInteger(limit) && limit >= 3 && limit <= 5000)
+  const valid = limitValid && !!name.trim() && (hasNoText(type) || !!textColumn) && (!needsLabels || labelsValid(labels, minLabels)) && (type !== 'regression' || scaleValid(toScale(scale)))
 
   const submit = () =>
     create.mutate(
       {
-        name: name.trim(), type, multiple: type === 'image_classification' && multiple, textColumn: hasNoText(type) ? undefined : textColumn, scale: type === 'regression' ? toScale(scale) : undefined,
+        name: name.trim(), type, multiple: type === 'image_classification' && multiple, maxPoints: shapes && maxPoints.trim() ? limit : undefined, textColumn: hasNoText(type) ? undefined : textColumn, scale: type === 'regression' ? toScale(scale) : undefined,
         labels: !needsLabels ? [] : labels.map((l) => ({ name: l.name.trim(), description: l.description.trim(), kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples })),
       },
-      { onSuccess: () => { setName(''); setColumn(''); setLabels([]); setScale(emptyScale); setType(first); setMultiple(false); onOpenChange(false) } },
+      { onSuccess: () => { setName(''); setColumn(''); setLabels([]); setScale(emptyScale); setType(first); setMultiple(false); setMaxPoints(''); onOpenChange(false) } },
     )
 
   return (
@@ -77,6 +81,8 @@ export function NewTaskDialog({ dataset, columns, tabular = false, image = false
             <p className="text-xs text-muted-foreground">{t('datasets.annotation.api.textColumnHint')}</p>
           </div>}
           {type === 'image_classification' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} />{t('datasets.annotation.image.multiple')}</label>}
+          {shapes && <div className="space-y-1.5"><Label htmlFor="nt-max">{t('datasets.annotation.image.maxPoints')}</Label><Input id="nt-max" inputMode="numeric" placeholder="500" value={maxPoints} aria-invalid={!limitValid} onChange={(e) => setMaxPoints(e.target.value)} /></div>}
+          {type === 'image_keypoints' && <p className="text-xs text-muted-foreground">{t('datasets.annotation.image.keypointsHint')}</p>}
           {['image_caption', 'image_vqa'].includes(type) ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : type === 'regression' ? <ScaleForm value={scale} onChange={setScale} /> : type === 'qa' ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : <LabelsEditor key={type} labels={labels} onChange={setLabels} showKind={type === 'ner'} min={minLabels} />}
         </div>
         <ErrorNotice error={create.error} />

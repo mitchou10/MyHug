@@ -4,8 +4,10 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -305,3 +307,38 @@ class ImageCaption(Base):
     annotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"), index=True)
     position: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
+
+
+class ImageObject(Base):
+    """A shape drawn on an image: a polygon (detection, segmentation) or an open line, with its label. The points are
+    fractions of the image, between 0 and 1, so that the answer holds if the image is shown at another size. The shape
+    is read and written as a whole: no table for the points."""
+
+    __tablename__ = "image_objects"
+    __table_args__ = (
+        UniqueConstraint("annotation_id", "position", name="uq_image_objects_position"),
+        CheckConstraint("kind in ('polygon', 'polyline')", name="kind"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    annotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    label_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_labels.id"))
+    kind: Mapped[str] = mapped_column(String(16))
+    points: Mapped[list[list[float]]] = mapped_column(JSONB)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class ImageKeypoint(Base):
+    """A named point of an instance (one person, one sign...) on an image, and whether it is hidden behind something."""
+
+    __tablename__ = "image_keypoints"
+    __table_args__ = (UniqueConstraint("annotation_id", "instance", "label_id", name="uq_image_keypoints_point"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    annotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"), index=True)
+    instance: Mapped[int] = mapped_column(Integer)
+    label_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_labels.id"))
+    x: Mapped[float] = mapped_column(Float)
+    y: Mapped[float] = mapped_column(Float)
+    occluded: Mapped[bool] = mapped_column(Boolean, default=False)
