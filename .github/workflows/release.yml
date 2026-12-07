@@ -86,9 +86,22 @@ jobs:
       TARGET: ${{ needs.image-name.outputs.base }}-${{ matrix.service }}:${{ needs.release.outputs.version }}
       CATEGORY: trivy-${{ matrix.service }}
 
+  # The chart carries the global version (release-please bumps helm/Chart.yaml with the application) and is pushed to
+  # the registry of the repository, as an OCI artifact: ghcr.io/<owner>/<repo>/<chart>.
+  release-chart:
+    needs: [release, build]
+    if: needs.release.outputs.release-created == 'true'
+    uses: Mitchou10/github-workflow/.github/workflows/release-helm.yml@v0
+    permissions:
+      contents: read
+      packages: write
+    with:
+      CHART_PATH: helm
+      HELM_REPOS: cnpg=https://cloudnative-pg.github.io/charts,community-charts=https://community-charts.github.io/helm-charts
+
   # Must be the LAST job: keeps dev = main + unreleased work after a release.
   sync-prerelease-branch:
-    needs: [release, build, scan-images]
+    needs: [release, build, scan-images, release-chart]
     if: ${{ !cancelled() && github.ref_name == 'main' && needs.release.outputs.release-created == 'true' }}
     uses: Mitchou10/github-workflow/.github/workflows/sync-prerelease-branch.yml@v0
     permissions:

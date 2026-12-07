@@ -49,6 +49,8 @@ jobs:
         frontend:
           - 'frontend/**'
           - 'openapi.json'
+        helm:
+          - 'helm/**'
         ci:
           - '.github/**'
       ALWAYS: ci # a change to the workflows re-runs everything
@@ -179,6 +181,38 @@ jobs:
       PUSH: false # only checks that the Dockerfile builds
       CONTEXT: docker/mlflow
 
+  # ---- helm: the chart of the deployment ----
+  helm-lint:
+    needs: paths
+    if: contains(fromJSON(needs.paths.outputs.changed), 'helm')
+    uses: Mitchou10/github-workflow/.github/workflows/lint-helm.yml@v0
+    permissions:
+      contents: read
+    with:
+      CHART_DIRS: .
+      # Only the dependencies that are not OCI need a repository.
+      CHART_REPOS: cnpg=https://cloudnative-pg.github.io/charts,community-charts=https://community-charts.github.io/helm-charts
+
+  helm-schema:
+    needs: paths
+    if: contains(fromJSON(needs.paths.outputs.changed), 'helm')
+    uses: Mitchou10/github-workflow/.github/workflows/lint-helm-schema.yml@v0
+    permissions:
+      contents: read
+    with:
+      CHART_PATH: helm
+      VALUES_FILES: values.yaml,values/common-values.yaml
+
+  helm-render:
+    needs: paths
+    if: contains(fromJSON(needs.paths.outputs.changed), 'helm')
+    uses: Mitchou10/github-workflow/.github/workflows/lint-helm-render.yml@v0
+    permissions:
+      contents: read
+    with:
+      CHART_PATH: helm
+      VALUES_FILES: values/common-values.yaml
+
   # ---- sdk (Python / uv): the client of the API for programs ----
   sdk-lint:
     needs: paths
@@ -288,6 +322,9 @@ jobs:
       - mlflow-image
       - frontend
       - frontend-image
+      - helm-lint
+      - helm-schema
+      - helm-render
     uses: Mitchou10/github-workflow/.github/workflows/status-gate.yml@v0
     with:
       NEEDS: ${{ toJSON(needs) }}

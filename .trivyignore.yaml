@@ -1,0 +1,15 @@
+# Trivy findings accepted rather than fixed. `trivy fs` also reads the dependencies of the Helm chart
+# (helm/charts/*.tgz), rendered with their own default values.
+
+misconfigurations:
+  # "Root file system is not read-only" on the third-party subcharts. Upstream ships
+  # `readOnlyRootFilesystem: false` for these two because the containers write to their own filesystem
+  # (database files, object storage); our values do not override it. Making them read-only needs a writable
+  # volume per path and a test of each service, so it is accepted for now. Scoped to these two files: any
+  # other chart, or our own templates, still fail the gate.
+  - id: KSV-0014
+    paths:
+      - helm/charts/postgres/templates/statefulset.yaml
+      - helm/charts/rustfs/templates/deployment.yaml
+    statement: Third-party subcharts running with their upstream defaults; see the comment above.
+    expired_at: 2027-06-30
