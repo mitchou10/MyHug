@@ -5396,6 +5396,36 @@
             ],
             "title": "Reason"
           },
+          "spans": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SpanIn"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spans"
+          },
+          "pairs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PairIn"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pairs"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -5408,7 +5438,8 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "AnswerIn"
+        "title": "AnswerIn",
+        "description": "What a person says about a row. Which fields are used depends on the task: `label_id` for a classification,\n`spans` for an extraction, `pairs` for questions and answers. The server copies the passages from the text of the\nrow and checks their offsets."
       },
       "AnswerOut": {
         "properties": {
@@ -5459,6 +5490,27 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/SpanOut"
+            },
+            "type": "array",
+            "title": "Spans"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/PairOut"
+            },
+            "type": "array",
+            "title": "Pairs"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WarningOut"
+            },
+            "type": "array",
+            "title": "Warnings"
           }
         },
         "type": "object",
@@ -5470,7 +5522,10 @@
           "label_id",
           "reason",
           "version_number",
-          "updated_at"
+          "updated_at",
+          "spans",
+          "pairs",
+          "warnings"
         ],
         "title": "AnswerOut"
       },
@@ -8084,6 +8139,45 @@
             "maxLength": 1000,
             "title": "Description",
             "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "entity",
+              "semantic"
+            ],
+            "title": "Kind",
+            "default": "entity"
+          },
+          "value_type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "date",
+              "number",
+              "identifier",
+              "amount"
+            ],
+            "title": "Value Type",
+            "default": "text"
+          },
+          "formats": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Formats"
+          },
+          "examples": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Examples"
           }
         },
         "additionalProperties": false,
@@ -8111,6 +8205,28 @@
           "position": {
             "type": "integer",
             "title": "Position"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "value_type": {
+            "type": "string",
+            "title": "Value Type"
+          },
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Formats"
+          },
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Examples"
           }
         },
         "type": "object",
@@ -8118,7 +8234,11 @@
           "id",
           "name",
           "description",
-          "position"
+          "position",
+          "kind",
+          "value_type",
+          "formats",
+          "examples"
         ],
         "title": "LabelOut"
       },
@@ -8148,6 +8268,71 @@
               }
             ],
             "title": "Description"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "entity",
+                  "semantic"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "value_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "date",
+                  "number",
+                  "identifier",
+                  "amount"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Type"
+          },
+          "formats": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formats"
+          },
+          "examples": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Examples"
           }
         },
         "additionalProperties": false,
@@ -9547,6 +9732,109 @@
         ],
         "title": "Page[NotificationOut]"
       },
+      "PairIn": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Answer",
+            "description": "Typed by hand. Ignored when `answer_span` is given.",
+            "default": ""
+          },
+          "answer_span": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The answer is this passage: the server copies it"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Range"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Sources",
+            "description": "What supports the answer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "PairIn"
+      },
+      "PairOut": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "answer_span": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "answer",
+          "answer_span",
+          "sources",
+          "reason"
+        ],
+        "title": "PairOut"
+      },
       "PartOut": {
         "properties": {
           "number": {
@@ -9692,6 +9980,28 @@
         ],
         "title": "ProgressOut"
       },
+      "Range": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Range",
+        "description": "A passage of the text, in **characters**: the first one, and the one after the last (the end is excluded)."
+      },
       "RowOut": {
         "properties": {
           "row_index": {
@@ -9800,6 +10110,134 @@
         ],
         "title": "SignedPartOut"
       },
+      "SourceOut": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "text"
+        ],
+        "title": "SourceOut"
+      },
+      "SpanIn": {
+        "properties": {
+          "start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "End"
+          },
+          "label_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Label Id"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "The normalized value, kept as it is written"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "label_id"
+        ],
+        "title": "SpanIn"
+      },
+      "SpanOut": {
+        "properties": {
+          "label_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Label Id"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label_id",
+          "start",
+          "end",
+          "text",
+          "value",
+          "reason"
+        ],
+        "title": "SpanOut"
+      },
       "SplitOut": {
         "properties": {
           "name": {
@@ -9833,9 +10271,13 @@
           },
           "type": {
             "type": "string",
-            "const": "classification",
+            "enum": [
+              "classification",
+              "ner",
+              "qa"
+            ],
             "title": "Type",
-            "description": "The kind of answer. Others will come."
+            "description": "The kind of answer: a label, passages marked with labels, or questions with their answers. Others will come."
           },
           "text_column": {
             "type": "string",
@@ -9850,7 +10292,8 @@
             },
             "type": "array",
             "maxItems": 200,
-            "title": "Labels"
+            "title": "Labels",
+            "description": "None for questions and answers"
           }
         },
         "additionalProperties": false,
@@ -10424,6 +10867,41 @@
           "columns"
         ],
         "title": "VersionOut"
+      },
+      "WarningOut": {
+        "properties": {
+          "label_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Label Id"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label_id",
+          "start",
+          "end",
+          "value",
+          "message"
+        ],
+        "title": "WarningOut",
+        "description": "A value that does not follow the formats of its label: kept as written, and told."
       },
       "app__schemas__annotation__RowsOut": {
         "properties": {

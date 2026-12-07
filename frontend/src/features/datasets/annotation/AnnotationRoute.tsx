@@ -5,6 +5,7 @@ import { Container } from '@/components/Container'
 import { useDatasetOrDemo } from '../api/datasets'
 import { useTask } from './api/tasks'
 import { ClassificationWorkspace } from './ClassificationWorkspace'
+import { ExtractionWorkspace } from './ExtractionWorkspace'
 import { AnnotationWorkspace } from './AnnotationWorkspace'
 import { AudioWorkspace } from './AudioWorkspace'
 import { VideoWorkspace } from './VideoWorkspace'
@@ -22,8 +23,12 @@ export function AnnotationRoute() {
   const apiTask = useTask(projectId, !!d?.fromApi)
   const project = useAnnotations().projects.find((p) => p.id === projectId)
   if (found.isLoading || (d?.fromApi && apiTask.isPending)) return <Container className="max-w-4xl py-6"><Skeleton className="h-64 rounded-xl" /></Container>
-  // A task of the API (classification of a text): it reads and writes the server. The other kinds still run on the simulation.
-  if (d?.fromApi && apiTask.data) return <ClassificationWorkspace owner={d.owner} name={d.name} task={apiTask.data} />
+  // A task of the API (classification, entities or questions on a text): it reads and writes the server. The other kinds still run on the simulation.
+  if (d?.fromApi && apiTask.data) {
+    return apiTask.data.type === 'classification'
+      ? <ClassificationWorkspace owner={d.owner} name={d.name} task={apiTask.data} />
+      : <ExtractionWorkspace owner={d.owner} name={d.name} task={apiTask.data} />
+  }
   if (!d || !project) return <NotFoundPage />
   if (d.modality === 'timeseries') return <TimeSeriesWorkspace dataset={d} project={project} />
   if (d.modality === 'video') return project.task === 'video_tracking' ? <TrackingWorkspace dataset={d} project={project} /> : <VideoWorkspace dataset={d} project={project} />

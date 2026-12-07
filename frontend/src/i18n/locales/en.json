@@ -737,8 +737,17 @@
         "statusHint": {
           "open": "Annotators can answer.",
           "closed": "The task is closed: nobody can answer, and answers are kept."
-        }
-      }
+        },
+        "type": "Kind of task",
+        "qaNoLabels": "Questions and answers have no labels: each annotator writes the questions, the answers and their sources.",
+        "warned_one": "Saved. {{count}} value does not follow the format of its label: it is kept as written.",
+        "warned_other": "Saved. {{count}} values do not follow the format of their label: they are kept as written.",
+        "passages": "Passages",
+        "removePassage": "Remove this passage",
+        "removePair": "Remove question {{n}}",
+        "removeSource": "Remove this source"
+      },
+      "labelsHintOne": "At least 1 label, each with a different name."
     },
     "loading": "Loading…",
     "more": "Show {{count}} more",

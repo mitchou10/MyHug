@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import type { ValueType } from '../format'
 import { toAnswer, toProgress, toRows, toTask } from './mappers'
-import type { ApiAnswer, ApiProgress, ApiRows, ApiTask } from './types'
+import type { ApiAnswer, ApiLabel, ApiProgress, ApiRange, ApiRows, ApiTask, ApiTaskType } from './types'
 import type { WireAnswer, WireProgress, WireRows, WireTask } from './wire'
 
 export const keys = {
@@ -44,13 +45,23 @@ function useRefresh() {
   }
 }
 
-export interface NewTask { name: string; textColumn: string; labels: { name: string; description: string }[] }
+/** What a person writes of a label. The kind, the type of value, the formats and the examples are for the extraction of entities only. */
+export interface LabelWrite { name: string; description: string; kind?: 'entity' | 'semantic'; valueType?: ValueType; formats?: string[]; examples?: string[] }
+
+/** The label as the server takes it (snake_case), with what only an extraction has when the task is one. */
+const labelBody = (type: ApiTaskType, l: LabelWrite) => ({
+  name: l.name,
+  description: l.description,
+  ...(type === 'ner' ? { kind: l.kind ?? 'entity', value_type: l.valueType ?? 'text', formats: l.formats ?? [], examples: l.examples ?? [] } : {}),
+})
+
+export interface NewTask { name: string; type: ApiTaskType; textColumn: string; labels: LabelWrite[] }
 
 export function useCreateTask(dataset: string) {
   const refresh = useRefresh()
   return useMutation({
     mutationFn: async (input: NewTask): Promise<ApiTask> =>
-      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: 'classification', text_column: input.textColumn, labels: input.labels } })),
+      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: input.type, text_column: input.textColumn, labels: input.labels.map((l) => labelBody(input.type, l)) } })),
     onSuccess: refresh,
   })
 }
@@ -75,28 +86,6 @@ export function useDeleteTask(task: ApiTask) {
 }
 
 // ---- the labels: each change gives back the whole task, so the screens never guess an id
-
-export function useAddLabel(task: ApiTask) {
-  const refresh = useRefresh()
-  return useMutation({
-    mutationFn: async (label: { name: string; description: string }) => {
-      await api(`${one(task.id)}/labels`, { method: 'POST', json: label })
-      return toTask(await api<WireTask>(one(task.id)))
-    },
-    onSuccess: refresh,
-  })
-}
-
-export function useUpdateLabel(task: ApiTask) {
-  const refresh = useRefresh()
-  return useMutation({
-    mutationFn: async ({ id, ...patch }: { id: string; name?: string; description?: string }) => {
-      await api(`${one(task.id)}/labels/${encodeURIComponent(id)}`, { method: 'PATCH', json: patch })
-      return toTask(await api<WireTask>(one(task.id)))
-    },
-    onSuccess: refresh,
-  })
-}
 
 export function useDeleteLabel(task: ApiTask) {
   const refresh = useRefresh()
@@ -135,14 +124,33 @@ export function useProgress(id: string) {
 
 const answerAddress = (id: string, split: string, rowIndex: number) => `${one(id)}/rows/${encodeURIComponent(split)}/${rowIndex}/annotation`
 
-export interface AnswerInput { split: string; rowIndex: number; labelId: string | null; reason: string | null; status?: 'draft' | 'submitted' }
+/** What I say about a row: a label (classification), the passages (extraction) or the pairs (questions), in characters. Only what is given is sent. */
+export interface SpanDraft extends ApiRange { labelId: string; value: string | null; reason: string | null }
+export interface PairDraft { question: string; answer: string; answerSpan: ApiRange | null; sources: ApiRange[]; reason: string | null }
+export interface AnswerInput {
+  split: string
+  rowIndex: number
+  labelId?: string | null
+  reason?: string | null
+  spans?: SpanDraft[]
+  pairs?: PairDraft[]
+  status?: 'draft' | 'submitted'
+}
+
+const answerBody = ({ labelId, reason, spans, pairs, status = 'submitted' }: AnswerInput) => ({
+  status,
+  ...(labelId !== undefined ? { label_id: labelId } : {}),
+  ...(reason !== undefined ? { reason } : {}),
+  ...(spans ? { spans: spans.map((s) => ({ label_id: s.labelId, start: s.start, end: s.end, value: s.value, reason: s.reason })) } : {}),
+  ...(pairs ? { pairs: pairs.map((p) => ({ question: p.question, answer: p.answer, answer_span: p.answerSpan, sources: p.sources.map(({ start, end }) => ({ start, end })), reason: p.reason })) } : {}),
+})
 
 /** Saves my answer to a row (it replaces the one before). The rows and the progress are read again. */
 export function usePutAnswer(taskId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: async ({ split, rowIndex, labelId, reason, status = 'submitted' }: AnswerInput): Promise<ApiAnswer> =>
-      toAnswer(await api<WireAnswer>(answerAddress(taskId, split, rowIndex), { method: 'PUT', json: { label_id: labelId, reason, status } })),
+    mutationFn: async (input: AnswerInput): Promise<ApiAnswer> =>
+      toAnswer(await api<WireAnswer>(answerAddress(taskId, input.split, input.rowIndex), { method: 'PUT', json: answerBody(input) })),
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: keys.rowsOf(taskId) }), client.invalidateQueries({ queryKey: keys.progress(taskId) })]),
   })
 }
@@ -155,7 +163,11 @@ export function useDeleteAnswer(taskId: string) {
   })
 }
 
-export interface TaskEdit { name: string; status: 'open' | 'closed'; labels: { id: string; name: string; description: string }[] }
+export interface TaskEdit { name: string; status: 'open' | 'closed'; labels: ({ id: string } & LabelWrite)[] }
+
+const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
+const unchanged = (old: ApiLabel, l: LabelWrite) =>
+  old.name === l.name && old.description === l.description && (l.kind ?? old.kind) === old.kind && (l.valueType ?? old.valueType) === old.valueType && same(l.formats ?? old.formats, old.formats) && same(l.examples ?? old.examples, old.examples)
 
 /**
  * Saves what the editor changed in one go: the name and status of the task, then its labels (the ones taken out, the ones
@@ -170,8 +182,8 @@ export function useSaveTask(task: ApiTask) {
       for (const old of task.labels) if (!edit.labels.some((l) => l.id === old.id)) await api(`${one(task.id)}/labels/${encodeURIComponent(old.id)}`, { method: 'DELETE' })
       for (const label of edit.labels) {
         const old = known.get(label.id)
-        if (!old) await api(`${one(task.id)}/labels`, { method: 'POST', json: { name: label.name, description: label.description } })
-        else if (old.name !== label.name || old.description !== label.description) await api(`${one(task.id)}/labels/${encodeURIComponent(label.id)}`, { method: 'PATCH', json: { name: label.name, description: label.description } })
+        if (!old) await api(`${one(task.id)}/labels`, { method: 'POST', json: labelBody(task.type, label) })
+        else if (!unchanged(old, label)) await api(`${one(task.id)}/labels/${encodeURIComponent(label.id)}`, { method: 'PATCH', json: labelBody(task.type, label) })
       }
       return toTask(await api<WireTask>(one(task.id)))
     },

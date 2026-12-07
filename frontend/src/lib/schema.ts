@@ -1248,12 +1248,21 @@ export interface components {
             /** Revoked At */
             revoked_at: string | null;
         };
-        /** AnswerIn */
+        /**
+         * AnswerIn
+         * @description What a person says about a row. Which fields are used depends on the task: `label_id` for a classification,
+         *     `spans` for an extraction, `pairs` for questions and answers. The server copies the passages from the text of the
+         *     row and checks their offsets.
+         */
         AnswerIn: {
             /** Label Id */
             label_id?: string | null;
             /** Reason */
             reason?: string | null;
+            /** Spans */
+            spans?: components["schemas"]["SpanIn"][] | null;
+            /** Pairs */
+            pairs?: components["schemas"]["PairIn"][] | null;
             /**
              * Status
              * @default submitted
@@ -1282,6 +1291,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Spans */
+            spans: components["schemas"]["SpanOut"][];
+            /** Pairs */
+            pairs: components["schemas"]["PairOut"][];
+            /** Warnings */
+            warnings: components["schemas"]["WarningOut"][];
         };
         /**
          * ApiIn
@@ -2284,6 +2299,22 @@ export interface components {
              * @default
              */
             description: string;
+            /**
+             * Kind
+             * @default entity
+             * @enum {string}
+             */
+            kind: "entity" | "semantic";
+            /**
+             * Value Type
+             * @default text
+             * @enum {string}
+             */
+            value_type: "text" | "date" | "number" | "identifier" | "amount";
+            /** Formats */
+            formats?: string[];
+            /** Examples */
+            examples?: string[];
         };
         /** LabelOut */
         LabelOut: {
@@ -2298,6 +2329,14 @@ export interface components {
             description: string;
             /** Position */
             position: number;
+            /** Kind */
+            kind: string;
+            /** Value Type */
+            value_type: string;
+            /** Formats */
+            formats: string[];
+            /** Examples */
+            examples: string[];
         };
         /** LabelPatch */
         LabelPatch: {
@@ -2305,6 +2344,14 @@ export interface components {
             name?: string | null;
             /** Description */
             description?: string | null;
+            /** Kind */
+            kind?: ("entity" | "semantic") | null;
+            /** Value Type */
+            value_type?: ("text" | "date" | "number" | "identifier" | "amount") | null;
+            /** Formats */
+            formats?: string[] | null;
+            /** Examples */
+            examples?: string[] | null;
         };
         /** LikeOut */
         LikeOut: {
@@ -2797,6 +2844,38 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** PairIn */
+        PairIn: {
+            /** Question */
+            question: string;
+            /**
+             * Answer
+             * @description Typed by hand. Ignored when `answer_span` is given.
+             * @default
+             */
+            answer: string;
+            /** @description The answer is this passage: the server copies it */
+            answer_span?: components["schemas"]["Range"] | null;
+            /**
+             * Sources
+             * @description What supports the answer
+             */
+            sources?: components["schemas"]["Range"][];
+            /** Reason */
+            reason?: string | null;
+        };
+        /** PairOut */
+        PairOut: {
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            answer_span: components["schemas"]["Range"] | null;
+            /** Sources */
+            sources: components["schemas"]["SourceOut"][];
+            /** Reason */
+            reason: string | null;
+        };
         /** PartOut */
         PartOut: {
             /** Number */
@@ -2860,6 +2939,16 @@ export interface components {
             /** By Label */
             by_label: components["schemas"]["LabelCountOut"][];
         };
+        /**
+         * Range
+         * @description A passage of the text, in **characters**: the first one, and the one after the last (the end is excluded).
+         */
+        Range: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+        };
         /** RowOut */
         RowOut: {
             /** Row Index */
@@ -2901,6 +2990,52 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** SourceOut */
+        SourceOut: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Text */
+            text: string;
+        };
+        /** SpanIn */
+        SpanIn: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /**
+             * Label Id
+             * Format: uuid
+             */
+            label_id: string;
+            /**
+             * Value
+             * @description The normalized value, kept as it is written
+             */
+            value?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** SpanOut */
+        SpanOut: {
+            /**
+             * Label Id
+             * Format: uuid
+             */
+            label_id: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Text */
+            text: string;
+            /** Value */
+            value: string | null;
+            /** Reason */
+            reason: string | null;
+        };
         /** SplitOut */
         SplitOut: {
             /** Name */
@@ -2916,16 +3051,19 @@ export interface components {
             name: string;
             /**
              * Type
-             * @description The kind of answer. Others will come.
-             * @constant
+             * @description The kind of answer: a label, passages marked with labels, or questions with their answers. Others will come.
+             * @enum {string}
              */
-            type: "classification";
+            type: "classification" | "ner" | "qa";
             /**
              * Text Column
              * @description The column that holds the text to annotate
              */
             text_column: string;
-            /** Labels */
+            /**
+             * Labels
+             * @description None for questions and answers
+             */
             labels?: components["schemas"]["LabelIn"][];
         };
         /** TaskMetricsOut */
@@ -3141,6 +3279,25 @@ export interface components {
             created_at: string;
             /** Columns */
             columns: components["schemas"]["ColumnOut"][];
+        };
+        /**
+         * WarningOut
+         * @description A value that does not follow the formats of its label: kept as written, and told.
+         */
+        WarningOut: {
+            /**
+             * Label Id
+             * Format: uuid
+             */
+            label_id: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Value */
+            value: string;
+            /** Message */
+            message: string;
         };
         /** RowsOut */
         app__schemas__annotation__RowsOut: {

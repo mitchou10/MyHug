@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.models import Annotation, AnnotationLabel, AnnotationTask
+from app.models import Annotation, AnnotationLabel, AnnotationSpan, AnnotationTask, QaPair, QaSource
 from app.repositories.base import Repository
 
 
@@ -50,13 +50,23 @@ class AnnotationRepository(Repository):
         return list(result.scalars())
 
     async def usage(self, task_id: uuid.UUID) -> dict[uuid.UUID, int]:
-        """How many answers use each label of a task."""
-        result = await self._db.execute(
+        """How many answers use each label of a task: a label chosen (classification), or a label on a passage."""
+        chosen = await self._db.execute(
             select(Annotation.label_id, func.count())
             .where(Annotation.task_id == task_id, Annotation.label_id.is_not(None))
             .group_by(Annotation.label_id)
         )
-        return {label_id: count for label_id, count in result.all() if label_id is not None}
+        marked = await self._db.execute(
+            select(AnnotationSpan.label_id, func.count(func.distinct(AnnotationSpan.annotation_id)))
+            .join(Annotation, Annotation.id == AnnotationSpan.annotation_id)
+            .where(Annotation.task_id == task_id)
+            .group_by(AnnotationSpan.label_id)
+        )
+        usage: dict[uuid.UUID, int] = {}
+        for label_id, count in [*chosen.all(), *marked.all()]:
+            if label_id is not None:
+                usage[label_id] = usage.get(label_id, 0) + count
+        return usage
 
     # ---- answers
 
@@ -133,3 +143,62 @@ class AnnotationRepository(Repository):
         )
         done, submitted = mine.one()
         return done, submitted, rows.scalar_one(), people.scalar_one()
+
+    # ---- what an answer holds besides a label: passages (extraction) and pairs of question and answer
+
+    async def replace_content(
+        self, annotation_id: uuid.UUID, spans: list[AnnotationSpan], pairs: list[tuple[QaPair, list[QaSource]]]
+    ) -> None:
+        """What my answer holds is replaced as a whole: the passages and the pairs it had are gone."""
+        await self._db.execute(delete(AnnotationSpan).where(AnnotationSpan.annotation_id == annotation_id))
+        await self._db.execute(delete(QaPair).where(QaPair.annotation_id == annotation_id))
+        for span in spans:
+            span.annotation_id = annotation_id
+            self._db.add(span)
+        for pair, sources in pairs:
+            pair.annotation_id = annotation_id
+            self._db.add(pair)
+            await self._db.flush()
+            for source in sources:
+                source.pair_id = pair.id
+                self._db.add(source)
+        await self._db.flush()
+
+    async def spans_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[AnnotationSpan]]:
+        found: dict[uuid.UUID, list[AnnotationSpan]] = {}
+        if not annotation_ids:
+            return found
+        result = await self._db.execute(
+            select(AnnotationSpan)
+            .where(AnnotationSpan.annotation_id.in_(annotation_ids))
+            .order_by(AnnotationSpan.start_char, AnnotationSpan.end_char, AnnotationSpan.id)
+        )
+        for span in result.scalars():
+            found.setdefault(span.annotation_id, []).append(span)
+        return found
+
+    async def pairs_of(self, annotation_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[tuple[QaPair, list[QaSource]]]]:
+        found: dict[uuid.UUID, list[tuple[QaPair, list[QaSource]]]] = {}
+        if not annotation_ids:
+            return found
+        pairs = (
+            (
+                await self._db.execute(
+                    select(QaPair).where(QaPair.annotation_id.in_(annotation_ids)).order_by(QaPair.position, QaPair.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        sources: dict[uuid.UUID, list[QaSource]] = {}
+        if pairs:
+            result = await self._db.execute(
+                select(QaSource)
+                .where(QaSource.pair_id.in_([p.id for p in pairs]))
+                .order_by(QaSource.start_char, QaSource.end_char, QaSource.id)
+            )
+            for source in result.scalars():
+                sources.setdefault(source.pair_id, []).append(source)
+        for pair in pairs:
+            found.setdefault(pair.annotation_id, []).append((pair, sources.get(pair.id, [])))
+        return found

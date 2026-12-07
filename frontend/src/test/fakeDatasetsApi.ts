@@ -5,11 +5,35 @@
  * answers, the progress. The screens are tested against it, the real backend against its own tests.
  */
 import type { WireDataset, WirePage } from '@/features/datasets/api/wire'
-import type { WireAnswer, WireProgress, WireTask } from '@/features/datasets/annotation/api/wire'
+import type { WireAnswer, WireLabel, WireProgress, WireTask } from '@/features/datasets/annotation/api/wire'
 import { Reply, type FakeUser } from './fakeFeedbackApi'
 
 const T = '2026-11-01T09:00:00Z'
 const fail = (status: number, detail: string) => new Reply(status, { detail })
+
+/** A label as the server holds it: what only an extraction has takes the defaults for the other tasks. */
+const labelOf = (id: string, position: number, l: Partial<WireLabel> & { name: string }): WireLabel => ({
+  id, position, description: '', kind: 'entity', value_type: 'text', formats: [], examples: [], ...l,
+})
+
+/** The same syntax as `format.ts`: dates `YYYY MM DD HH mm ss`, others `D` a digit, `A` a letter, `X` either, `+` one or more. */
+function matchesFormats(value: string, formats: string[], type: string) {
+  if (!formats.length) return true
+  return formats.some((f) => {
+    let re = ''
+    for (let i = 0; i < f.length; i++) {
+      const m = type === 'date' ? /^(YYYY|YY|MM|DD|HH|mm|ss)/.exec(f.slice(i)) : null
+      if (m) { re += m[0] === 'YYYY' ? '\\d{4}' : '\\d{2}'; i += m[0].length - 1; continue }
+      if (type !== 'date' && 'DAX'.includes(f[i])) {
+        re += f[i] === 'D' ? '\\d' : f[i] === 'A' ? '[A-Za-z]' : '[A-Za-z0-9]'
+        if (f[i + 1] === '+') { re += '+'; i++ }
+        continue
+      }
+      re += f[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    }
+    return new RegExp(`^${re}$`).test(value.trim())
+  })
+}
 
 export interface SeedDataset {
   owner: string
@@ -28,6 +52,7 @@ export interface SeedDataset {
 export interface SeedTask {
   dataset: string
   name: string
+  type?: 'classification' | 'ner' | 'qa'
   labels?: string[]
   textColumn?: string
   status?: 'open' | 'closed'
@@ -77,8 +102,8 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
     addTask: (task) => {
       const found = datasets.find((s) => `${s.wire.owner}/${s.wire.name}` === task.dataset)!
       const wire: WireTask = {
-        id: uuid(), dataset: task.dataset, name: task.name, type: 'classification', status: task.status ?? 'open', config: { text_column: task.textColumn ?? 'text' },
-        labels: (task.labels ?? []).map((name, position) => ({ id: uuid(), name, description: '', position })), created_by_username: task.createdBy ?? found.wire.owner,
+        id: uuid(), dataset: task.dataset, name: task.name, type: task.type ?? 'classification', status: task.status ?? 'open', config: { text_column: task.textColumn ?? 'text' },
+        labels: (task.labels ?? []).map((name, position) => labelOf(uuid(), position, { name })), created_by_username: task.createdBy ?? found.wire.owner,
         created_at: T, can_edit: false, can_annotate: true,
       }
       stored.push({ wire, answers: new Map() })
@@ -144,9 +169,11 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         if (!canEdit(s)) return fail(403, 'You cannot change this dataset')
         const data = body()
         if (!s.wire.columns!.some((c) => c.name === data.text_column)) return fail(422, `The dataset has no column '${data.text_column}'`)
-        const wire = api.addTask({ dataset: `${s.wire.owner}/${s.wire.name}`, name: data.name, textColumn: data.text_column, labels: [], createdBy: user.username })
+        if (!['classification', 'ner', 'qa'].includes(data.type)) return fail(422, 'Unknown kind of task')
+        if (data.type === 'qa' && data.labels?.length) return fail(422, 'A task of questions and answers has no labels')
+        const wire = api.addTask({ dataset: `${s.wire.owner}/${s.wire.name}`, name: data.name, type: data.type, textColumn: data.text_column, labels: [], createdBy: user.username })
         const task = stored.find((t) => t.wire.id === wire.id)!
-        task.wire.labels = (data.labels as { name: string; description?: string }[]).map((l, position) => ({ id: uuid(), name: l.name, description: l.description ?? '', position }))
+        task.wire.labels = (data.labels as (Partial<WireLabel> & { name: string })[]).map((l, position) => labelOf(uuid(), position, l))
         return new Reply(201, taskView(task))
       }
       return undefined
@@ -176,7 +203,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (method === 'POST') {
         const data = body()
         if (labels.some((l) => l.name.toLowerCase() === String(data.name).toLowerCase())) return fail(409, 'A label with this name already exists')
-        const added = { id: uuid(), name: data.name, description: data.description ?? '', position: labels.length }
+        const added = labelOf(uuid(), labels.length, data as Partial<WireLabel> & { name: string })
         labels.push(added)
         return new Reply(201, added)
       }
@@ -185,7 +212,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (method === 'PATCH') {
         const data = body()
         if (data.name && labels.some((l) => l !== found && l.name.toLowerCase() === String(data.name).toLowerCase())) return fail(409, 'A label with this name already exists')
-        Object.assign(found, { ...(data.name ? { name: data.name } : {}), ...(data.description !== undefined && data.description !== null ? { description: data.description } : {}) })
+        for (const key of ['name', 'description', 'kind', 'value_type', 'formats', 'examples'] as const) if (data[key] !== undefined && data[key] !== null) Object.assign(found, { [key]: data[key] })
         return new Reply(200, found)
       }
       // Deleting a label does not touch the answers that used it: they keep it, it is only gone from the list.
@@ -208,10 +235,44 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (task.wire.status === 'closed') return fail(409, 'This task is closed')
       if (method === 'DELETE') { task.answers.delete(key); return new Reply(204) }
       const data = body()
+      const text = textOf(task, dataset, (dataset.rows[decodeURIComponent(annotation[1])] ?? [])[Number(annotation[2])] ?? [])
+      const type = task.wire.type
       if (data.label_id && !task.wire.labels.some((l) => l.id === data.label_id)) return fail(422, 'This label does not exist')
+      if (type !== 'classification' && data.label_id) return fail(422, 'This task has no single label')
+      if (type !== 'ner' && data.spans) return fail(422, 'This task has no spans')
+      if (type !== 'qa' && data.pairs) return fail(422, 'This task has no questions')
+      const inText = (r: { start: number; end: number }) => Number.isInteger(r.start) && Number.isInteger(r.end) && r.start >= 0 && r.end > r.start && r.end <= text.length
+      const warnings: WireAnswer['warnings'] = []
+      const spans: WireAnswer['spans'] = []
+      const pairs: WireAnswer['pairs'] = []
+      if (type === 'ner') {
+        const given = (data.spans ?? []) as { label_id: string; start: number; end: number; value?: string | null; reason?: string | null }[]
+        if (!given.length && data.status !== 'draft') return fail(422, 'An extraction needs at least one passage')
+        for (const sp of given) {
+          const lab = task.wire.labels.find((l) => l.id === sp.label_id)
+          if (!lab) return fail(422, 'This label does not exist')
+          if (!inText(sp)) return fail(422, 'A passage is outside of the text')
+          if (spans.some((x) => x.label_id === sp.label_id && x.start === sp.start && x.end === sp.end)) return fail(422, 'A passage has the same label twice')
+          spans.push({ label_id: sp.label_id, start: sp.start, end: sp.end, text: text.slice(sp.start, sp.end), value: sp.value ?? null, reason: sp.reason ?? null })
+          if (sp.value && !matchesFormats(sp.value, lab.formats, lab.value_type)) warnings.push({ label_id: sp.label_id, start: sp.start, end: sp.end, value: sp.value, message: `The value does not follow ${lab.formats.join(' | ')}` })
+        }
+      }
+      if (type === 'qa') {
+        const given = (data.pairs ?? []) as { question: string; answer?: string; answer_span?: { start: number; end: number } | null; sources?: { start: number; end: number }[]; reason?: string | null }[]
+        if (!given.length && data.status !== 'draft') return fail(422, 'A task of questions needs at least one pair')
+        for (const p of given) {
+          if (!p.question.trim()) return fail(422, 'A question is empty')
+          if (p.answer_span && !inText(p.answer_span)) return fail(422, 'The answer is outside of the text')
+          if ((p.sources ?? []).some((x) => !inText(x))) return fail(422, 'A source is outside of the text')
+          const answer = p.answer_span ? text.slice(p.answer_span.start, p.answer_span.end) : (p.answer ?? '').trim()
+          if (!answer) return fail(422, 'A question needs its answer')
+          pairs.push({ question: p.question.trim(), answer, answer_span: p.answer_span ?? null, sources: (p.sources ?? []).map((x) => ({ ...x, text: text.slice(x.start, x.end) })), reason: p.reason ?? null })
+        }
+      }
+      if (type === 'classification' && !data.label_id && (data.status ?? 'submitted') === 'submitted') return fail(422, 'An answer needs a label')
       const answer: WireAnswer = {
         split: decodeURIComponent(annotation[1]), row_index: Number(annotation[2]), status: data.status ?? 'submitted', source: 'human', label_id: data.label_id ?? null,
-        reason: data.reason ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`,
+        reason: data.reason ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`, spans, pairs, warnings,
       }
       task.answers.set(key, answer)
       return new Reply(200, answer)
@@ -222,7 +283,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       const mine = [...task.answers.values()]
       const progress: WireProgress = {
         total, mine: mine.length, mine_submitted: mine.filter((a) => a.status === 'submitted').length, answered_rows: mine.length, annotators: mine.length ? 1 : 0,
-        by_label: task.wire.labels.map((l) => ({ label_id: l.id, answers: mine.filter((a) => a.label_id === l.id).length })).filter((b) => b.answers > 0),
+        by_label: task.wire.labels.map((l) => ({ label_id: l.id, answers: mine.filter((a) => a.label_id === l.id || a.spans.some((s) => s.label_id === l.id)).length })).filter((b) => b.answers > 0),
       }
       return new Reply(200, progress)
     }

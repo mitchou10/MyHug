@@ -4,11 +4,23 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models import Annotation, AnnotationLabel
-from app.services.annotations import Progress, RowsToAnnotate, TaskView
+from app.models import AnnotationLabel
+from app.services.annotations import (
+    AnswerView,
+    LabelInput,
+    PairInput,
+    Progress,
+    RowsToAnnotate,
+    SpanInput,
+    TaskView,
+)
 
 Name = Annotated[str, Field(min_length=1, max_length=100)]
 Description = Annotated[str, Field(max_length=1000)]
+Kind = Literal["entity", "semantic"]
+ValueType = Literal["text", "date", "number", "identifier", "amount"]
+# A format or an example: a short line. How many of them is the service's to say.
+ShortText = Annotated[str, Field(max_length=500)]
 
 
 class LabelIn(BaseModel):
@@ -16,6 +28,17 @@ class LabelIn(BaseModel):
 
     name: Name
     description: Description = ""
+    # Only for the extraction of entities. `kind`: a small unit (`entity`: a name, a date) or a meaning that is often
+    # longer (`semantic`: an offence, a sentence). `formats`: how the normalized value is written, see `value_type`.
+    kind: Kind = "entity"
+    value_type: ValueType = "text"
+    formats: list[ShortText] = Field(default_factory=list, max_length=20)
+    examples: list[ShortText] = Field(default_factory=list, max_length=20)
+
+    def to_input(self) -> LabelInput:
+        return LabelInput(
+            self.name, self.description, self.kind, self.value_type, tuple(self.formats), tuple(self.examples)
+        )
 
 
 class LabelPatch(BaseModel):
@@ -23,6 +46,10 @@ class LabelPatch(BaseModel):
 
     name: Name | None = None
     description: Description | None = None
+    kind: Kind | None = None
+    value_type: ValueType | None = None
+    formats: list[ShortText] | None = Field(None, max_length=20)
+    examples: list[ShortText] | None = Field(None, max_length=20)
 
 
 class LabelOut(BaseModel):
@@ -30,19 +57,35 @@ class LabelOut(BaseModel):
     name: str
     description: str
     position: int
+    kind: str
+    value_type: str
+    formats: list[str]
+    examples: list[str]
 
     @classmethod
     def of(cls, label: AnnotationLabel) -> "LabelOut":
-        return cls(id=label.id, name=label.name, description=label.description, position=label.position)
+        return cls(
+            id=label.id,
+            name=label.name,
+            description=label.description,
+            position=label.position,
+            kind=label.kind,
+            value_type=label.value_type,
+            formats=label.formats,
+            examples=label.examples,
+        )
 
 
 class TaskIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Name
-    type: Literal["classification"] = Field(description="The kind of answer. Others will come.")
+    type: Literal["classification", "ner", "qa"] = Field(
+        description="The kind of answer: a label, passages marked with labels, or questions with their answers. "
+        "Others will come."
+    )
     text_column: str = Field(min_length=1, max_length=200, description="The column that holds the text to annotate")
-    labels: list[LabelIn] = Field(default_factory=list, max_length=200)
+    labels: list[LabelIn] = Field(default_factory=list, max_length=200, description="None for questions and answers")
 
 
 class TaskPatch(BaseModel):
@@ -83,12 +126,77 @@ class TaskOut(BaseModel):
         )
 
 
+class Range(BaseModel):
+    """A passage of the text, in **characters**: the first one, and the one after the last (the end is excluded)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start: int = Field(ge=0)
+    end: int = Field(ge=1)
+
+
+class SpanIn(Range):
+    label_id: uuid.UUID
+    value: str | None = Field(None, max_length=1000, description="The normalized value, kept as it is written")
+    reason: str | None = Field(None, max_length=2000)
+
+
+class PairIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(max_length=2000)
+    answer: str = Field("", max_length=4000, description="Typed by hand. Ignored when `answer_span` is given.")
+    answer_span: Range | None = Field(None, description="The answer is this passage: the server copies it")
+    sources: list[Range] = Field(default_factory=list, max_length=20, description="What supports the answer")
+    reason: str | None = Field(None, max_length=2000)
+
+
 class AnswerIn(BaseModel):
+    """What a person says about a row. Which fields are used depends on the task: `label_id` for a classification,
+    `spans` for an extraction, `pairs` for questions and answers. The server copies the passages from the text of the
+    row and checks their offsets."""
+
     model_config = ConfigDict(extra="forbid")
 
     label_id: uuid.UUID | None = None
     reason: str | None = Field(None, max_length=2000)
+    spans: list[SpanIn] | None = Field(None, max_length=500)
+    pairs: list[PairIn] | None = Field(None, max_length=50)
     status: Literal["draft", "submitted"] = "submitted"
+
+
+class SpanOut(BaseModel):
+    label_id: uuid.UUID
+    start: int
+    end: int
+    text: str
+    value: str | None
+    reason: str | None
+
+
+class SourceOut(BaseModel):
+    start: int
+    end: int
+    text: str
+
+
+class PairOut(BaseModel):
+    question: str
+    answer: str
+    # Null when the answer was typed and is not a passage of the text.
+    answer_span: Range | None
+    sources: list[SourceOut]
+    reason: str | None
+
+
+class WarningOut(BaseModel):
+    """A value that does not follow the formats of its label: kept as written, and told."""
+
+    label_id: uuid.UUID
+    start: int
+    end: int
+    value: str
+    message: str
 
 
 class AnswerOut(BaseModel):
@@ -101,9 +209,14 @@ class AnswerOut(BaseModel):
     # The version of the dataset the answer was given on.
     version_number: int
     updated_at: datetime
+    # What an extraction or a task of questions holds. Empty for a classification.
+    spans: list[SpanOut]
+    pairs: list[PairOut]
+    warnings: list[WarningOut]
 
     @classmethod
-    def of(cls, a: Annotation) -> "AnswerOut":
+    def of(cls, view: AnswerView) -> "AnswerOut":
+        a = view.annotation
         return cls(
             split=a.split,
             row_index=a.row_index,
@@ -113,7 +226,50 @@ class AnswerOut(BaseModel):
             reason=a.reason,
             version_number=a.version_number,
             updated_at=a.updated_at,
+            spans=[
+                SpanOut(
+                    label_id=s.label_id, start=s.start_char, end=s.end_char, text=s.text, value=s.value, reason=s.reason
+                )
+                for s in view.spans
+            ],
+            pairs=[
+                PairOut(
+                    question=p.pair.question,
+                    answer=p.pair.answer,
+                    answer_span=(
+                        Range(start=p.pair.answer_start_char, end=p.pair.answer_end_char)
+                        if p.pair.answer_start_char is not None and p.pair.answer_end_char is not None
+                        else None
+                    ),
+                    sources=[SourceOut(start=s.start_char, end=s.end_char, text=s.text) for s in p.sources],
+                    reason=p.pair.reason,
+                )
+                for p in view.pairs
+            ],
+            warnings=[
+                WarningOut(label_id=w.label_id, start=w.start, end=w.end, value=w.value, message=w.message)
+                for w in view.warnings
+            ],
         )
+
+    @staticmethod
+    def span_inputs(spans: list[SpanIn] | None) -> list[SpanInput] | None:
+        return None if spans is None else [SpanInput(s.label_id, s.start, s.end, s.value, s.reason) for s in spans]
+
+    @staticmethod
+    def pair_inputs(pairs: list[PairIn] | None) -> list[PairInput] | None:
+        if pairs is None:
+            return None
+        return [
+            PairInput(
+                p.question,
+                p.answer,
+                (p.answer_span.start, p.answer_span.end) if p.answer_span else None,
+                tuple((s.start, s.end) for s in p.sources),
+                p.reason,
+            )
+            for p in pairs
+        ]
 
 
 class RowOut(BaseModel):

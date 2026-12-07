@@ -17,6 +17,7 @@ from app.schemas.annotation import (
     TaskOut,
     TaskPatch,
 )
+from app.services.annotations import AnswerBody
 
 router = APIRouter(tags=["annotation"])
 
@@ -41,7 +42,7 @@ async def create_task(owner: str, name: str, data: TaskIn, actor: ActorDep, serv
         task_name=data.name,
         type=data.type,
         text_column=data.text_column,
-        labels=[(label.name, label.description) for label in data.labels],
+        labels=[label.to_input() for label in data.labels],
     )
     return TaskOut.from_view(view)
 
@@ -72,7 +73,7 @@ async def delete_task(task_id: uuid.UUID, actor: ActorDep, service: AnnotationSe
 
 @router.post("/api/tasks/{task_id}/labels", status_code=status.HTTP_201_CREATED, summary="Add a label")
 async def add_label(task_id: uuid.UUID, data: LabelIn, actor: ActorDep, service: AnnotationServiceDep) -> LabelOut:
-    return LabelOut.of(await service.add_label(actor, task_id, name=data.name, description=data.description))
+    return LabelOut.of(await service.add_label(actor, task_id, data.to_input()))
 
 
 @router.patch(
@@ -82,7 +83,10 @@ async def add_label(task_id: uuid.UUID, data: LabelIn, actor: ActorDep, service:
 async def update_label(
     task_id: uuid.UUID, label_id: uuid.UUID, data: LabelPatch, actor: ActorDep, service: AnnotationServiceDep
 ) -> LabelOut:
-    label = await service.update_label(actor, task_id, label_id, name=data.name, description=data.description)
+    extras = data.model_dump(include={"kind", "value_type", "formats", "examples"}, exclude_none=True)
+    label = await service.update_label(
+        actor, task_id, label_id, name=data.name, description=data.description, extras=extras
+    )
     return LabelOut.of(label)
 
 
@@ -126,10 +130,14 @@ async def put_answer(
     actor: ActorDep,
     service: AnnotationServiceDep,
 ) -> AnswerOut:
-    answer = await service.answer(
-        actor, task_id, split, row_index, label_id=data.label_id, reason=data.reason, status=data.status
+    body = AnswerBody(
+        label_id=data.label_id,
+        reason=data.reason,
+        spans=AnswerOut.span_inputs(data.spans),
+        pairs=AnswerOut.pair_inputs(data.pairs),
     )
-    return AnswerOut.of(answer)
+    view = await service.answer(actor, task_id, split, row_index, body=body, status=data.status)
+    return AnswerOut.of(view)
 
 
 @router.delete(

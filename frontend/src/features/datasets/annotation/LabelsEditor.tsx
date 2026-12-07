@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button'
 import { LabelDialog } from './LabelDialog'
 import { newLabel, type LabelDef } from './store'
 
-export const labelsValid = (labels: LabelDef[]) => labels.length >= 2 && labels.every((l) => l.name.trim()) && new Set(labels.map((l) => l.name.trim().toLowerCase())).size === labels.length
+/** `min`: how many labels a task needs (two to choose from, one to look for). */
+export const labelsValid = (labels: LabelDef[], min = 2) => labels.length >= min && labels.every((l) => l.name.trim()) && new Set(labels.map((l) => l.name.trim().toLowerCase())).size === labels.length
 
 /** The labels of a task as a compact list; each one is edited in a modal. `usage` = annotations already given with each label. */
-export function LabelsEditor({ labels, onChange, usage = {}, showKind = false }: { labels: LabelDef[]; onChange: (l: LabelDef[]) => void; usage?: Record<string, number>; showKind?: boolean }) {
+export function LabelsEditor({ labels, onChange, usage = {}, showKind = false, min = 2 }: { labels: LabelDef[]; onChange: (l: LabelDef[]) => void; usage?: Record<string, number>; showKind?: boolean; min?: number }) {
   const { t } = useTranslation()
   const [editing, setEditing] = useState<{ label: LabelDef; isNew: boolean } | null>(null)
 
@@ -37,7 +38,7 @@ export function LabelsEditor({ labels, onChange, usage = {}, showKind = false }:
         </div>
       ))}
       <Button type="button" variant="outline" size="sm" onClick={() => setEditing({ label: newLabel(), isNew: true })}><Plus />{t('datasets.annotation.addLabel')}</Button>
-      {!labelsValid(labels) && <p className="text-xs text-muted-foreground">{t('datasets.annotation.labelsHint')}</p>}
+      {!labelsValid(labels, min) && <p className="text-xs text-muted-foreground">{t(min > 1 ? 'datasets.annotation.labelsHint' : 'datasets.annotation.labelsHintOne')}</p>}
 
       {editing && (
         <LabelDialog key={editing.label.id} label={editing.label} isNew={editing.isNew} ner={showKind} takenNames={labels.filter((x) => x.id !== editing.label.id).map((x) => x.name)} onSave={save} onClose={() => setEditing(null)} />

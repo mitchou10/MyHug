@@ -14,7 +14,7 @@ import type { ApiTask } from './api/types'
 import { EditTaskDialog } from './EditTaskDialog'
 import { NewTaskDialog } from './NewTaskDialog'
 
-/** The kinds of data whose text can be classified for now (the others have their own issues). */
+/** The kinds of data whose text can be annotated for now (the others have their own issues). */
 const CLASSIFIABLE = ['text', 'tabular']
 
 function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; onEdit: () => void }) {
@@ -25,7 +25,7 @@ function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; o
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center justify-between gap-2">{task.name}<Badge variant="secondary">{t('datasets.annotation.tasks.classification.title')}</Badge></CardTitle>
+        <CardTitle className="flex items-center justify-between gap-2">{task.name}<Badge variant="secondary">{t(`datasets.annotation.tasks.${task.type}.title`)}</Badge></CardTitle>
         <CardDescription className="flex items-center gap-1"><Users className="size-3" />{t('datasets.annotation.api.by', { user: task.createdByUsername, count: progress.data?.annotators ?? 0 })}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
