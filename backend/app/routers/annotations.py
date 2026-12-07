@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response, status
 
-from app.routers.deps import ActorDep, AnnotationServiceDep
+from app.routers.deps import ActorDep, AnnotationExportServiceDep, AnnotationServiceDep
 from app.schemas.annotation import (
     AnswerIn,
     AnswerOut,
@@ -185,3 +185,30 @@ async def delete_answer(
 @router.get("/api/tasks/{task_id}/progress", summary="How far the annotation is")
 async def get_progress(task_id: uuid.UUID, actor: ActorDep, service: AnnotationServiceDep) -> ProgressOut:
     return ProgressOut.of(await service.progress(actor, task_id))
+
+
+@router.get(
+    "/api/tasks/{task_id}/export",
+    summary="Export the answers on the images of a task",
+    description="Only the people who can edit the dataset. The server makes the file from the answers it holds: one "
+    "answer for each image (the first one given, or the one of `annotator`), only the ones submitted on the image as "
+    "it is now. Coordinates are in pixels where the format asks for it. Formats by task: image_classification "
+    "`parquet` or `jsonl`; image_caption and image_vqa `jsonl`; image_detection `coco`, `yolo` or `voc`; "
+    "image_segmentation `coco` or `masks` (PNG, 0 is the background); image_polyline `geojson`; image_keypoints "
+    "`coco`. The first one is the default. A format of several files comes as a zip.",
+    response_class=Response,
+    responses={200: {"content": {"application/octet-stream": {}}, "description": "The file"}},
+)
+async def export_task(
+    task_id: uuid.UUID,
+    actor: ActorDep,
+    service: AnnotationExportServiceDep,
+    format: Annotated[str | None, Query(max_length=20)] = None,
+    annotator: Annotated[str | None, Query(max_length=255, description="Only the answers of this person")] = None,
+) -> Response:
+    made = await service.export(actor, task_id, format, annotator)
+    return Response(
+        made.data,
+        media_type=made.content_type,
+        headers={"Content-Disposition": f'attachment; filename="{made.filename}"'},
+    )

@@ -1067,6 +1067,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the answers on the images of a task
+         * @description Only the people who can edit the dataset. The server makes the file from the answers it holds: one answer for each image (the first one given, or the one of `annotator`), only the ones submitted on the image as it is now. Coordinates are in pixels where the format asks for it. Formats by task: image_classification `parquet` or `jsonl`; image_caption and image_vqa `jsonl`; image_detection `coco`, `yolo` or `voc`; image_segmentation `coco` or `masks` (PNG, 0 is the background); image_polyline `geojson`; image_keypoints `coco`. The first one is the default. A format of several files comes as a zip.
+         */
+        get: operations["export_task_api_tasks__task_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}/columns": {
         parameters: {
             query?: never;
@@ -6984,6 +7004,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProgressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_task_api_tasks__task_id__export_get: {
+        parameters: {
+            query?: {
+                format?: string | null;
+                /** @description Only the answers of this person */
+                annotator?: string | null;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description Validation Error */

@@ -188,6 +188,15 @@ class AnnotationRepository(Repository):
         )
         return {a.row_index: a for a in result.scalars()}
 
+    async def submitted_of(self, task_id: uuid.UUID) -> list[Annotation]:
+        """Every answer given for good (not a draft) to a task, the oldest first: what an export is made from."""
+        result = await self._db.execute(
+            select(Annotation)
+            .where(Annotation.task_id == task_id, Annotation.status == "submitted")
+            .order_by(Annotation.created_at, Annotation.id)
+        )
+        return list(result.scalars())
+
     async def submitted_rows(self, task_id: uuid.UUID, annotator: str, split: str) -> list[int]:
         """The rows of a split I have answered for good (not as a draft), in order."""
         result = await self._db.execute(

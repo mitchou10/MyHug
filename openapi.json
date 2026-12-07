@@ -4707,6 +4707,82 @@
         }
       }
     },
+    "/api/tasks/{task_id}/export": {
+      "get": {
+        "tags": [
+          "annotation"
+        ],
+        "summary": "Export the answers on the images of a task",
+        "description": "Only the people who can edit the dataset. The server makes the file from the answers it holds: one answer for each image (the first one given, or the one of `annotator`), only the ones submitted on the image as it is now. Coordinates are in pixels where the format asks for it. Formats by task: image_classification `parquet` or `jsonl`; image_caption and image_vqa `jsonl`; image_detection `coco`, `yolo` or `voc`; image_segmentation `coco` or `masks` (PNG, 0 is the background); image_polyline `geojson`; image_keypoints `coco`. The first one is the default. A format of several files comes as a zip.",
+        "operationId": "export_task_api_tasks__task_id__export_get",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Format"
+            }
+          },
+          {
+            "name": "annotator",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the answers of this person",
+              "title": "Annotator"
+            },
+            "description": "Only the answers of this person"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/{task_id}/columns": {
       "get": {
         "tags": [
