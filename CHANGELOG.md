@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/mitchou10/MyHug/compare/v0.30.0...v0.31.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** the annotation space reads the API for classification ([4901a96](https://github.com/mitchou10/MyHug/commit/4901a96e0f5874158d21036e56992f64b6b72c8c)), closes [#82](https://github.com/mitchou10/MyHug/issues/82)
+
 ## [0.30.0](https://github.com/mitchou10/MyHug/compare/v0.29.1...v0.30.0) (2026-12-07)
 
 

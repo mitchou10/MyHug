@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.15.2...frontend-v0.16.0) (2026-12-07)
+
+
+### Features
+
+* **annotation:** the annotation space reads the API for classification ([4901a96](https://github.com/mitchou10/MyHug/commit/4901a96e0f5874158d21036e56992f64b6b72c8c)), closes [#82](https://github.com/mitchou10/MyHug/issues/82)
+
 ## [0.15.2](https://github.com/mitchou10/MyHug/compare/frontend-v0.15.1...frontend-v0.15.2) (2026-12-07)
 
 
