@@ -58,7 +58,19 @@
       "component": "app",
       "include-component-in-tag": false,
       "initial-version": "0.1.0-rc.1",
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        {
+          "type": "yaml",
+          "path": "helm/Chart.yaml",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "yaml",
+          "path": "helm/Chart.yaml",
+          "jsonpath": "$.appVersion"
+        }
+      ]
     },
     "backend": {
       "release-type": "python",
