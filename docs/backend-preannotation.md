@@ -373,6 +373,10 @@ par appel) et le ferme. Un envoi de fichier pourra s'ajouter plus tard sur la m�
   (`model_accepted`, `model_edited`) et note `accepted` ou `edited` avec son `edit_score`. Une décision ne change plus; si
   la réponse est modifiée ensuite, `origin` suit la réponse, la décision reste.
 - Un annotateur ne voit que ses décisions dans les statistiques; ceux qui peuvent éditer la tâche voient celles de tous.
+- Frontend (issue 85): `PreannotationDialog` de l'API (`ApiPreannotationDialog.tsx`): ouvrir un traitement (modèle, version),
+  le suivre, l'arrêter, le terminer, le supprimer, comparer les versions; la bannière d'une proposition dans les espaces de
+  classification, d'extraction et de tableau (valider tel quel, corriger puis envoyer, rejeter). SDK: `client.tasks`,
+  `task.start_run`, `run.send_proposals`, `task.stats()`.
 - Pas encore: `GET /model-stats` entre tâches, l'intervalle de Wilson, le mode à l'aveugle, les types d'image, audio et
   vidéo (leur `payload` et leur `edit_score` viendront avec leurs tâches).
 

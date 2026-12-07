@@ -13,6 +13,7 @@ import { useDeleteAnswer, useProgress, usePutAnswer, useTaskRows, type TableView
 import type { ApiRow, ApiTask } from './api/types'
 import { CellReviewDialog } from './CellReviewDialog'
 import { color } from './ui'
+import { canDecide, ProposalButtons } from './ApiProposal'
 
 /** The rows of a table are read by windows of this many. */
 export const TABLE_PAGE = 50
@@ -23,19 +24,25 @@ function AnswerCell({ task, split, row, onReview }: { task: ApiTask; split: stri
   const put = usePutAnswer(task.id)
   const remove = useDeleteAnswer(task.id)
   const open = task.canAnnotate && task.status === 'open'
-  const [draft, setDraft] = useState<number | undefined>(row.mine?.value ?? undefined)
+  // A proposal of a model is what the field shows until I answer.
+  const proposal = row.mine || !canDecide(task) ? null : row.proposal
+  const shown = row.mine ?? proposal?.answer
+  const [draft, setDraft] = useState<number | undefined>(shown?.value ?? undefined)
   const busy = put.isPending || remove.isPending
 
   if (task.type === 'row_label') {
     const choose = (id: string) =>
-      id ? put.mutate({ split, rowIndex: row.rowIndex, labelId: id, reason: row.mine?.reason ?? null }) : remove.mutate({ split, rowIndex: row.rowIndex })
+      id ? put.mutate({ split, rowIndex: row.rowIndex, labelId: id, reason: row.mine?.reason ?? null, proposalId: proposal?.id }) : remove.mutate({ split, rowIndex: row.rowIndex })
     return (
       <div className="flex flex-col gap-1">
-        <select aria-label={t('datasets.annotation.api.table.labelOf', { n: row.rowIndex + 1 })} disabled={!open || busy} value={row.mine?.labelId ?? ''} onChange={(e) => choose(e.target.value)}
-          className="h-8 rounded-md border bg-background px-2 text-sm" style={row.mine?.labelId ? color(row.mine.labelId) : undefined}>
-          <option value="">{t('datasets.annotation.api.table.noLabel')}</option>
-          {task.labels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
+        <div className="flex items-center gap-1">
+          <select aria-label={t('datasets.annotation.api.table.labelOf', { n: row.rowIndex + 1 })} disabled={!open || busy} value={shown?.labelId ?? ''} onChange={(e) => choose(e.target.value)}
+            className="h-8 rounded-md border bg-background px-2 text-sm" style={shown?.labelId ? color(shown.labelId) : undefined}>
+            <option value="">{t('datasets.annotation.api.table.noLabel')}</option>
+            {task.labels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+          {proposal && <ProposalButtons task={task} proposal={proposal} row={row.rowIndex + 1} />}
+        </div>
         <ErrorNotice error={put.error ?? remove.error} className="text-xs text-destructive" />
       </div>
     )
@@ -43,17 +50,20 @@ function AnswerCell({ task, split, row, onReview }: { task: ApiTask; split: stri
 
   if (task.type === 'cell_review') {
     return (
-      <Button size="sm" variant={row.mine ? 'default' : 'outline'} disabled={busy} aria-label={t('datasets.annotation.api.table.reviewOf', { n: row.rowIndex + 1 })} onClick={onReview}>
-        {row.mine ? t('datasets.annotation.api.table.flaggedCount', { count: row.mine.cells.length }) : t('datasets.annotation.api.table.review')}
-      </Button>
+      <div className="flex items-center gap-1">
+        <Button size="sm" variant={shown ? 'default' : 'outline'} disabled={busy} aria-label={t('datasets.annotation.api.table.reviewOf', { n: row.rowIndex + 1 })} onClick={onReview}>
+          {shown ? t('datasets.annotation.api.table.flaggedCount', { count: shown.cells.length }) : t('datasets.annotation.api.table.review')}
+        </Button>
+        {proposal && <ProposalButtons task={task} proposal={proposal} row={row.rowIndex + 1} />}
+      </div>
     )
   }
 
   // A regression: the number is sent when the field is left or Enter is pressed, and taken back when it is emptied.
   const save = () => {
-    if (!open || busy || draft === (row.mine?.value ?? undefined)) return
+    if (!open || busy || draft === (shown?.value ?? undefined)) return
     if (draft === undefined) remove.mutate({ split, rowIndex: row.rowIndex })
-    else put.mutate({ split, rowIndex: row.rowIndex, value: draft })
+    else put.mutate({ split, rowIndex: row.rowIndex, value: draft, proposalId: proposal?.id })
   }
   const scale = task.scale!
   return (
@@ -63,6 +73,7 @@ function AnswerCell({ task, split, row, onReview }: { task: ApiTask; split: stri
           value={draft ?? ''} onChange={(e) => setDraft(e.target.value === '' ? undefined : Number(e.target.value))} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') save() }}
           className="h-8 w-28 rounded-md border bg-background px-2 font-mono text-sm" />
         {scale.unit && <span className="text-xs text-muted-foreground">{scale.unit}</span>}
+        {proposal && <ProposalButtons task={task} proposal={proposal} row={row.rowIndex + 1} />}
       </div>
       <ErrorNotice error={put.error ?? remove.error} className="text-xs text-destructive" />
     </div>
@@ -148,7 +159,7 @@ export function TableWorkspace({ owner, name, task }: { owner: string; name: str
                       </td>
                     )
                   })}
-                  <td className="px-3 py-2"><AnswerCell key={`${row.mine?.updatedAt ?? ''}:${row.mine?.value ?? ''}:${row.mine?.labelId ?? ''}`} task={task} split={current} row={row} onReview={() => setReviewed(row.rowIndex)} /></td>
+                  <td className="px-3 py-2"><AnswerCell key={`${row.mine?.updatedAt ?? ''}:${row.mine?.value ?? ''}:${row.mine?.labelId ?? ''}:${row.proposal?.id ?? ''}`} task={task} split={current} row={row} onReview={() => setReviewed(row.rowIndex)} /></td>
                 </tr>
               ))}
             </tbody>

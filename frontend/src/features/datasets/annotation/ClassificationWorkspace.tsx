@@ -14,8 +14,10 @@ import { color } from './ui'
 /** The form of one row. It is made again for each row (see `key`), so it starts from my answer without any effect to copy it. */
 function RowForm({ task, split, row, last, onNext }: RowFormProps) {
   const { t } = useTranslation()
-  const [labelId, setLabelId] = useState<string | null>(row.mine?.labelId ?? null)
-  const [reason, setReason] = useState(row.mine?.reason ?? '')
+  // A proposal of a model is where the form starts, until I answer.
+  const start = row.mine ?? row.proposal?.answer
+  const [labelId, setLabelId] = useState<string | null>(start?.labelId ?? null)
+  const [reason, setReason] = useState(start?.reason ?? '')
   const put = usePutAnswer(task.id)
   const remove = useDeleteAnswer(task.id)
   const open = task.canAnnotate && task.status === 'open'
@@ -23,7 +25,7 @@ function RowForm({ task, split, row, last, onNext }: RowFormProps) {
 
   const submit = () => {
     if (!open || !labelId || busy) return
-    put.mutate({ split, rowIndex: row.rowIndex, labelId, reason: reason.trim() || null }, { onSuccess: () => { if (!last) onNext() } })
+    put.mutate({ split, rowIndex: row.rowIndex, labelId, reason: reason.trim() || null, proposalId: row.proposal?.id }, { onSuccess: () => { if (!last) onNext() } })
   }
 
   // Keys 1, 2, 3… choose a label, Enter sends the answer: not while typing in a field.

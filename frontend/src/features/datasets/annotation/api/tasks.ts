@@ -150,10 +150,15 @@ export interface AnswerInput {
   pairs?: PairDraft[]
   cells?: CellDraft[]
   status?: 'draft' | 'submitted'
+  /** The proposal of a model this answer is about: the server says whether it was kept or corrected, and records it. */
+  proposalId?: string | null
+  decisionMs?: number
 }
 
-const answerBody = ({ labelId, reason, value, spans, pairs, cells, status = 'submitted' }: AnswerInput) => ({
+const answerBody = ({ labelId, reason, value, spans, pairs, cells, status = 'submitted', proposalId, decisionMs }: AnswerInput) => ({
   status,
+  ...(proposalId ? { proposal_id: proposalId } : {}),
+  ...(decisionMs !== undefined ? { decision_ms: Math.round(decisionMs) } : {}),
   ...(value !== undefined ? { value } : {}),
   ...(labelId !== undefined ? { label_id: labelId } : {}),
   ...(reason !== undefined ? { reason } : {}),

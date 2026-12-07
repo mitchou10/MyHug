@@ -1,7 +1,7 @@
 import type { ValueType } from '../format'
 import type { Scale } from '../store'
-import type { ApiAnswer, ApiColumnDescription, ApiColumnSummary, ApiLabel, ApiSchema, ApiSchemaColumn, ApiProgress, ApiRows, ApiTask, AnswerStatus } from './types'
-import type { WireAnswer, WireColumnDescription, WireColumnSummary, WireLabel, WireProgress, WireRows, WireSchema, WireSchemaColumn, WireTask } from './wire'
+import type { ApiAnswer, ApiModelStats, ApiProposal, ApiRun, ApiStats, AnswerOrigin, ApiColumnDescription, ApiColumnSummary, ApiLabel, ApiSchema, ApiSchemaColumn, ApiProgress, ApiRows, ApiTask, AnswerStatus } from './types'
+import type { WireAnswer, WireProposal, WireRun, WireStats, WireColumnDescription, WireColumnSummary, WireLabel, WireProgress, WireRows, WireSchema, WireSchemaColumn, WireTask } from './wire'
 
 export const toLabel = (wire: WireLabel): ApiLabel => ({
   id: wire.id,
@@ -39,6 +39,8 @@ export const toAnswer = (wire: WireAnswer): ApiAnswer => ({
   rowIndex: wire.row_index,
   status: wire.status as AnswerStatus,
   source: wire.source,
+  origin: wire.origin as AnswerOrigin,
+  proposalId: wire.proposal_id,
   labelId: wire.label_id,
   reason: wire.reason,
   versionNumber: wire.version_number,
@@ -51,12 +53,44 @@ export const toAnswer = (wire: WireAnswer): ApiAnswer => ({
   cellWarnings: wire.cell_warnings.map((w) => ({ column: w.column, value: w.value, formats: w.formats })),
 })
 
+/** A proposal as an answer to start a form from: the passages have no copy of their text here, the form does not need it. */
+export const toProposal = (wire: WireProposal): ApiProposal => {
+  const p = wire.payload
+  return {
+    id: wire.id,
+    runId: wire.run_id,
+    confidence: wire.confidence,
+    answer: {
+      split: '', rowIndex: -1, status: 'draft', source: 'model', origin: 'human', proposalId: wire.id, versionNumber: 0, updatedAt: '',
+      labelId: p.label_id ?? null,
+      reason: p.reason ?? null,
+      value: p.value ?? null,
+      spans: (p.spans ?? []).map((s) => ({ labelId: s.label_id, start: s.start, end: s.end, text: '', value: s.value ?? null, reason: s.reason ?? null })),
+      pairs: (p.pairs ?? []).map((q) => ({ question: q.question, answer: q.answer ?? '', answerSpan: q.answer_span ?? null, sources: (q.sources ?? []).map((r) => ({ ...r, text: '' })), reason: q.reason ?? null })),
+      warnings: [],
+      cells: (p.cells ?? []).map((c, i) => ({ column: c.column, position: i, issueLabelId: c.issue_label_id, originalValue: null, correctedValue: c.corrected_value ?? null, reason: c.reason ?? null })),
+      cellWarnings: [],
+    },
+  }
+}
+
+export const toRun = (r: WireRun): ApiRun => ({
+  id: r.id, taskId: r.task_id, status: r.status, model: r.model, version: r.version, expected: r.expected, startedByUsername: r.started_by_username, createdAt: r.created_at,
+  proposals: r.proposals, active: r.active, accepted: r.accepted, edited: r.edited, rejected: r.rejected, canEdit: r.can_edit,
+})
+
+const toModelStats = (m: WireStats['models'][number]): ApiModelStats => ({
+  model: m.model, version: m.version, decided: m.decided, accepted: m.accepted, edited: m.edited, rejected: m.rejected, acceptRate: m.accept_rate, editRate: m.edit_rate, rejectRate: m.reject_rate,
+  score: m.score, meanEditScore: m.mean_edit_score, meanDecisionMs: m.mean_decision_ms,
+})
+export const toStats = (wire: WireStats): ApiStats => ({ models: wire.models.map(toModelStats), mineOnly: wire.mine_only })
+
 export const toRows = (wire: WireRows): ApiRows => ({
   split: wire.split,
   splits: wire.splits,
   total: wire.total,
   columns: wire.columns,
-  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, values: r.values, mine: r.mine && toAnswer(r.mine) })),
+  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, values: r.values, mine: r.mine && toAnswer(r.mine), proposal: r.proposal && toProposal(r.proposal) })),
 })
 
 export const toProgress = (wire: WireProgress): ApiProgress => ({

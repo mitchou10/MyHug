@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ROWS_PER_PAGE, useProgress, useTaskRows } from './api/tasks'
 import type { ApiRow, ApiTask } from './api/types'
+import { ApiProposalBanner, canDecide } from './ApiProposal'
 
 /** What the form of a row is given: where the row is, and how to go on to the next one. */
 export interface RowFormProps { task: ApiTask; split: string; row: ApiRow; last: boolean; onNext: () => void }
@@ -62,7 +63,10 @@ export function TaskShell({ owner, name, task, form }: { owner: string; name: st
       {rows.isError && <ErrorNotice error={rows.error} className="mt-4 text-sm text-destructive" />}
       {rows.isPending && <Skeleton className="mt-6 h-40 rounded-xl" />}
       {page && total === 0 && <p className="mt-6 rounded-lg border border-dashed py-10 text-center text-muted-foreground">{t('datasets.annotation.api.noRows')}</p>}
-      {row && <Fragment key={`${current}:${row.rowIndex}:${row.mine?.updatedAt ?? ''}`}>{form({ task, split: current, row, last: idx >= total - 1, onNext: () => go(idx + 1) })}</Fragment>}
+      {row && <Fragment key={`${current}:${row.rowIndex}:${row.mine?.updatedAt ?? ''}:${row.proposal?.id ?? ''}`}>
+        {row.proposal && canDecide(task) && <ApiProposalBanner task={task} proposal={row.proposal} />}
+        {form({ task, split: current, row, last: idx >= total - 1, onNext: () => go(idx + 1) })}
+      </Fragment>}
     </Container>
   )
 }

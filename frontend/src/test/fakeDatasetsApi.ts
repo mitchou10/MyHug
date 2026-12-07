@@ -5,7 +5,7 @@
  * answers, the progress. The screens are tested against it, the real backend against its own tests.
  */
 import type { WireDataset, WirePage } from '@/features/datasets/api/wire'
-import type { WireAnswer, WireColumnDescription, WireLabel, WireProgress, WireSchemaColumn, WireTask } from '@/features/datasets/annotation/api/wire'
+import type { WireAnswer, WireColumnDescription, WireLabel, WireProgress, WireProposal, WireRun, WireSchemaColumn, WireTask } from '@/features/datasets/annotation/api/wire'
 import { Reply, type FakeUser } from './fakeFeedbackApi'
 
 const T = '2026-11-01T09:00:00Z'
@@ -82,12 +82,35 @@ export interface SeedTask {
 }
 
 interface StoredDataset { wire: WireDataset; rows: Record<string, unknown[][]>; /** What was said of the columns: the schema of reference. */ schema: Record<string, Partial<WireSchemaColumn>> }
-interface StoredTask { wire: WireTask; answers: Map<string, WireAnswer>; /** The descriptions of the columns, by person and column. */ columns: Map<string, WireColumnDescription> }
+type Payload = WireProposal['payload']
+interface StoredProposal { id: string; run_id: string; split: string; row_index: number; payload: Payload; confidence: number | null; status: 'active' | 'superseded' }
+interface StoredDecision { proposal_id: string; run_id: string; annotator: string; outcome: 'accepted' | 'edited' | 'rejected'; model: string; version: string; edit_score: number | null; decision_ms: number | null }
+interface StoredTask {
+  wire: WireTask
+  answers: Map<string, WireAnswer>
+  /** The descriptions of the columns, by person and column. */
+  columns: Map<string, WireColumnDescription>
+  /** The proposals of models, apart from the answers, and what people decided of them (never changed). */
+  runs: WireRun[]
+  proposals: StoredProposal[]
+  decisions: StoredDecision[]
+}
+
+/** What counts when a proposal and an answer are compared: a reason is a comment, not a correction. */
+const canon = (p: Payload) => JSON.stringify({
+  label: p.label_id ?? null, value: p.value ?? null,
+  spans: (p.spans ?? []).map((x) => [x.start, x.end, x.label_id, x.value ?? '']).sort(),
+  pairs: (p.pairs ?? []).map((x) => [x.question.trim(), (x.answer ?? '').trim()]),
+  cells: (p.cells ?? []).map((x) => [x.column, x.issue_label_id, x.corrected_value ?? '']).sort(),
+})
 
 export interface FakeDatasetsApi {
   handle: (url: string, init?: RequestInit) => Reply | undefined
   datasets: StoredDataset[]
   tasks: StoredTask[]
+  /** Opens a run of a model on a task, and puts proposals in it: what a script would send. */
+  addRun: (taskId: string, run: { model: string; version?: string; status?: WireRun['status'] }) => WireRun
+  addProposal: (runId: string, split: string, rowIndex: number, payload: Payload, confidence?: number | null) => WireProposal
   /** Answers a call instead of the server (a failure, a slow call...): nothing, and the server answers as it should. */
   intercept: ((url: string, init?: RequestInit) => Reply | undefined) | null
   /** Makes a task, as the server would hold it. */
@@ -122,6 +145,18 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
   const stored: StoredTask[] = []
   const api: FakeDatasetsApi = {
     handle, datasets, tasks: stored, intercept: null,
+    addRun: (taskId, input) => {
+      const run: WireRun = { id: uuid(), task_id: taskId, status: input.status ?? 'running', model: input.model, version: input.version ?? '', expected: null, params: {}, started_by_username: 'ada', created_at: T, updated_at: T, proposals: 0, active: 0, accepted: 0, edited: 0, rejected: 0, can_edit: false }
+      stored.find((t) => t.wire.id === taskId)!.runs.unshift(run)
+      return run
+    },
+    addProposal: (runId, split, rowIndex, payload, confidence = null) => {
+      const task = stored.find((t) => t.runs.some((r) => r.id === runId))!
+      task.proposals.filter((p) => p.split === split && p.row_index === rowIndex && p.status === 'active').forEach((p) => { p.status = 'superseded' })
+      const proposal: StoredProposal = { id: uuid(), run_id: runId, split, row_index: rowIndex, payload, confidence, status: 'active' }
+      task.proposals.push(proposal)
+      return { id: proposal.id, run_id: runId, confidence, payload }
+    },
     addTask: (task) => {
       const found = datasets.find((s) => `${s.wire.owner}/${s.wire.name}` === task.dataset)!
       const wire: WireTask = {
@@ -129,7 +164,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         labels: (task.labels ?? []).map((name, position) => labelOf(uuid(), position, { name })), created_by_username: task.createdBy ?? found.wire.owner,
         created_at: T, can_edit: false, can_annotate: true,
       }
-      stored.push({ wire, answers: new Map(), columns: new Map() })
+      stored.push({ wire, answers: new Map(), columns: new Map(), runs: [], proposals: [], decisions: [] })
       return wire
     },
   }
@@ -156,7 +191,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
     const [path, query = ''] = url.split('?')
     const params = new URLSearchParams(query)
     const body = () => JSON.parse(String(init.body)) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
-    if (!path.startsWith('/api/datasets') && !path.startsWith('/api/tasks')) return undefined
+    if (!['/api/datasets', '/api/tasks', '/api/preannotations', '/api/proposals'].some((p) => path.startsWith(p))) return undefined
     if (!user) return fail(401, 'Not authenticated')
 
     if (path === '/api/datasets' && method === 'GET') {
@@ -209,6 +244,64 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       return undefined
     }
 
+    const counted = (t: StoredTask, r: WireRun): WireRun => {
+      const mine = t.proposals.filter((p) => p.run_id === r.id)
+      const decided = t.decisions.filter((d) => d.run_id === r.id)
+      return { ...r, can_edit: canEdit(datasetOf(t)), proposals: mine.length, active: mine.filter((p) => p.status === 'active').length, accepted: decided.filter((d) => d.outcome === 'accepted').length, edited: decided.filter((d) => d.outcome === 'edited').length, rejected: decided.filter((d) => d.outcome === 'rejected').length }
+    }
+    const asProposal = (p: StoredProposal): WireProposal => ({ id: p.id, run_id: p.run_id, confidence: p.confidence, payload: p.payload })
+    const decide = (t: StoredTask, p: StoredProposal, outcome: StoredDecision['outcome'], editScore: number | null, ms: number | null) => {
+      const run = t.runs.find((r) => r.id === p.run_id)!
+      t.decisions.push({ proposal_id: p.id, run_id: p.run_id, annotator: user!.username, outcome, model: run.model, version: run.version, edit_score: editScore, decision_ms: ms })
+    }
+    const decidedBy = (t: StoredTask, p: StoredProposal) => t.decisions.some((d) => d.proposal_id === p.id && d.annotator === user!.username)
+
+    const proposalRoute = path.match(/^\/api\/proposals\/([^/]+)\/(accept|reject)$/)
+    if (proposalRoute) {
+      const owner = stored.find((t) => t.proposals.some((p) => p.id === proposalRoute[1]))
+      const proposal = owner?.proposals.find((p) => p.id === proposalRoute[1])
+      if (!owner || !proposal || !visibleTask(owner.wire.id)) return fail(404, 'This proposal does not exist')
+      if (owner.wire.status === 'closed') return fail(409, 'This task is closed')
+      if (decidedBy(owner, proposal)) return fail(409, 'You already decided on this proposal: a decision does not change')
+      const data = init.body ? body() : {}
+      if (proposalRoute[2] === 'reject') {
+        decide(owner, proposal, 'rejected', null, data.decision_ms ?? null)
+        return new Reply(200, { proposal_id: proposal.id, outcome: 'rejected' })
+      }
+      const p = proposal.payload
+      const answer: WireAnswer = {
+        split: proposal.split, row_index: proposal.row_index, status: 'submitted', source: 'human', origin: 'model_accepted', proposal_id: proposal.id, label_id: p.label_id ?? null, reason: p.reason ?? null, value: p.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(owner.answers.size).padStart(2, '0')}Z`,
+        spans: (p.spans ?? []).map((x) => ({ label_id: x.label_id, start: x.start, end: x.end, text: '', value: x.value ?? null, reason: x.reason ?? null })),
+        pairs: (p.pairs ?? []).map((x) => ({ question: x.question, answer: x.answer ?? '', answer_span: x.answer_span ?? null, sources: [], reason: x.reason ?? null })),
+        warnings: [], cells: (p.cells ?? []).map((x, i) => ({ column: x.column, position: i, issue_label_id: x.issue_label_id, original_value: null, corrected_value: x.corrected_value ?? null, reason: x.reason ?? null })), cell_warnings: [],
+      }
+      owner.answers.set(`${proposal.split}/${proposal.row_index}`, answer)
+      decide(owner, proposal, 'accepted', 0, data.decision_ms ?? null)
+      return new Reply(200, answer)
+    }
+    const runRoute = path.match(/^\/api\/preannotations\/([^/]+)(\/proposals)?$/)
+    if (runRoute) {
+      const owner = stored.find((t) => t.runs.some((r) => r.id === runRoute[1] && r.status !== 'deleted'))
+      const run = owner?.runs.find((r) => r.id === runRoute[1])
+      if (!owner || !run || !visibleTask(owner.wire.id)) return fail(404, 'This run does not exist')
+      if (!owner.wire.can_annotate) return fail(403, 'You cannot do this')
+      if (method !== 'GET' && !canEdit(datasetOf(owner))) return fail(403, 'You cannot do this')
+      if (runRoute[2]) {
+        if (run.status !== 'running') return fail(409, 'This run takes no more proposals: resume it first')
+        const items = body().items as { split: string; row_index: number; payload: Payload; confidence?: number | null }[]
+        let created = 0
+        let replaced = 0
+        for (const item of items) {
+          const known = owner.proposals.find((p) => p.run_id === run.id && p.split === item.split && p.row_index === item.row_index)
+          if (known) { known.payload = item.payload; known.confidence = item.confidence ?? null; replaced++ } else { api.addProposal(run.id, item.split, item.row_index, item.payload, item.confidence ?? null); created++ }
+        }
+        return new Reply(200, { created, replaced, skipped: 0, rejected: [] })
+      }
+      if (method === 'DELETE') { owner.proposals = owner.proposals.filter((p) => p.run_id !== run.id); run.status = 'deleted'; return new Reply(204) }
+      if (method === 'PATCH') run.status = body().status
+      return new Reply(200, counted(owner, run))
+    }
+
     const route = path.match(/^\/api\/tasks\/([^/]+)(\/.*)?$/)
     if (!route) return undefined
     const task = visibleTask(route[1])
@@ -216,6 +309,37 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
     const dataset = datasetOf(task)
     const rest = route[2] ?? ''
 
+    /** The proposal shown on a row: the active one, when I have neither answered nor decided on it. */
+    const proposalOf = (t: StoredTask, split: string, index: number): WireProposal | null => {
+      const found = t.proposals.find((p) => p.split === split && p.row_index === index && p.status === 'active')
+      return found && !t.answers.has(`${split}/${index}`) && !decidedBy(t, found) && t.wire.can_annotate !== false ? asProposal(found) : null
+    }
+
+
+    if (rest === '/preannotations' || rest === '/preannotations/stats') {
+      if (!task.wire.can_annotate && !canEdit(dataset)) return fail(403, 'You cannot do this')
+      if (rest === '/preannotations' && method === 'POST') {
+        if (!canEdit(dataset)) return fail(403, 'You cannot do this')
+        const data = body()
+        const run = api.addRun(task.wire.id, { model: data.model, version: data.version ?? '' })
+        run.expected = data.expected ?? null
+        return new Reply(201, counted(task, run))
+      }
+      if (rest === '/preannotations') return new Reply(200, task.runs.filter((r) => r.status !== 'deleted').map((r) => counted(task, r)))
+      const mineOnly = !canEdit(dataset)
+      const rows = task.decisions.filter((d) => !mineOnly || d.annotator === user.username)
+      const keys = [...new Set(rows.map((d) => `${d.model}\n${d.version}`))].sort()
+      return new Reply(200, {
+        mine_only: mineOnly,
+        models: keys.map((key) => {
+          const [model, version] = key.split('\n')
+          const own = rows.filter((d) => d.model === model && d.version === version)
+          const n = (o: string) => own.filter((d) => d.outcome === o).length
+          const edited = own.filter((d) => d.outcome === 'edited')
+          return { model, version, decided: own.length, accepted: n('accepted'), edited: n('edited'), rejected: n('rejected'), accept_rate: n('accepted') / own.length, edit_rate: n('edited') / own.length, reject_rate: n('rejected') / own.length, score: (n('accepted') + n('edited') / 2) / own.length, mean_edit_score: edited.length ? edited.reduce((a, d) => a + (d.edit_score ?? 0), 0) / edited.length : null, mean_decision_ms: null }
+        }),
+      })
+    }
     if (rest === '') {
       if (method === 'GET') return new Reply(200, taskView(task))
       if (!canEdit(dataset)) return fail(403, 'You cannot change this task')
@@ -316,11 +440,11 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
           })
           picked = [...present, ...picked.filter((p) => missing(p.row[c]))]
         }
-        const rows = picked.slice(offset, offset + limit).map((p) => ({ row_index: p.index, text: '', values: p.row, mine: task.answers.get(`${split}/${p.index}`) ?? null, proposal: null }))
+        const rows = picked.slice(offset, offset + limit).map((p) => ({ row_index: p.index, text: '', values: p.row, mine: task.answers.get(`${split}/${p.index}`) ?? null, proposal: proposalOf(task, split, p.index) }))
         return new Reply(200, { split, splits: splitsOf(dataset), total: picked.length, columns, rows })
       }
       if (params.get('filter') && params.get('filter') !== 'all') return fail(422, 'Only the rows of a table can be filtered and sorted')
-      const rows = all.slice(offset, offset + limit).map((row, i) => ({ row_index: offset + i, text: textOf(task, dataset, row), values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: null }))
+      const rows = all.slice(offset, offset + limit).map((row, i) => ({ row_index: offset + i, text: textOf(task, dataset, row), values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: proposalOf(task, split, offset + i) }))
       return new Reply(200, { split, splits: splitsOf(dataset), total: all.length, columns: [], rows })
     }
 
@@ -394,6 +518,15 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       const answer: WireAnswer = {
         split: decodeURIComponent(annotation[1]), row_index: Number(annotation[2]), status: data.status ?? 'submitted', source: 'human', origin: 'human', proposal_id: null, label_id: data.label_id ?? null,
         reason: data.reason ?? null, value: data.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`, spans, pairs, warnings, cells, cell_warnings: cellWarnings,
+      }
+      const linked = data.proposal_id ? task.proposals.find((p) => p.id === data.proposal_id && `${p.split}/${p.row_index}` === key) : undefined
+      if (data.proposal_id && !linked) return fail(404, 'This proposal does not exist')
+      if (linked && decidedBy(task, linked) && answer.status === 'submitted') return fail(409, 'You already decided on this proposal: a decision does not change')
+      if (linked) {
+        const same = canon(linked.payload) === canon({ label_id: data.label_id, value: data.value, spans: data.spans, pairs: data.pairs, cells: data.cells })
+        answer.origin = same ? 'model_accepted' : 'model_edited'
+        answer.proposal_id = linked.id
+        if (answer.status === 'submitted') decide(task, linked, same ? 'accepted' : 'edited', same ? 0 : 1, data.decision_ms ?? null)
       }
       task.answers.set(key, answer)
       return new Reply(200, answer)

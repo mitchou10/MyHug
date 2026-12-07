@@ -683,7 +683,8 @@
             "edited": "Corrected",
             "rejected": "Rejected",
             "conf": "Confidence (valid. / rej.)",
-            "score": "Score"
+            "score": "Score",
+            "effort": "Effort"
           }
         },
         "models": {
@@ -710,6 +711,23 @@
           "anomaly-v1": "Spots anomalies and events in a series.",
           "ts-classifier-v1": "Classifies a series (trend, seasonality, shift).",
           "forecaster-v1": "Estimates how predictable a series is."
+        },
+        "aModel": "a model",
+        "proposalOf": "Proposal for row {{n}}",
+        "acceptOf": "Validate the proposal for row {{n}}",
+        "rejectOf": "Reject the proposal for row {{n}}",
+        "api": {
+          "by": "by {{user}}",
+          "finish": "Finish",
+          "received": "{{n}} / {{total}} proposals received",
+          "receivedOnly": "{{n}} proposals received",
+          "howToSend": "How to send the proposals",
+          "version": "Version",
+          "expected": "Planned proposals",
+          "open": "Open the run",
+          "openHint": "The platform runs no model. Open a run for a model and its version, then send its proposals from your own code (SDK or API). People validate them here.",
+          "effortHint": "Correction effort: how much of a corrected proposal was redone.",
+          "mineOnly": "These numbers are only your own decisions."
         }
       },
       "api": {

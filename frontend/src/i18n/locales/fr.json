@@ -683,7 +683,8 @@
             "edited": "Corrigées",
             "rejected": "Rejetées",
             "conf": "Confiance (valid. / rej.)",
-            "score": "Score"
+            "score": "Score",
+            "effort": "Effort"
           }
         },
         "models": {
@@ -710,6 +711,23 @@
           "anomaly-v1": "Repère les anomalies et les événements d'une série.",
           "ts-classifier-v1": "Classe une série (tendance, saisonnalité, rupture).",
           "forecaster-v1": "Estime la prévisibilité d'une série."
+        },
+        "aModel": "un modèle",
+        "proposalOf": "Proposition pour la ligne {{n}}",
+        "acceptOf": "Valider la proposition de la ligne {{n}}",
+        "rejectOf": "Rejeter la proposition de la ligne {{n}}",
+        "api": {
+          "by": "par {{user}}",
+          "finish": "Terminer",
+          "received": "{{n}} / {{total}} propositions reçues",
+          "receivedOnly": "{{n}} propositions reçues",
+          "howToSend": "Comment envoyer les propositions",
+          "version": "Version",
+          "expected": "Propositions prévues",
+          "open": "Ouvrir le traitement",
+          "openHint": "La plateforme n'exécute aucun modèle. Ouvrez un traitement pour un modèle et sa version, puis envoyez ses propositions depuis votre code (SDK ou API). Les personnes les valident ici.",
+          "effortHint": "Effort de correction: la part refaite d'une proposition corrigée.",
+          "mineOnly": "Ces chiffres sont seulement vos propres décisions."
         }
       },
       "api": {

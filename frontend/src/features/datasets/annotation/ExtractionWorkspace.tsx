@@ -53,7 +53,7 @@ const kindOf = (l?: ApiLabel) => l?.kind ?? 'entity'
 function SpansForm({ task, split, row, last, onNext }: RowFormProps) {
   const { t } = useTranslation()
   const words = useMemo(() => wordsOf(row.text), [row.text])
-  const [spans, setSpans] = useState<SpanDraft[]>(() => (row.mine?.spans ?? []).map((s) => ({ labelId: s.labelId, start: s.start, end: s.end, value: s.value, reason: s.reason })))
+  const [spans, setSpans] = useState<SpanDraft[]>(() => ((row.mine ?? row.proposal?.answer)?.spans ?? []).map((s) => ({ labelId: s.labelId, start: s.start, end: s.end, value: s.value, reason: s.reason })))
   const [selection, setSelection] = useState<Selection | null>(null)
   const put = usePutAnswer(task.id)
   const remove = useDeleteAnswer(task.id)
@@ -73,7 +73,7 @@ function SpansForm({ task, split, row, last, onNext }: RowFormProps) {
   const patch = (s: SpanDraft, p: Partial<SpanDraft>) => setSpans((all) => all.map((x) => (x === s ? { ...x, ...p } : x)))
   const submit = () => {
     if (!open || !spans.length || busy) return
-    put.mutate({ split, rowIndex: row.rowIndex, spans: spans.map((s) => ({ ...s, value: s.value?.trim() || null, reason: s.reason?.trim() || null })) }, { onSuccess: () => { if (!last) onNext() } })
+    put.mutate({ split, rowIndex: row.rowIndex, spans: spans.map((s) => ({ ...s, value: s.value?.trim() || null, reason: s.reason?.trim() || null })), proposalId: row.proposal?.id }, { onSuccess: () => { if (!last) onNext() } })
   }
   useKeys((key) => {
     const n = Number(key)
@@ -159,7 +159,7 @@ const emptyPair = (): PairState => ({ key: ++pairKey, question: '', answer: '', 
 function PairsForm({ task, split, row, last, onNext }: RowFormProps) {
   const { t } = useTranslation()
   const words = useMemo(() => wordsOf(row.text), [row.text])
-  const [pairs, setPairs] = useState<PairState[]>(() => (row.mine?.pairs.length ? row.mine.pairs.map((p) => ({ key: ++pairKey, question: p.question, answer: p.answer, answerSpan: p.answerSpan, sources: p.sources.map(({ start, end }) => ({ start, end })), reason: p.reason })) : [emptyPair()]))
+  const [pairs, setPairs] = useState<PairState[]>(() => { const start = row.mine ?? row.proposal?.answer; return (start?.pairs.length ? start.pairs.map((p) => ({ key: ++pairKey, question: p.question, answer: p.answer, answerSpan: p.answerSpan, sources: p.sources.map(({ start, end }) => ({ start, end })), reason: p.reason })) : [emptyPair()]) })
   const [active, setActive] = useState(0)
   const [selection, setSelection] = useState<Selection | null>(null)
   const put = usePutAnswer(task.id)
@@ -188,7 +188,7 @@ function PairsForm({ task, split, row, last, onNext }: RowFormProps) {
   const submit = () => {
     if (!open || !ready || busy) return
     const body: PairDraft[] = kept.map((p) => ({ question: p.question.trim(), answer: p.answer.trim(), answerSpan: p.answerSpan, sources: p.sources, reason: p.reason?.trim() || null }))
-    put.mutate({ split, rowIndex: row.rowIndex, pairs: body }, { onSuccess: () => { if (!last) onNext() } })
+    put.mutate({ split, rowIndex: row.rowIndex, pairs: body, proposalId: row.proposal?.id }, { onSuccess: () => { if (!last) onNext() } })
   }
   useKeys((key) => {
     if (key === '1') addSource()
