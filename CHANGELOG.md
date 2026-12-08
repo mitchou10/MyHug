@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.0](https://github.com/mitchou10/MyHug/compare/v0.41.0...v0.42.0) (2026-12-08)
+
+
+### Features
+
+* **annotation:** agreement between annotators, review of disagreements and consensus ([bcc55d9](https://github.com/mitchou10/MyHug/commit/bcc55d906edd46d16936c9458c1a33d53af15744))
+
 ## [0.41.0](https://github.com/mitchou10/MyHug/compare/v0.40.0...v0.41.0) (2026-12-08)
 
 

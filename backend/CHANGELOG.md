@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/mitchou10/MyHug/compare/backend-v0.30.0...backend-v0.31.0) (2026-12-08)
+
+
+### Features
+
+* **annotation:** agreement between annotators, review of disagreements and consensus ([bcc55d9](https://github.com/mitchou10/MyHug/commit/bcc55d906edd46d16936c9458c1a33d53af15744))
+
 ## [0.30.0](https://github.com/mitchou10/MyHug/compare/backend-v0.29.0...backend-v0.30.0) (2026-12-08)
 
 
