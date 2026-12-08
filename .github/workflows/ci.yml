@@ -71,7 +71,7 @@ jobs:
       contents: read
     with:
       WORKING_DIRECTORY: backend
-      PYTHON_VERSION: "3.13" # the project requires >=3.13
+      PYTHON_VERSION: "3.15" # the images run 3.15; the projects still accept >=3.13
       TARGET: app
 
   backend-deadcode:
@@ -82,7 +82,7 @@ jobs:
       contents: read
     with:
       WORKING_DIRECTORY: backend
-      PYTHON_VERSION: "3.13" # the project requires >=3.13
+      PYTHON_VERSION: "3.15" # the images run 3.15; the projects still accept >=3.13
       PATHS: app
 
   backend-tests:
@@ -93,7 +93,7 @@ jobs:
       contents: read
     with:
       WORKING_DIRECTORY: backend
-      PYTHON_VERSION: "3.13" # the project requires >=3.13
+      PYTHON_VERSION: "3.15" # the images run 3.15; the projects still accept >=3.13
       COVERAGE_SOURCE: app
       MIN_COVERAGE: "80"
       # The tests run against a real PostgreSQL (the schema comes from the migrations); S3 is simulated.
@@ -131,7 +131,7 @@ jobs:
       contents: read
     with:
       WORKING_DIRECTORY: worker
-      PYTHON_VERSION: "3.13" # the project requires >=3.13
+      PYTHON_VERSION: "3.15" # the images run 3.15; the projects still accept >=3.13
       TARGET: worker
 
   worker-deadcode:
@@ -142,7 +142,7 @@ jobs:
       contents: read
     with:
       WORKING_DIRECTORY: worker
-      PYTHON_VERSION: "3.13" # the project requires >=3.13
+      PYTHON_VERSION: "3.15" # the images run 3.15; the projects still accept >=3.13
       PATHS: worker
 
   worker-tests:
@@ -153,7 +153,7 @@ jobs:
       contents: read
     with:
       WORKING_DIRECTORY: worker
-      PYTHON_VERSION: "3.13" # the project requires >=3.13
+      PYTHON_VERSION: "3.15" # the images run 3.15; the projects still accept >=3.13
       COVERAGE_SOURCE: worker
       MIN_COVERAGE: "80"
 
@@ -221,7 +221,7 @@ jobs:
       contents: read
     with:
       WORKING_DIRECTORY: sdk
-      PYTHON_VERSION: "3.13" # the project requires >=3.13
+      PYTHON_VERSION: "3.15" # the images run 3.15; the projects still accept >=3.13
       TARGET: myhug
 
   sdk-tests:
@@ -232,7 +232,7 @@ jobs:
       contents: read
     with:
       WORKING_DIRECTORY: sdk
-      PYTHON_VERSION: "3.13" # the project requires >=3.13
+      PYTHON_VERSION: "3.15" # the images run 3.15; the projects still accept >=3.13
       COVERAGE_SOURCE: myhug
       MIN_COVERAGE: "80"
 
