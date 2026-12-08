@@ -29,6 +29,7 @@ from app.routers import (
     models,
     notifications,
     preannotations,
+    preannotators,
     profile,
 )
 from app.routers.errors import register_error_handlers
@@ -72,6 +73,7 @@ app.include_router(model_serving.router)
 app.include_router(annotations.router)
 app.include_router(column_annotations.router)
 app.include_router(preannotations.router)
+app.include_router(preannotators.router)
 app.include_router(dataset_schema.router)
 app.include_router(model_evaluations.router)
 app.include_router(metrics.router)

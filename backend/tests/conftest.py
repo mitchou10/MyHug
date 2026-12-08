@@ -49,7 +49,7 @@ RESET = (
     "track_keyframes, annotation_tracks, annotation_regions, annotation_region_labels, image_objects, "
     "image_keypoints, annotations, "
     "proposal_decisions, proposals, preannotation_runs, "
-    "annotation_labels, annotation_tasks"
+    "annotation_labels, annotation_tasks, preannotators"
 )
 
 

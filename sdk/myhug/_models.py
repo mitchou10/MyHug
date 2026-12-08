@@ -1484,6 +1484,50 @@ class PageNotificationOut(BaseModel):
     offset: Annotated[int, Field(title="Offset")]
 
 
+class Type(StrEnum):
+    string = "string"
+    integer = "integer"
+    number = "number"
+    boolean = "boolean"
+    choice = "choice"
+
+
+class Choice(RootModel[str]):
+    root: Annotated[str, Field(max_length=200)]
+
+
+class ParamIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: Annotated[
+        str,
+        Field(
+            description="Lower case letters, digits and _, starting with a letter",
+            max_length=50,
+            title="Name",
+        ),
+    ]
+    type: Annotated[Type, Field(title="Type")]
+    default: Annotated[str | int | float | bool | None, Field(title="Default")] = None
+    min: Annotated[float | None, Field(title="Min")] = None
+    max: Annotated[float | None, Field(title="Max")] = None
+    choices: Annotated[list[Choice] | None, Field(max_length=50, title="Choices")] = (
+        None
+    )
+    description: Annotated[str | None, Field(max_length=500, title="Description")] = ""
+
+
+class ParamOut(BaseModel):
+    name: Annotated[str, Field(title="Name")]
+    type: Annotated[str, Field(title="Type")]
+    default: Annotated[Any, Field(title="Default")]
+    min: Annotated[float | None, Field(title="Min")]
+    max: Annotated[float | None, Field(title="Max")]
+    choices: Annotated[list[str], Field(title="Choices")]
+    description: Annotated[str, Field(title="Description")]
+
+
 class PartOut(BaseModel):
     number: Annotated[int, Field(title="Number")]
     size: Annotated[int, Field(title="Size")]
@@ -1500,6 +1544,78 @@ class PartsIn(BaseModel):
             title="Numbers",
         ),
     ]
+
+
+class Language3(RootModel[str]):
+    root: Annotated[str, Field(max_length=20)]
+
+
+class PreannotatorIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[str | None, Field(max_length=100, title="Version")] = ""
+    description: Annotated[str | None, Field(max_length=1000, title="Description")] = ""
+    task_types: Annotated[
+        list[str],
+        Field(
+            description="The kinds of task it answers, as the tasks name them (`ner`, …)",
+            max_length=40,
+            min_length=1,
+            title="Task Types",
+        ),
+    ]
+    modalities: Annotated[
+        list[Modality] | None,
+        Field(
+            description="The kinds of data it reads. Empty: any of the ones its tasks read",
+            title="Modalities",
+        ),
+    ] = None
+    languages: Annotated[
+        list[Language3] | None, Field(max_length=50, title="Languages")
+    ] = None
+    max_batch: Annotated[
+        int | None,
+        Field(
+            description="The most items it takes at once",
+            ge=1,
+            le=2000,
+            title="Max Batch",
+        ),
+    ] = 100
+    params: Annotated[
+        list[ParamIn] | None,
+        Field(
+            description="What a person may set when it is asked to work",
+            max_length=50,
+            title="Params",
+        ),
+    ] = None
+    shared: Annotated[
+        bool | None,
+        Field(
+            description="Usable by the people who can edit the dataset it is asked to work on, not only by its owner",
+            title="Shared",
+        ),
+    ] = False
+
+
+class PreannotatorOut(BaseModel):
+    owner: Annotated[str, Field(title="Owner")]
+    name: Annotated[str, Field(title="Name")]
+    version: Annotated[str, Field(title="Version")]
+    description: Annotated[str, Field(title="Description")]
+    task_types: Annotated[list[str], Field(title="Task Types")]
+    modalities: Annotated[list[str], Field(title="Modalities")]
+    languages: Annotated[list[str], Field(title="Languages")]
+    max_batch: Annotated[int, Field(title="Max Batch")]
+    params: Annotated[list[ParamOut], Field(title="Params")]
+    shared: Annotated[bool, Field(title="Shared")]
+    online: Annotated[bool, Field(title="Online")]
+    left: Annotated[bool, Field(title="Left")]
+    registered_at: Annotated[AwareDatetime, Field(title="Registered At")]
+    last_seen_at: Annotated[AwareDatetime, Field(title="Last Seen At")]
 
 
 class PredictOut(BaseModel):
@@ -1918,7 +2034,7 @@ class StatsOut(BaseModel):
     ]
 
 
-class Type(StrEnum):
+class Type1(StrEnum):
     classification = "classification"
     ner = "ner"
     qa = "qa"
@@ -1991,7 +2107,7 @@ class TaskIn(BaseModel):
     )
     name: Annotated[str, Field(max_length=100, min_length=1, title="Name")]
     type: Annotated[
-        Type,
+        Type1,
         Field(
             description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. Others will come.",
             title="Type",

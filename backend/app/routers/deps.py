@@ -56,6 +56,7 @@ from app.services.factory import (
     build_model_versions,
     build_models,
     build_preannotations,
+    build_preannotators,
     build_storage_garbage,
 )
 from app.services.feedback import FeedbackService
@@ -72,6 +73,7 @@ from app.services.model_versions import ModelVersionService
 from app.services.models import ModelService
 from app.services.notifications import NotificationService
 from app.services.preannotations import PreannotationService
+from app.services.preannotators import PreannotatorService
 from app.services.profile import ProfileService
 from app.services.storage_garbage import StorageGarbage
 from app.services.workflow import FeedbackWorkflow
@@ -258,6 +260,13 @@ def get_annotation_agreement_service(db: DB, store: Store) -> AnnotationAgreemen
 
 
 AnnotationAgreementServiceDep = Annotated[AnnotationAgreementService, Depends(get_annotation_agreement_service)]
+
+
+def get_preannotator_service(db: DB) -> PreannotatorService:
+    return build_preannotators(db)
+
+
+PreannotatorServiceDep = Annotated[PreannotatorService, Depends(get_preannotator_service)]
 
 
 def get_column_annotation_service(db: DB, store: Store) -> ColumnAnnotationService:

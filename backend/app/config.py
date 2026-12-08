@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     EVALUATIONS_MAX_OPEN: int = 20
     # How many tasks of annotation a dataset can have.
     ANNOTATION_TASKS_MAX: int = 50
+    # Preannotators: how long after its last sign of life one is still online, and how many one person may register.
+    PREANNOTATOR_ONLINE_AFTER_SECONDS: int = 90
+    PREANNOTATORS_MAX: int = 50
     TOKEN_RATE_PER_MINUTE: int = 600
     TOKENS_MAX_ACTIVE: int = 20
 

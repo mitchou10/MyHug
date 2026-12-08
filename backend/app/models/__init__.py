@@ -37,7 +37,7 @@ from app.models.model_member import ModelLike, ModelMember
 from app.models.model_upload import ModelUpload, ModelUploadFile
 from app.models.model_version import ModelFile, ModelVersion
 from app.models.notification import Notification
-from app.models.preannotation import PreannotationRun, Proposal, ProposalDecision
+from app.models.preannotation import PreannotationRun, Preannotator, Proposal, ProposalDecision
 from app.models.user_profile import UserProfile
 
 __all__ = [
@@ -83,6 +83,7 @@ __all__ = [
     "ModelVersion",
     "Notification",
     "PreannotationRun",
+    "Preannotator",
     "Proposal",
     "ProposalDecision",
     "QaPair",

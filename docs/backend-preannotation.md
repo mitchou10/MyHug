@@ -380,6 +380,34 @@ par appel) et le ferme. Un envoi de fichier pourra s'ajouter plus tard sur la m�
 - Pas encore: `GET /model-stats` entre tâches, l'intervalle de Wilson, le mode à l'aveugle, les types d'image, audio et
   vidéo (leur `payload` et leur `edit_score` viendront avec leurs tâches).
 
+## 12ter. Les préannotateurs (issue 139, épopée 144)
+
+Un **préannotateur** est un programme (un worker, un script, un service) qui fait tourner un modèle et produit des
+propositions. Il **s'enregistre lui-même** et dit ce qu'il sait faire; ensuite (issue 140) il vient chercher le travail,
+au lieu que la plateforme l'appelle: rien n'a à atteindre sa machine.
+
+| Ce qui est dans le code | Où |
+|---|---|
+| Table `preannotators` (unique `(owner, name)`) | `models/preannotation.py` |
+| `PUT /api/preannotators/{owner}/{name}` (enregistrer; deux fois la même chose ne change rien; après un changement, remplace ce qui était dit et fait revenir un préannotateur parti), `POST …/heartbeat`, `DELETE` (partir), `GET` (un, ou la liste) | `routers/preannotators.py` |
+| Les règles | `services/preannotators.py` |
+
+- **Ce qu'il déclare** : `task_types` (au moins un, vérifiés contre les types de tâche que la plateforme sait faire:
+  un inconnu est refusé avec la liste des connus), `modalities` (vide: toutes celles de ses tâches), `languages` (libres),
+  `max_batch` (1 à 2000), `params` (un petit schéma: nom, type `string|integer|number|boolean|choice`, défaut, bornes,
+  options, description; le défaut et les bornes sont vérifiés) et `shared`.
+- **En ligne** n'est pas stocké : c'est calculé depuis `last_seen_at` (`PREANNOTATOR_ONLINE_AFTER_SECONDS`, 90 s par
+  défaut: quelques battements manqués). Un préannotateur arrêté reste dans la liste, hors ligne. `DELETE` le met hors
+  ligne tout de suite (`left`) et un battement est alors refusé (409): il faut s'enregistrer de nouveau.
+- **Qui le voit** : son propriétaire seul (les autres reçoivent 404). `shared` le rend utilisable par ceux qui peuvent
+  éditer le dataset sur lequel il doit travailler : `GET /api/preannotators?dataset=owner/name&task_type=…&online=…` les
+  trouve, avec les siens, et filtre par type de tâche, par modalité du dataset et par présence. Sans `dataset`, la liste
+  est celle de la personne. Une personne en a 50 au plus (`PREANNOTATORS_MAX`).
+- **Écart avec l'issue** : l'adresse porte le propriétaire (`{owner}/{name}`, comme un dataset) et non le seul nom: deux
+  personnes peuvent nommer le leur pareil. L'enregistrement se fait avec le jeton d'accès de son propriétaire (portée
+  écriture); un jeton limité à ce seul usage vient avec l'issue 143.
+- Pas encore : la file de travail (140), le SDK (141), l'interface (142), la politique de confidentialité (143).
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le

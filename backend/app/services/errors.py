@@ -368,6 +368,24 @@ class RunNotFound(ServiceError):
     message = "This run does not exist"
 
 
+class PreannotatorNotFound(ServiceError):
+    """Also used for one that the person may not use."""
+
+    message = "This preannotator does not exist"
+
+
+class InvalidPreannotator(ServiceError):
+    message = "This preannotator is not valid"
+
+
+class PreannotatorLeft(ServiceError):
+    message = "This preannotator left: register it again"
+
+
+class TooManyPreannotators(ServiceError):
+    message = "Too many preannotators"
+
+
 class RunNotRunning(ServiceError):
     message = "This run takes no more proposals: resume it first"
 

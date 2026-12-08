@@ -1319,6 +1319,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/preannotators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The preannotators I can use, with whether they are there
+         * @description Mine; and, with `dataset` (one that I can edit), the ones others share that can read its data. `task_type` keeps those that answer that kind of task, `online` those that are (or are not) there: one that stopped is still listed, as offline.
+         */
+        get: operations["list_preannotators_api_preannotators_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/preannotators/{owner}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of my preannotators */
+        get: operations["get_preannotator_api_preannotators__owner___name__get"];
+        /**
+         * Register: say that I am here and what I can do
+         * @description Only for its owner. The same call twice changes nothing; a call after a change replaces what it said, and brings back one that had left. The kinds of task are checked against the ones the platform has.
+         */
+        put: operations["register_api_preannotators__owner___name__put"];
+        post?: never;
+        /**
+         * Leave: I am gone (doing it again changes nothing)
+         * @description It is offline from now and stays listed, so that what people decided of its proposals keeps its name.
+         */
+        delete: operations["leave_api_preannotators__owner___name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/preannotators/{owner}/{name}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that I am still there
+         * @description To send every half minute or so: after a few missed ones the preannotator is offline. Refused (409) for one that left: register it again.
+         */
+        post: operations["heartbeat_api_preannotators__owner___name__heartbeat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets/{owner}/{name}/schema": {
         parameters: {
             query?: never;
@@ -3682,6 +3747,49 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /** ParamIn */
+        ParamIn: {
+            /**
+             * Name
+             * @description Lower case letters, digits and _, starting with a letter
+             */
+            name: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "string" | "integer" | "number" | "boolean" | "choice";
+            /** Default */
+            default?: string | number | boolean | null;
+            /** Min */
+            min?: number | null;
+            /** Max */
+            max?: number | null;
+            /** Choices */
+            choices?: string[];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+        };
+        /** ParamOut */
+        ParamOut: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Default */
+            default: unknown;
+            /** Min */
+            min: number | null;
+            /** Max */
+            max: number | null;
+            /** Choices */
+            choices: string[];
+            /** Description */
+            description: string;
+        };
         /** PartOut */
         PartOut: {
             /** Number */
@@ -3708,6 +3816,88 @@ export interface components {
             parts: components["schemas"]["SignedPartOut"][];
             /** Expires In */
             expires_in: number;
+        };
+        /**
+         * PreannotatorIn
+         * @description What a preannotator says of itself when it registers.
+         */
+        PreannotatorIn: {
+            /**
+             * Version
+             * @default
+             */
+            version: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Task Types
+             * @description The kinds of task it answers, as the tasks name them (`ner`, …)
+             */
+            task_types: string[];
+            /**
+             * Modalities
+             * @description The kinds of data it reads. Empty: any of the ones its tasks read
+             */
+            modalities?: ("text" | "image" | "audio" | "video" | "tabular" | "timeseries")[];
+            /** Languages */
+            languages?: string[];
+            /**
+             * Max Batch
+             * @description The most items it takes at once
+             * @default 100
+             */
+            max_batch: number;
+            /**
+             * Params
+             * @description What a person may set when it is asked to work
+             */
+            params?: components["schemas"]["ParamIn"][];
+            /**
+             * Shared
+             * @description Usable by the people who can edit the dataset it is asked to work on, not only by its owner
+             * @default false
+             */
+            shared: boolean;
+        };
+        /** PreannotatorOut */
+        PreannotatorOut: {
+            /** Owner */
+            owner: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Description */
+            description: string;
+            /** Task Types */
+            task_types: string[];
+            /** Modalities */
+            modalities: string[];
+            /** Languages */
+            languages: string[];
+            /** Max Batch */
+            max_batch: number;
+            /** Params */
+            params: components["schemas"]["ParamOut"][];
+            /** Shared */
+            shared: boolean;
+            /** Online */
+            online: boolean;
+            /** Left */
+            left: boolean;
+            /**
+             * Registered At
+             * Format: date-time
+             */
+            registered_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
         };
         /** PredictOut */
         PredictOut: {
@@ -7929,6 +8119,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RejectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_preannotators_api_preannotators_get: {
+        parameters: {
+            query?: {
+                task_type?: string | null;
+                /** @description `owner/name` */
+                dataset?: string | null;
+                online?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreannotatorOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_preannotator_api_preannotators__owner___name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreannotatorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_api_preannotators__owner___name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreannotatorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreannotatorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_api_preannotators__owner___name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heartbeat_api_preannotators__owner___name__heartbeat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreannotatorOut"];
                 };
             };
             /** @description Validation Error */
