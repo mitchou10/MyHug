@@ -8617,6 +8617,17 @@
             ],
             "description": "A task on a sound or a video: the file of the row"
           },
+          "series": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClaimSeriesOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A task on a series: the file it is read from, and what is known of it"
+          },
           "column": {
             "anyOf": [
               {
@@ -8733,6 +8744,103 @@
           "height"
         ],
         "title": "ClaimMediaOut"
+      },
+      "ClaimSeriesOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Where the file of the series is in the dataset"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "A signed address of the storage that opens the file of this series, and no other, until a little after the lease ends. Fetch it with a plain GET: it needs no token (and must not be sent one)"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The name of the series: the path of its file without its suffix"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "time_column": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Column",
+            "description": "The column that holds the time, when the file has one"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "The first time"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End",
+            "description": "The last time"
+          },
+          "freq": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freq",
+            "description": "The step between two points as an ISO 8601 duration, when it is always the same"
+          },
+          "value_columns": {
+            "items": {},
+            "type": "array",
+            "title": "Value Columns",
+            "description": "The columns that hold numbers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "url",
+          "content_type",
+          "key",
+          "points",
+          "time_column",
+          "start",
+          "end",
+          "freq",
+          "value_columns"
+        ],
+        "title": "ClaimSeriesOut"
       },
       "ClaimTaskOut": {
         "properties": {

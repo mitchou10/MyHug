@@ -140,7 +140,7 @@ async def test_a_region_beyond_the_sound_is_refused_when_a_person_validates_it(c
     batch = await claim(client)
     assert (await send(client, batch["lease"], [made(0, {"regions": [stretch(bird, 0, 9)]})])).json()["kept"] == 1
     rows = (await client.get(f"/api/tasks/{task['id']}/rows")).json()["rows"]
-    accepted = await client.post(f"/api/proposals/{rows[0]['proposal']['id']}/accept")
+    accepted = await client.post(f"/api/proposals/{rows[0]['proposal']['id']}/accept", json={})
     assert accepted.status_code == 422, accepted.text
 
 

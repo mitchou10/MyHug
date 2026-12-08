@@ -2251,6 +2251,8 @@ export interface components {
             image?: components["schemas"]["ClaimImageOut"] | null;
             /** @description A task on a sound or a video: the file of the row */
             media?: components["schemas"]["ClaimMediaOut"] | null;
+            /** @description A task on a series: the file it is read from, and what is known of it */
+            series?: components["schemas"]["ClaimSeriesOut"] | null;
             /** @description A task that describes the columns: the column at this place, and a few of its values */
             column?: components["schemas"]["ClaimColumnOut"] | null;
         };
@@ -2292,6 +2294,53 @@ export interface components {
             width: number | null;
             /** Height */
             height: number | null;
+        };
+        /** ClaimSeriesOut */
+        ClaimSeriesOut: {
+            /**
+             * Path
+             * @description Where the file of the series is in the dataset
+             */
+            path: string;
+            /**
+             * Url
+             * @description A signed address of the storage that opens the file of this series, and no other, until a little after the lease ends. Fetch it with a plain GET: it needs no token (and must not be sent one)
+             */
+            url: string;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Key
+             * @description The name of the series: the path of its file without its suffix
+             */
+            key: string;
+            /** Points */
+            points: number;
+            /**
+             * Time Column
+             * @description The column that holds the time, when the file has one
+             */
+            time_column: string | null;
+            /**
+             * Start
+             * @description The first time
+             */
+            start: string | null;
+            /**
+             * End
+             * @description The last time
+             */
+            end: string | null;
+            /**
+             * Freq
+             * @description The step between two points as an ISO 8601 duration, when it is always the same
+             */
+            freq: string | null;
+            /**
+             * Value Columns
+             * @description The columns that hold numbers
+             */
+            value_columns: unknown[];
         };
         /** ClaimTaskOut */
         ClaimTaskOut: {

@@ -686,6 +686,30 @@ Suite de la 174 : `video_tracking`. Une proposition suit des objets à travers l
   la vidéo, boîtes dans l'image, un point clé par instant). Un modèle de suivi (SAM 2 avec ByteTrack) rend ses boîtes image
   par image ; il lui revient de n'envoyer que les points clés utiles.
 
+## 12sexdecies. Les séries temporelles (issue 187, épopée 125)
+
+Dernier morceau de la 174 : `timeseries_classification`, `timeseries_caption` et `timeseries_segments`.
+
+- **Une ligne est une série** (le fichier d'une série, par sa place dans le split). Les propositions, la file, les baux, les
+  décisions et les statistiques sont ceux des autres tâches ; la modalité des statistiques est `timeseries`.
+- **Les propositions** : un label (ou plusieurs), des textes, ou des plages `regions` **en points** (comptés depuis 0, un
+  point au moins, jusqu'au dernier point `points - 1`). Mêmes règles qu'une réponse, la fin de la série étant lue à la
+  validation (la file ne lit pas les fichiers) : une plage au-delà est acceptée à l'envoi et refusée (422) à la validation.
+  L'effort des plages est celui des sons : `1 - F` par recouvrement, d'au moins la moitié, avec le même label.
+- **`claim`** donne à chaque élément un objet `series` : `path`, `url` (adresse signée du **fichier** de la série, sans
+  jeton, jusqu'à un peu après la fin du bail), `content_type`, `key`, `points`, `time_column`, `start`, `end`, `freq` et
+  `value_columns`. **La plateforme n'envoie pas les points** : les valeurs restent dans le fichier (le serveur ne les lit
+  jamais) et le préannotateur lit le CSV ou le Parquet comme il veut, les colonnes dont il a besoin. C'est un écart avec
+  l'idée de départ de l'issue (« les points d'une fenêtre ») : pas de lecture de fichier côté serveur, pas de limite à
+  fixer, et un modèle de séries lit de toute façon des colonnes entières.
+- **L'écran** : le formulaire des plages (déjà celui des séries) part de la proposition, et le bouton de pré-annotation est
+  offert sur ces tâches.
+- **Le SDK** : `item.series` (`Series`, avec `read()`/`aread()`), `task.label`, `task.describe`, `task.segments` (en points),
+  `dry_run` sur des `Series(url, points=...)` qui vérifie les plages, l'exemple `sdk/examples/mark_series.py`.
+
+Avec cette tranche, chaque famille de tâches de l'épopée 125 a des propositions (la liste complète est dans
+`preannotation-models.md`).
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le

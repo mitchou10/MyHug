@@ -427,6 +427,55 @@ class ClaimMediaOut(BaseModel):
     height: Annotated[int | None, Field(title="Height")]
 
 
+class ClaimSeriesOut(BaseModel):
+    path: Annotated[
+        str,
+        Field(
+            description="Where the file of the series is in the dataset", title="Path"
+        ),
+    ]
+    url: Annotated[
+        str,
+        Field(
+            description="A signed address of the storage that opens the file of this series, and no other, until a little after the lease ends. Fetch it with a plain GET: it needs no token (and must not be sent one)",
+            title="Url",
+        ),
+    ]
+    content_type: Annotated[str, Field(title="Content Type")]
+    key: Annotated[
+        str,
+        Field(
+            description="The name of the series: the path of its file without its suffix",
+            title="Key",
+        ),
+    ]
+    points: Annotated[int, Field(title="Points")]
+    time_column: Annotated[
+        str | None,
+        Field(
+            description="The column that holds the time, when the file has one",
+            title="Time Column",
+        ),
+    ]
+    start: Annotated[
+        AwareDatetime | None, Field(description="The first time", title="Start")
+    ]
+    end: Annotated[
+        AwareDatetime | None, Field(description="The last time", title="End")
+    ]
+    freq: Annotated[
+        str | None,
+        Field(
+            description="The step between two points as an ISO 8601 duration, when it is always the same",
+            title="Freq",
+        ),
+    ]
+    value_columns: Annotated[
+        list[Any],
+        Field(description="The columns that hold numbers", title="Value Columns"),
+    ]
+
+
 class ClaimTaskOut(BaseModel):
     id: Annotated[UUID, Field(title="Id")]
     type: Annotated[str, Field(title="Type")]
@@ -3014,6 +3063,12 @@ class ClaimItemOut(BaseModel):
     media: Annotated[
         ClaimMediaOut | None,
         Field(description="A task on a sound or a video: the file of the row"),
+    ] = None
+    series: Annotated[
+        ClaimSeriesOut | None,
+        Field(
+            description="A task on a series: the file it is read from, and what is known of it"
+        ),
     ] = None
     column: Annotated[
         ClaimColumnOut | None,

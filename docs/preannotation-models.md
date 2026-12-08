@@ -26,12 +26,14 @@ tâche, **par quel modèle commencer**, ce qu'il demande, et comment en choisir 
 | `image_segmentation` | Mask2Former (classes du modèle) | Grounded-SAM | `Segmenter` |
 | `image_keypoints` | YOLO-pose ou RTMPose | ViTPose | `task.keypoints` |
 | `image_polyline` | aucun modèle général | un modèle de votre domaine (routes, voies) | `Segmenter`, `task.lines` |
-| son, vidéo, séries | pas encore de proposition (issue 174) | Whisper, pyannote, SAM 2 + ByteTrack, Chronos, MOMENT | — |
+| `audio_classification`, `audio_caption`, `video_classification`, `video_caption` | un classifieur de sons (AST, CLAP en zéro-shot) ; un modèle vidéo-texte | Whisper pour décrire un discours | `task.label`, `task.describe` |
+| `audio_segments`, `audio_transcription` | pyannote (qui parle quand), Whisper (le texte) | un détecteur de voix | `task.segments`, `task.transcript` |
+| `video_segments`, `video_tracking` | un classifieur de scènes ; SAM 2 avec ByteTrack | un détecteur suivi image par image | `task.segments`, `task.tracks` |
+| `timeseries_*` | Chronos ou MOMENT (anomalies, classes) | un détecteur de règles | `task.label`, `task.describe`, `task.segments` (en points) |
 
-Les tâches sans modèle ci-dessus ont une raison écrite : `image_polyline` n'a pas de modèle général, et les sons, vidéos
-et séries n'ont pas encore de contrat de proposition. Pour `column_schema`, le contrat existe (`task.column`, exemple
-`describe_columns.py`) mais l'adapter `LLM` ne l'écrit pas encore : la fonction de votre modèle fait le prompt. Un préannotateur sur une tâche d'image ne peut
-pas appeler de modèle pour un clic (pas encore : issue 171).
+Les tâches sans modèle ci-dessus ont une raison écrite : `image_polyline` n'a pas de modèle général. Pour `column_schema`, le contrat existe (`task.column`, exemple
+`describe_columns.py`) mais l'adapter `LLM` ne l'écrit pas encore : la fonction de votre modèle fait le prompt. Pour un clic ou une boîte sur une image (SAM), un
+préannotateur déclare `interactive = True` et écrit `outline` (issue 171, `examples/outline_from_click.py`).
 
 ## Ce que chaque famille demande
 

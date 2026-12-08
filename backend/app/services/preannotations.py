@@ -79,6 +79,9 @@ PROPOSABLE = (
     "video_caption",
     "video_segments",
     "video_tracking",
+    "timeseries_classification",
+    "timeseries_caption",
+    "timeseries_segments",
 )
 MAX_BATCH = 2000
 MAX_PARAMS_BYTES = 10_000
@@ -531,6 +534,9 @@ class PreannotationService:
             "video_caption": "captions",
             "video_segments": "regions",
             "video_tracking": "tracks",
+            "timeseries_classification": "labels" if task.config.get("multiple") else "label_id",
+            "timeseries_caption": "captions",
+            "timeseries_segments": "regions",
         }[task.type]
         if [k for k, v in used.items() if v] != [wanted]:
             raise InvalidRun(f"A proposal for this task holds {wanted} and nothing else")

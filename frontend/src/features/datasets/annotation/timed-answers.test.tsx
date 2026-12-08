@@ -187,3 +187,17 @@ it('starts from the tracks a model proposed, and says whether they were correcte
   await user.click(screen.getByRole('button', { name: /Submit/ }))
   await waitFor(() => expect(follow.answers.get('train/0')).toMatchObject({ origin: 'model_edited', proposal_id: proposal.id }))
 })
+
+it('starts from the stretches a model proposed on a series, counted in points', async () => {
+  const user = userEvent.setup()
+  const SPANS: SeedTask = { dataset: 'bob/stores', name: 'Spans', type: 'timeseries_segments', labels: ['odd'], createdBy: 'bob' }
+  const b = await open('/datasets/bob/stores', [STORES], [SALES, SPANS])
+  const spans = b.task('Spans')
+  const [odd] = spans.wire.labels
+  const proposal = b.datasets.addProposal(b.datasets.addRun(spans.wire.id, { model: 'acme/chronos', version: '1' }).id, 'train', 0, { regions: [{ start: 0, end: 1, track: 0, label_ids: [odd.id] }] }, 0.7)
+  b.router.navigate(`/datasets/bob/stores/annotate/${spans.wire.id}`)
+  expect(await screen.findByText(/acme\/chronos/)).toBeInTheDocument()
+  expect(await screen.findByLabelText('Start 1')).toHaveValue('0')
+  await user.click(screen.getByRole('button', { name: /Submit/ })) // as it is
+  await waitFor(() => expect(spans.answers.get('train/0')).toMatchObject({ origin: 'model_accepted', proposal_id: proposal.id }))
+})

@@ -180,3 +180,41 @@ def test_the_tracking() -> None:
         model = tracker(make)
         with pytest.raises(InvalidResult, match=why):
             model.dry_run(model.task("video_tracking", ["car"]), [clip])
+
+
+def test_the_series() -> None:
+    import pytest
+
+    from myhug import InvalidResult, Preannotator, Series
+
+    marker = load("mark_series").SeriesMarker()
+    series = Series("https://x/a.csv", "store-01/a.csv", key="store-01/a", points=10)
+    assert marker.dry_run(marker.task("timeseries_segments", ["odd"]), [series])[0].payload["regions"][0] == {
+        "start": 5,
+        "end": 9,
+        "track": 0,
+        "label_ids": ["label:odd"],
+    }
+    assert marker.dry_run(marker.task("timeseries_caption"), [series])[0].payload["captions"] == [
+        "A series of 10 points"
+    ]
+    assert (
+        marker.dry_run(marker.task("timeseries_classification", ["odd"]), [series])[0].payload["label_id"]
+        == "label:odd"
+    )
+    assert marker.dry_run(marker.task("timeseries_segments", ["odd"]), [Series("https://x/b.csv", points=2)])[0].error
+
+    class Late(Preannotator):
+        name = "ada/late"
+        task_types = ("timeseries_segments",)
+
+        def predict(self, task, items):
+            return [task.segments([(0, 12, "odd")]) for _ in items]
+
+    late = Late()
+    with pytest.raises(InvalidResult, match="after the series"):
+        late.dry_run(late.task("timeseries_segments", ["odd"]), [series])
+    short = Late()
+    short.predict = lambda task, items: [task.segments([(1, 1.5, "odd")]) for _ in items]  # type: ignore[method-assign]
+    with pytest.raises(InvalidResult, match="1 point"):
+        short.dry_run(short.task("timeseries_segments", ["odd"]), [series])

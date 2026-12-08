@@ -480,7 +480,7 @@ def effort(
         )
     elif task_type == "image_keypoints":
         score = _keypoints_effort(proposal.get("keypoints") or [], answer.get("keypoints") or [])
-    elif task_type in ("audio_segments", "audio_transcription", "video_segments"):
+    elif task_type in ("audio_segments", "audio_transcription", "video_segments", "timeseries_segments"):
         score = _regions_effort(
             proposal.get("regions") or [], answer.get("regions") or [], task_type == "audio_transcription"
         )

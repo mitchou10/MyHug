@@ -272,6 +272,24 @@ class ClaimMediaOut(BaseModel):
     height: int | None
 
 
+class ClaimSeriesOut(BaseModel):
+    path: str = Field(description="Where the file of the series is in the dataset")
+    url: str = Field(
+        description="A signed address of the storage that opens the file of this series, and no other, until a little "
+        "after the lease ends. Fetch it with a plain GET: it needs no token (and must not be sent one)"
+    )
+    content_type: str
+    key: str = Field(description="The name of the series: the path of its file without its suffix")
+    points: int
+    time_column: str | None = Field(description="The column that holds the time, when the file has one")
+    start: datetime | None = Field(description="The first time")
+    end: datetime | None = Field(description="The last time")
+    freq: str | None = Field(
+        description="The step between two points as an ISO 8601 duration, when it is always the same"
+    )
+    value_columns: list[Any] = Field(description="The columns that hold numbers")
+
+
 class ClaimColumnOut(BaseModel):
     name: str
     dtype: str = Field(description="What the files hold: string, int, float...")
@@ -289,6 +307,9 @@ class ClaimItemOut(BaseModel):
     values: list[Any] | None = Field(description="A task on a table: the cells of the row, in the order of `columns`")
     image: ClaimImageOut | None = Field(None, description="A task on images: the image of the row")
     media: ClaimMediaOut | None = Field(None, description="A task on a sound or a video: the file of the row")
+    series: ClaimSeriesOut | None = Field(
+        None, description="A task on a series: the file it is read from, and what is known of it"
+    )
     column: ClaimColumnOut | None = Field(
         None, description="A task that describes the columns: the column at this place, and a few of its values"
     )
@@ -332,6 +353,7 @@ class ClaimOut(BaseModel):
                     values=i.values,
                     image=ClaimImageOut(**i.image.__dict__) if i.image is not None else None,
                     media=ClaimMediaOut(**i.media.__dict__) if i.media is not None else None,
+                    series=ClaimSeriesOut(**i.series.__dict__) if i.series is not None else None,
                     column=ClaimColumnOut(**i.column.__dict__) if i.column is not None else None,
                 )
                 for i in claim.items

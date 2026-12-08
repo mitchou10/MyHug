@@ -33,7 +33,7 @@ from app.services.errors import (
 from app.services.image_files import SignedImage
 from app.services.preannotations import PROPOSABLE, PreannotationService, ProposalItem, RunView
 from app.services.preannotators import PreannotatorService, is_online, resolve_params
-from app.services.timed_files import SignedMedia
+from app.services.timed_files import SignedMedia, SignedSeries
 
 MODES = ("unannotated", "all", "sample")
 MAX_ERROR = 500
@@ -45,7 +45,9 @@ MEDIA = (
     "video_classification",
     "video_caption",
     *TRACKING,
-    *(t for t in REGIONAL if t != "timeseries_segments"),
+    "timeseries_classification",
+    "timeseries_caption",
+    *REGIONAL,
 )
 
 
@@ -70,6 +72,8 @@ class ClaimedItem:
     image: SignedImage | None = None
     # A task on a sound or a video: the file, as an address that opens it for a while, and what is known of it.
     media: SignedMedia | None = None
+    # A task on a series: the file it is read from, as an address that opens it for a while, and what is known of it.
+    series: SignedSeries | None = None
     # A task that describes the columns: the column and a few of its values (never the whole table).
     column: ColumnSample | None = None
 
@@ -345,13 +349,22 @@ class PreannotationQueue:
             by_split.setdefault(item.split, []).append(item)
         for split, items in by_split.items():
             first, last = items[0].row_index, items[-1].row_index
-            found = await self._annotations.signed_media(task, dataset, split, first, last - first + 1, expires_in)
+            sign = (
+                self._annotations.signed_series
+                if task.type.startswith("timeseries")
+                else self._annotations.signed_media
+            )
+            found = await sign(task, dataset, split, first, last - first + 1, expires_in)
             for item in items:
                 place = item.row_index - first
                 if place >= len(found):
                     await self._proposals.finish_items([item.id], failed=True, error="The file is gone")
                     continue
-                out.append(ClaimedItem(split, item.row_index, media=found[place]))
+                one = found[place]
+                if isinstance(one, SignedSeries):
+                    out.append(ClaimedItem(split, item.row_index, series=one))
+                else:
+                    out.append(ClaimedItem(split, item.row_index, media=one))
         return out
 
     async def _read_images(
