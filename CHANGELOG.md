@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.63.0](https://github.com/mitchou10/MyHug/compare/v0.62.0...v0.63.0) (2026-12-08)
+
+
+### Features
+
+* **datasets:** turn the pages of the list of files ([201d464](https://github.com/mitchou10/MyHug/commit/201d4643ab9c9dcb6b4ce5c6c3b2547bbcf941b4))
+
 ## [0.62.0](https://github.com/mitchou10/MyHug/compare/v0.61.1...v0.62.0) (2026-12-08)
 
 
