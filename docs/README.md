@@ -1,0 +1,33 @@
+# Documentation
+
+How MyHug is built and how each part works. For what it is and how to start it, read the [README](../README.md)
+([en français](../README.fr.md)).
+
+## Running and developing
+
+| | |
+|---|---|
+| [Getting started](getting-started.md) | The layout of the repository, starting it locally, making a copy of it |
+| [Backend](backend.md) | The layers, the configuration, the database and migrations, object storage, tests, the OpenAPI schema and what is generated from it |
+| [Frontend](frontend.md) | Structure, routing, layouts, translations |
+| [Authentication](authentication.md) | The login (a backend for the frontend), access tokens for programs, the login page theme |
+| [The worker](worker.md) | The service that reads files and computes the metrics of evaluations |
+| [MLflow](mlflow.md) | How the artifacts of models are kept |
+| [Releases](releases.md) | Conventional commits, release-please, the images |
+| [Feedback](feedback.md) | Bugs, ideas and questions from the app: the API and the screens |
+| [Notifications](notifications.md) | The badge and the list: the API and the screens |
+
+## How the platform works
+
+Written in French, one file for each part of the product.
+
+| | |
+|---|---|
+| [Datasets](backend-datasets.md) | Datasets, versions, uploads, the Parquet copies, the worker |
+| [Models](backend-models.md) | Models, versions, code, serving, evaluations |
+| [Annotation of text and tables](backend-tabular-annotation.md) | Tasks, answers, schemas of columns, review of cells |
+| [Sounds, videos and series](backend-timed-media.md) | Segments, transcription, agreement, consensus, tracking |
+| [Pre-annotation](backend-preannotation.md) | Proposals, preannotators, the queue of work, privacy and trust |
+| [Images](image-annotation-ideas.md) | Ideas and choices for the annotation of images |
+
+The [SDK](../sdk/README.md) and the [Helm chart](../helm/README.md) have their own README.

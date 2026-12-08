@@ -3,7 +3,7 @@
 **Datasets, models and annotation on a platform you run yourself.** Share and version data, keep models with the
 evidence of how they behave, and annotate with the help of models, from a web app or from Python.
 
-[Français](README.fr.md) · [SDK](sdk/README.md) · [Development reference](docs/development.md)
+[Français](README.fr.md) · [SDK](sdk/README.md) · [Documentation](docs/README.md)
 
 ## What it does
 
@@ -108,13 +108,19 @@ Keycloak the logins. The backend is the only one that decides: the worker has no
 
 | | |
 |---|---|
-| [docs/development.md](docs/development.md) | Running, configuring, testing and releasing the backend, the frontend, the worker and MLflow |
-| [docs/backend-datasets.md](docs/backend-datasets.md) | Datasets, versions, uploads, the worker |
-| [docs/backend-models.md](docs/backend-models.md) | Models, versions, serving, evaluations |
-| [docs/backend-tabular-annotation.md](docs/backend-tabular-annotation.md) | Annotation of text and tables |
-| [docs/backend-timed-media.md](docs/backend-timed-media.md) | Sounds, videos, series, agreement, tracking |
-| [docs/backend-preannotation.md](docs/backend-preannotation.md) | Proposals, preannotators, the queue, trust |
+| [docs/README.md](docs/README.md) | The index of the documentation |
+| [docs/getting-started.md](docs/getting-started.md) | The layout of the repository, starting it locally |
+| [docs/backend.md](docs/backend.md) | The backend: configuration, database, tests, the OpenAPI schema |
+| [docs/frontend.md](docs/frontend.md) | The frontend: structure, routing, translations |
+| [docs/authentication.md](docs/authentication.md) | Login and access tokens |
+| [docs/worker.md](docs/worker.md) | The worker |
 | [docs/mlflow.md](docs/mlflow.md) | How MLflow is used |
+| [docs/releases.md](docs/releases.md) | Commits, releases, images |
+| [docs/backend-datasets.md](docs/backend-datasets.md) | Datasets, versions, uploads (in French) |
+| [docs/backend-models.md](docs/backend-models.md) | Models, versions, serving, evaluations (in French) |
+| [docs/backend-tabular-annotation.md](docs/backend-tabular-annotation.md) | Annotation of text and tables (in French) |
+| [docs/backend-timed-media.md](docs/backend-timed-media.md) | Sounds, videos, series, agreement, tracking (in French) |
+| [docs/backend-preannotation.md](docs/backend-preannotation.md) | Proposals, preannotators, the queue, trust (in French) |
 | [sdk/README.md](sdk/README.md) | The Python SDK |
 | [helm/README.md](helm/README.md) | The chart and its values |
 
