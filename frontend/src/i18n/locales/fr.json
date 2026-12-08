@@ -939,7 +939,8 @@
     "videos": {
       "none": "Aucune vidéo dans ce jeu de données pour le moment.",
       "more": "{{count}} vidéos de plus"
-    }
+    },
+    "downloadFile": "Télécharger {{path}}"
   },
   "models": {
     "title": "Modèles",

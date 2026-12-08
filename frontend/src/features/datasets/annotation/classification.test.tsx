@@ -51,7 +51,7 @@ it('shows the first rows of the dataset in its preview, and its splits as files'
   expect(await screen.findByText('Great film')).toBeInTheDocument()
   await user.click(screen.getByRole('tab', { name: 'Files' }))
   expect(await screen.findByText('data/train')).toBeInTheDocument()
-  expect(screen.getByText('3 rows')).toBeInTheDocument()
+  expect(screen.getByText(/^3 rows/)).toBeInTheDocument()
 })
 
 it('does not show a private dataset that is not theirs', async () => {
