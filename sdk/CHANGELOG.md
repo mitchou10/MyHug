@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.18.0...sdk-v0.19.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** registry of preannotators that say what they can do ([776ae15](https://github.com/mitchou10/MyHug/commit/776ae15902de58e6510d68e59eb6d4c7a86e9fc4))
+
 ## [0.18.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.17.0...sdk-v0.18.0) (2026-12-08)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.28.0...frontend-v0.29.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** registry of preannotators that say what they can do ([776ae15](https://github.com/mitchou10/MyHug/commit/776ae15902de58e6510d68e59eb6d4c7a86e9fc4))
+
 ## [0.28.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.27.0...frontend-v0.28.0) (2026-12-08)
 
 
