@@ -752,7 +752,11 @@
           "all": "Every row",
           "sample": "A sample of the unanswered rows",
           "size": "How many rows",
-          "launch": "Start"
+          "launch": "Start",
+          "external": "Run by somebody else: the rows of {{owner}}'s dataset do not go to it unless you allow it.",
+          "allowExternal": "Let preannotators run by others read this dataset.",
+          "allowExternalHint": "Their code receives the rows it is given, and the platform does not control it. Off by default.",
+          "noneUsable": "None of them can be used: they are offline, or run by somebody else. Start one:"
         },
         "queue": {
           "progress": "{{done}} / {{total}} rows done",
@@ -762,7 +766,8 @@
           "hours": "{{n}} h",
           "waiting": "{{name}} has not been heard of for a while: the run waits for it. It goes on when it is back.",
           "failedRows": "{{n}} rows could not be done"
-        }
+        },
+        "paramsOfRun": "Parameters: {{params}}"
       },
       "api": {
         "newHint": "Everyone who can see the dataset will be able to annotate it.",
@@ -1208,11 +1213,13 @@
     },
     "scope": {
       "read": "Read",
-      "write": "Read and write"
+      "write": "Read and write",
+      "preannotator": "Preannotator only"
     },
     "scopeHint": {
       "read": "Read what you can read. Nothing can be changed.",
-      "write": "Read, and change what you can change."
+      "write": "Read, and change what you can change.",
+      "preannotator": "Register, take the work and send the results of your preannotators. Nothing else: it reads nothing."
     },
     "expiry_one": "After {{count}} day",
     "expiry_other": "After {{count}} days",

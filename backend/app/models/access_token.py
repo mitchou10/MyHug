@@ -6,8 +6,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
-READ, WRITE = "read", "write"
-SCOPES = (READ, WRITE)
+READ, WRITE, PREANNOTATOR = "read", "write", "preannotator"
+SCOPES = (READ, WRITE, PREANNOTATOR)
 
 
 class AccessToken(Base):
@@ -30,7 +30,7 @@ class AccessToken(Base):
     display_name: Mapped[str] = mapped_column(String(255), default="", server_default="")
     email: Mapped[str] = mapped_column(String(255), default="", server_default="")
     name: Mapped[str] = mapped_column(String(100))
-    scope: Mapped[str] = mapped_column(String(5))
+    scope: Mapped[str] = mapped_column(String(20))
     # What a person can read of it afterwards: `mh_AbCdEfGh`.
     prefix: Mapped[str] = mapped_column(String(20))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)

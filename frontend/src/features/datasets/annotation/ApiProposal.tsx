@@ -43,10 +43,13 @@ export function ApiProposalBanner({ task, proposal }: { task: ApiTask; proposal:
       <Sparkles className="size-4 shrink-0 text-amber-600" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{t('datasets.annotation.pre.title', { model: run ? `${run.model} ${run.version}`.trim() : t('datasets.annotation.pre.aModel') })}</span>
+          <span className="font-medium">{t('datasets.annotation.pre.title', { model: run ? `${run.preannotator ?? run.model} ${run.version}`.trim() : t('datasets.annotation.pre.aModel') })}</span>
           {proposal.confidence !== null && <Badge variant="outline">{t('datasets.annotation.pre.confidence', { n: Math.round(proposal.confidence * 100) })}</Badge>}
         </div>
         <p className="text-xs text-muted-foreground">{t('datasets.annotation.pre.hint')}</p>
+        {!!run && Object.keys(run.params).length > 0 && (
+          <p className="text-xs text-muted-foreground">{t('datasets.annotation.pre.paramsOfRun', { params: Object.entries(run.params).map(([k, v]) => `${k}=${String(v)}`).join(', ') })}</p>
+        )}
         <ErrorNotice error={decision.error} className="text-xs text-destructive" />
       </div>
       <div className="flex gap-1.5">

@@ -752,7 +752,11 @@
           "all": "Toutes les lignes",
           "sample": "Un échantillon des lignes sans réponse",
           "size": "Combien de lignes",
-          "launch": "Lancer"
+          "launch": "Lancer",
+          "external": "Lancé par quelqu'un d'autre : les lignes du dataset de {{owner}} ne lui sont pas données sans votre accord.",
+          "allowExternal": "Laisser les préannotateurs lancés par d'autres lire ce dataset.",
+          "allowExternalHint": "Leur code reçoit les lignes qu'on lui donne, et la plateforme ne le contrôle pas. Désactivé par défaut.",
+          "noneUsable": "Aucun n'est utilisable : ils sont hors ligne, ou lancés par quelqu'un d'autre. Lancez-en un :"
         },
         "queue": {
           "progress": "{{done}} / {{total}} lignes faites",
@@ -762,7 +766,8 @@
           "hours": "{{n}} h",
           "waiting": "{{name}} n'a pas donné signe de vie depuis un moment : le run l'attend. Il reprend à son retour.",
           "failedRows": "{{n}} lignes n'ont pas pu être faites"
-        }
+        },
+        "paramsOfRun": "Paramètres : {{params}}"
       },
       "api": {
         "newHint": "Toute personne qui voit le dataset pourra l’annoter.",
@@ -1208,11 +1213,13 @@
     },
     "scope": {
       "read": "Lecture",
-      "write": "Lecture et écriture"
+      "write": "Lecture et écriture",
+      "preannotator": "Préannotateur seulement"
     },
     "scopeHint": {
       "read": "Lit ce que vous pouvez lire. Rien ne peut être modifié.",
-      "write": "Lit, et modifie ce que vous pouvez modifier."
+      "write": "Lit, et modifie ce que vous pouvez modifier.",
+      "preannotator": "Enregistrer vos préannotateurs, prendre le travail et envoyer les résultats. Rien d'autre : il ne lit rien."
     },
     "expiry_one": "Après {{count}} jour",
     "expiry_other": "Après {{count}} jours",

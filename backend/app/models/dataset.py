@@ -1,7 +1,19 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, Index, Integer, String, Text, UniqueConstraint, Uuid, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    func,
+)
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -41,6 +53,8 @@ class Dataset(Base):
     license: Mapped[str] = mapped_column(String(100), default="", server_default="")
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(50)), default=list, server_default="{}")
     visibility: Mapped[str] = mapped_column(String(10), default=PUBLIC, server_default=PUBLIC)
+    # May the rows go to a preannotator that its owner does not run? No, unless the dataset says so.
+    allow_external_preannotators: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # The README, in markdown.
     card: Mapped[str] = mapped_column(Text, default="", server_default="")
     # Counted when it happens, so a list does not count them again for every line.

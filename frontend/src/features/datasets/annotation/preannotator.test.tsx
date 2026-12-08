@@ -31,18 +31,18 @@ async function dialog(user: ReturnType<typeof userEvent.setup>) {
 it('lists the preannotators that answer the task, shows who is there, and chooses only one that is', async () => {
   const user = userEvent.setup()
   const b = await open()
-  b.datasets.addPreannotator({ name: 'mood', version: '1.2', params: [THRESHOLD], description: 'Counts the good words' })
-  b.datasets.addPreannotator({ name: 'asleep', online: false })
-  b.datasets.addPreannotator({ name: 'entities', taskTypes: ['ner'] }) // not for this task
+  b.datasets.addPreannotator({ owner: 'bob', name: 'mood', version: '1.2', params: [THRESHOLD], description: 'Counts the good words' })
+  b.datasets.addPreannotator({ owner: 'bob', name: 'asleep', online: false })
+  b.datasets.addPreannotator({ owner: 'bob', name: 'entities', taskTypes: ['ner'] }) // not for this task
   b.task.decisions.push({ proposal_id: 'p', run_id: 'r', annotator: 'bob', outcome: 'accepted', model: 'mood', version: '1.2', edit_score: 0, decision_ms: null })
   const d = await dialog(user)
-  expect(await within(d).findByText('ada/mood')).toBeInTheDocument()
+  expect(await within(d).findByText('bob/mood')).toBeInTheDocument()
   expect(within(d).getByText('Counts the good words')).toBeInTheDocument()
   expect(within(d).queryByText('ada/entities')).not.toBeInTheDocument()
   expect(within(d).getByText(/1\.2: 1 decisions · 100 % kept as it was/)).toBeInTheDocument()
   expect(within(d).getByText('Online')).toBeInTheDocument()
   expect(within(d).getByText('Offline')).toBeInTheDocument()
-  expect(within(d).getByRole('radio', { name: 'ada/asleep' })).toBeDisabled()
+  expect(within(d).getByRole('radio', { name: 'bob/asleep' })).toBeDisabled()
   expect(within(d).queryByRole('button', { name: 'Start' })).not.toBeInTheDocument() // nothing chosen yet
 })
 
@@ -57,9 +57,9 @@ it('says how to start one when none is there', async () => {
 it('turns the parameters it declares into a form and gives it the task', async () => {
   const user = userEvent.setup()
   const b = await open()
-  b.datasets.addPreannotator({ name: 'mood', params: [THRESHOLD, { name: 'lang', type: 'choice', default: 'en', min: null, max: null, choices: ['en', 'fr'], description: '' }, { name: 'strict', type: 'boolean', default: false, min: null, max: null, choices: [], description: '' }] })
+  b.datasets.addPreannotator({ owner: 'bob', name: 'mood', params: [THRESHOLD, { name: 'lang', type: 'choice', default: 'en', min: null, max: null, choices: ['en', 'fr'], description: '' }, { name: 'strict', type: 'boolean', default: false, min: null, max: null, choices: [], description: '' }] })
   const d = await dialog(user)
-  await user.click(await within(d).findByRole('radio', { name: 'ada/mood' }))
+  await user.click(await within(d).findByRole('radio', { name: 'bob/mood' }))
   const threshold = within(d).getByLabelText(/threshold/)
   expect(threshold).toHaveValue(0.5) // the default
   expect(threshold).toHaveAttribute('max', '1')
@@ -72,8 +72,8 @@ it('turns the parameters it declares into a form and gives it the task', async (
   await user.type(within(d).getByLabelText('How many rows'), '2')
   await user.click(within(d).getByRole('button', { name: 'Start' }))
   const run = await within(d).findByTestId('run')
-  expect(within(run).getByText('ada/mood')).toBeInTheDocument()
-  expect(b.task.runs[0]).toMatchObject({ preannotator: 'ada/mood', params: { threshold: 0.8, lang: 'fr', strict: true }, selection: { mode: 'sample', size: 2 } })
+  expect(within(run).getByText('bob/mood')).toBeInTheDocument()
+  expect(b.task.runs[0]).toMatchObject({ preannotator: 'bob/mood', params: { threshold: 0.8, lang: 'fr', strict: true }, selection: { mode: 'sample', size: 2 } })
   expect(within(run).getByText('0 / 2 rows done')).toBeInTheDocument()
 })
 
@@ -81,13 +81,13 @@ it('follows a run given to a preannotator: progress, rows that failed and why, a
   const user = userEvent.setup()
   const b = await open()
   const run = b.datasets.addRun(b.task.wire.id, { model: 'mood', version: '1.0' })
-  Object.assign(run, { preannotator: 'ada/mood', status: 'running', expected: 10, queue: { todo: 4, leased: 2, done: 3, failed: 1 }, preannotator_online: false, created_at: new Date(Date.now() - 60_000).toISOString() })
+  Object.assign(run, { preannotator: 'bob/mood', status: 'running', expected: 10, queue: { todo: 4, leased: 2, done: 3, failed: 1 }, preannotator_online: false, created_at: new Date(Date.now() - 60_000).toISOString() })
   b.datasets.failures.set(run.id, [{ split: 'train', row_index: 7, tries: 3, message: 'The preannotator did not answer in time' }])
   const d = await dialog(user)
   const card = await within(d).findByTestId('run')
   expect(within(card).getByText(/4 \/ 10 rows done/)).toBeInTheDocument()
   expect(within(card).getByText(/about \d+ (s|min) left/)).toBeInTheDocument()
-  expect(within(card).getByRole('alert')).toHaveTextContent('ada/mood has not been heard of for a while')
+  expect(within(card).getByRole('alert')).toHaveTextContent('bob/mood has not been heard of for a while')
   await user.click(within(card).getByText('1 rows could not be done'))
   expect(await within(card).findByText(/The preannotator did not answer in time/)).toBeInTheDocument()
   expect(within(card).queryByRole('button', { name: 'Finish' })).not.toBeInTheDocument() // it finishes by itself
@@ -97,16 +97,16 @@ it('stops a run given to a preannotator and resumes it; a failed one says why', 
   const user = userEvent.setup()
   const b = await open()
   const run = b.datasets.addRun(b.task.wire.id, { model: 'mood' })
-  Object.assign(run, { preannotator: 'ada/mood', status: 'queued', queue: { todo: 5, leased: 0, done: 0, failed: 0 }, preannotator_online: true })
+  Object.assign(run, { preannotator: 'bob/mood', status: 'queued', queue: { todo: 5, leased: 0, done: 0, failed: 0 }, preannotator_online: true })
   const broken = b.datasets.addRun(b.task.wire.id, { model: 'old', status: 'failed' })
-  Object.assign(broken, { preannotator: 'ada/old', error: 'Not one row could be done', queue: { todo: 0, leased: 0, done: 0, failed: 5 } })
+  Object.assign(broken, { preannotator: 'bob/old', error: 'Not one row could be done', queue: { todo: 0, leased: 0, done: 0, failed: 5 } })
   const d = await dialog(user)
   await user.click(await within(d).findByRole('button', { name: 'Stop' }))
   await waitFor(() => expect(run.status).toBe('stopped'))
   await user.click(await within(d).findByRole('button', { name: 'Resume' }))
   await waitFor(() => expect(run.status).toBe('running'))
   expect(await within(d).findByText('Not one row could be done')).toBeInTheDocument()
-  const oldCard = within(d).getAllByTestId('run').find((c) => within(c).queryByText('ada/old'))!
+  const oldCard = within(d).getAllByTestId('run').find((c) => within(c).queryByText('bob/old'))!
   expect(within(oldCard).queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument() // a failed run is not resumed
 })
 
@@ -128,4 +128,31 @@ it('tells how far a run is and, from its pace, how long is left', () => {
   expect(secondsLeft(run({ status: 'stopped' }), now)).toBeNull()
   expect(secondsLeft(run({ queue: { todo: 10, leased: 0, done: 0, failed: 0 } }), now)).toBeNull() // no pace yet
   expect(secondsLeft(run({ queue: { todo: 0, leased: 0, done: 10, failed: 0 } }), now)).toBeNull() // nothing left
+})
+
+it('does not give the rows to a preannotator somebody else runs, unless the dataset allows it', async () => {
+  const user = userEvent.setup()
+  const b = await open()
+  b.datasets.addPreannotator({ owner: 'ada', name: 'theirs', shared: true })
+  const d = await dialog(user)
+  const theirs = await within(d).findByRole('radio', { name: 'ada/theirs' })
+  expect(theirs).toBeDisabled()
+  expect(within(d).getByText(/Run by somebody else: the rows of bob's dataset do not go to it/)).toBeInTheDocument()
+  expect(within(d).getByText(/None of them can be used/)).toBeInTheDocument()
+  await user.click(within(d).getByLabelText(/Let preannotators run by others read this dataset/))
+  await waitFor(() => expect(b.datasets.datasets[0].wire.allow_external_preannotators).toBe(true))
+  await waitFor(() => expect(within(d).getByRole('radio', { name: 'ada/theirs' })).toBeEnabled())
+  await user.click(within(d).getByRole('radio', { name: 'ada/theirs' }))
+  await user.click(within(d).getByRole('button', { name: 'Start' }))
+  expect(await within(d).findByTestId('run')).toHaveTextContent('ada/theirs')
+})
+
+it('says what ran the proposals: the preannotator, its version and the parameters of the run', async () => {
+  const b = await open()
+  const run = b.datasets.addRun(b.task.wire.id, { model: 'mood', version: '1.2' })
+  Object.assign(run, { preannotator: 'bob/mood', params: { threshold: 0.8, lang: 'fr' } })
+  b.datasets.addProposal(run.id, 'train', 0, { label_id: b.task.wire.labels[0].id }, 0.9)
+  b.router.navigate(`/datasets/bob/reviews/annotate/${b.task.wire.id}`)
+  expect(await screen.findByText('Proposal from bob/mood 1.2')).toBeInTheDocument()
+  expect(screen.getByText('Parameters: threshold=0.8, lang=fr')).toBeInTheDocument()
 })

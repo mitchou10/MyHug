@@ -82,7 +82,7 @@ export function NewTokenDialog({ open, onOpenChange }: { open: boolean; onOpenCh
               </div>
               <fieldset className="space-y-1.5">
                 <legend className="text-sm font-medium">{t('tokens.fields.scope')}</legend>
-                {(['read', 'write'] as const).map((s) => (
+                {(['read', 'write', 'preannotator'] as const).map((s) => (
                   <label key={s} className={cn('flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-sm', scope === s && 'border-primary bg-muted/50')}>
                     <input type="radio" name="scope" className="mt-0.5 accent-primary" checked={scope === s} onChange={() => setScope(s)} />
                     <span>

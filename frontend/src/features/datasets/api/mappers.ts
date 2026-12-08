@@ -25,6 +25,7 @@ export function toDataset(wire: WireDatasetSummary | WireDataset): Dataset {
     card: full.card ?? '',
     canEdit: full.can_edit ?? false,
     visibility: wire.visibility,
+    allowExternalPreannotators: wire.allow_external_preannotators ?? false,
     fromApi: true,
   }
 }

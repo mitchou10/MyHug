@@ -74,6 +74,16 @@ export function useFailures(runId: string, enabled: boolean) {
   })
 }
 
+/** Lets the rows of the dataset go to preannotators that somebody else runs (or stops it). Those who can edit it. */
+export function useAllowExternalPreannotators(dataset: string) {
+  const client = useQueryClient()
+  const [owner, name] = dataset.split('/')
+  return useMutation({
+    mutationFn: (allow: boolean) => api<unknown>(`/api/datasets/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`, { method: 'PATCH', json: { allow_external_preannotators: allow } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['datasets'] }),
+  })
+}
+
 export function useMoveRun(taskId: string) {
   const refresh = useRefreshRuns(taskId)
   return useMutation({

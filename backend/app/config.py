@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     PREANNOTATION_MAX_ITEMS: int = 200_000
     PREANNOTATION_LEASE_SECONDS: int = 300
     PREANNOTATION_MAX_TRIES: int = 3
+    PREANNOTATION_MAX_LEASE_ITEMS: int = 500  # the most rows given under one lease, whatever its max_batch
+    PREANNOTATION_MAX_RUNS_PER_DAY: int = 20  # runs given to preannotators, per task, in the last 24 hours
+    PREANNOTATION_MAX_RESULT_BYTES: int = 5_000_000  # a call that sends the results of a batch
     PREANNOTATION_ABANDON_AFTER_SECONDS: int = 3600
     TOKEN_RATE_PER_MINUTE: int = 600
     TOKENS_MAX_ACTIVE: int = 20

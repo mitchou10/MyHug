@@ -6,7 +6,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { useGiveTask, usePreannotators } from './api/preannotations'
+import { useDataset } from '@/features/datasets/api/datasets'
+import { useAllowExternalPreannotators, useGiveTask, usePreannotators } from './api/preannotations'
 import type { ApiParam, ApiPreannotator, ApiStats, ApiTask } from './api/types'
 
 /** Where to learn how to write and start one. */
@@ -75,13 +76,20 @@ export function PreannotatorPicker({ task, stats }: { task: ApiTask; stats: ApiS
   const { t } = useTranslation()
   const list = usePreannotators(task.dataset, task.type)
   const give = useGiveTask(task.id)
+  const [owner, datasetName] = task.dataset.split('/')
+  const dataset = useDataset(owner, datasetName)
+  const allow = useAllowExternalPreannotators(task.dataset)
+  // The rows go to the preannotators of the owner of the dataset; to the others only when the dataset says so.
+  const allowed = dataset.data?.allowExternalPreannotators ?? false
+  const refused = (p: ApiPreannotator) => p.owner.toLowerCase() !== owner.toLowerCase() && !allowed
+  const usable = (p: ApiPreannotator) => p.online && !refused(p)
   const [chosen, setChosen] = useState('')
   const [values, setValues] = useState<Record<string, Value>>({})
   const [mode, setMode] = useState<'unannotated' | 'all' | 'sample'>('unannotated')
   const [size, setSize] = useState('')
   const preannotators = list.data ?? []
-  const picked = preannotators.find((p) => address(p) === chosen && p.online)
-  const anyOnline = preannotators.some((p) => p.online)
+  const picked = preannotators.find((p) => address(p) === chosen && usable(p))
+  const anyOnline = preannotators.some(usable)
   const ready = !!picked && (mode !== 'sample' || Number(size) >= 1) && !give.isPending
 
   const choose = (p: ApiPreannotator) => { setChosen(address(p)); setValues(initial(p.params)) }
@@ -96,15 +104,22 @@ export function PreannotatorPicker({ task, stats }: { task: ApiTask; stats: ApiS
       <ErrorNotice error={list.error} className="text-xs text-destructive" />
       {list.isSuccess && !anyOnline && (
         <p className="rounded-md border border-dashed p-2 text-xs text-muted-foreground">
-          {preannotators.length ? t('datasets.annotation.pre.pick.noneOnline') : t('datasets.annotation.pre.pick.none', { type: task.type })}{' '}
+          {preannotators.length ? t('datasets.annotation.pre.pick.noneUsable') : t('datasets.annotation.pre.pick.none', { type: task.type })}{' '}
           <a className="underline" href={SDK_DOCS} target="_blank" rel="noreferrer">{t('datasets.annotation.pre.pick.docs')}</a>
         </p>
       )}
+      {dataset.isSuccess && (
+        <label className="flex items-start gap-2 text-xs">
+          <input type="checkbox" className="mt-0.5" checked={allowed} disabled={allow.isPending} onChange={(e) => allow.mutate(e.target.checked)} />
+          <span><span className="font-medium">{t('datasets.annotation.pre.pick.allowExternal')}</span> <span className="text-muted-foreground">{t('datasets.annotation.pre.pick.allowExternalHint')}</span></span>
+        </label>
+      )}
+      <ErrorNotice error={allow.error} className="text-xs text-destructive" />
       <ul className="space-y-1.5">
         {preannotators.map((p) => (
           <li key={address(p)}>
-            <label className={cn('flex gap-2 rounded-lg border p-2 text-sm', p.online ? 'cursor-pointer' : 'opacity-60', address(p) === chosen && p.online && 'border-primary bg-primary/5')}>
-              <input type="radio" name="preannotator" className="mt-1" disabled={!p.online} checked={address(p) === chosen && p.online} onChange={() => choose(p)} aria-label={address(p)} />
+            <label className={cn('flex gap-2 rounded-lg border p-2 text-sm', usable(p) ? 'cursor-pointer' : 'opacity-60', address(p) === chosen && usable(p) && 'border-primary bg-primary/5')}>
+              <input type="radio" name="preannotator" className="mt-1" disabled={!usable(p)} checked={address(p) === chosen && usable(p)} onChange={() => choose(p)} aria-label={address(p)} />
               <span className="min-w-0 flex-1 space-y-0.5">
                 <span className="flex flex-wrap items-center gap-1.5">
                   <span className="font-medium">{address(p)}</span>
@@ -117,6 +132,7 @@ export function PreannotatorPicker({ task, stats }: { task: ApiTask; stats: ApiS
                   {t('datasets.annotation.pre.pick.can', { types: p.taskTypes.join(', '), batch: p.maxBatch })}
                   {p.languages.length > 0 && ` · ${p.languages.join(', ')}`}
                 </span>
+                {refused(p) && <span className="block text-xs text-destructive">{t('datasets.annotation.pre.pick.external', { owner })}</span>}
                 <Results p={p} stats={stats} />
               </span>
             </label>

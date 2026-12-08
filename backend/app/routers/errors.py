@@ -29,6 +29,8 @@ STATUS_CODES: dict[type[errors.ServiceError], int] = {
     errors.TooManyPreannotators: status.HTTP_409_CONFLICT,
     errors.PreannotatorOffline: status.HTTP_409_CONFLICT,
     errors.RunInProgress: status.HTTP_409_CONFLICT,
+    errors.ExternalPreannotatorRefused: status.HTTP_403_FORBIDDEN,
+    errors.RunLimitReached: status.HTTP_429_TOO_MANY_REQUESTS,
     errors.LeaseNotFound: status.HTTP_409_CONFLICT,
     errors.InvalidRun: status.HTTP_422_UNPROCESSABLE_CONTENT,
     errors.ProposalNotFound: status.HTTP_404_NOT_FOUND,

@@ -16,6 +16,8 @@ SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 LOGIN_ONLY = ("/api/tokens", "/api/me", "/api/auth")
 # POST routes that read: trying a model changes nothing.
 READS_BY_POST = ("/predict",)
+# All a `preannotator` token reaches: the routes of the preannotators (and those check that they are its owner's).
+PREANNOTATOR_ROUTES = "/api/preannotators"
 
 
 def generate() -> str:
@@ -35,5 +37,7 @@ def check_use(request: Request, scope: str) -> None:
     path = request.url.path
     if any(path == prefix or path.startswith(prefix + "/") for prefix in LOGIN_ONLY):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This needs a login: an access token cannot do it")
+    if scope == "preannotator" and not (path == PREANNOTATOR_ROUTES or path.startswith(PREANNOTATOR_ROUTES + "/")):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This token is only for preannotators")
     if scope == "read" and request.method not in SAFE_METHODS and not path.endswith(READS_BY_POST):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This token is read only")

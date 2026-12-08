@@ -466,6 +466,29 @@ rythme depuis le lancement, arrêt et reprise (un run `failed` ne reprend pas), 
 ne donne plus signe de vie (`preannotator_online` sur le run) : le run n'est pas laissé en silence. Les propositions
 arrivent dans les écrans qui les montrent déjà.
 
+## 12septies. Confiance, limites et jeton d'un préannotateur (issue 143, épopée 144)
+
+Un préannotateur reçoit les lignes d'un dataset et exécute du code que la plateforme ne contrôle pas.
+
+- **Politique du dataset** : `datasets.allow_external_preannotators` (faux par défaut, `PATCH /api/datasets/{owner}/{name}`
+  par ceux qui peuvent l'éditer). Les lignes vont aux préannotateurs du propriétaire du dataset; à ceux d'un autre
+  seulement si le dataset le permet. Le lancement est refusé sinon (403, avec la raison), et le dialogue le dit et offre
+  la case. La politique est relue à chaque `claim` : si le propriétaire la retire, le run échoue et plus aucune ligne ne
+  sort.
+- **Jeton limité** : portée `preannotator` (`POST /api/tokens`, par une personne connectée). Il n'atteint que
+  `/api/preannotators/…` (enregistrer, battement, `claim`, `results`) pour les préannotateurs de son propriétaire : toute
+  autre route, même en lecture, répond 403. Le jeton agit comme son propriétaire; un préannotateur ne reçoit que les lignes
+  des runs lancés pour lui, sous bail, et ne peut pas rendre les résultats d'un bail qu'il ne détient pas (409).
+- **Limites** (réglages, avec défauts) : `PREANNOTATION_MAX_ITEMS` (lignes d'un run), `PREANNOTATION_MAX_LEASE_ITEMS` (500,
+  lignes d'un bail quel que soit son `max_batch`), `PREANNOTATION_MAX_TRIES` (3), `PREANNOTATION_LEASE_SECONDS` (300),
+  `PREANNOTATION_MAX_RUNS_PER_DAY` (20 par tâche et par 24 h, sinon 429), `PREANNOTATION_MAX_RESULT_BYTES` (5 Mo par
+  appel `results`, sinon 413).
+- **Ce qui est gardé** : le préannotateur, sa version et les paramètres du run restent sur le run; la proposition les
+  montre (nom, version, paramètres) et les statistiques se lisent par version.
+- **Adresses signées** : sans objet pour l'instant (les lignes sont du texte et des cellules, rendues dans la réponse
+  de `claim`). Quand des fichiers viendront avec #125, leurs adresses seront courtes, limitées aux lignes d'un bail,
+  et jamais écrites dans un journal.
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le

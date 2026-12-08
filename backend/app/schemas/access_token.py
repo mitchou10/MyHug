@@ -8,10 +8,11 @@ TokenName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 
 
 class AccessTokenIn(BaseModel):
-    """A token to make. `write` includes `read`."""
+    """A token to make. `write` includes `read`. `preannotator` is for a program that preannotates: it can register,
+    take work and send results for its owner's preannotators, and do nothing else (not even read)."""
 
     name: TokenName = Field(description="What it is for: `training job`, `my laptop`")
-    scope: Literal["read", "write"] = "read"
+    scope: Literal["read", "write", "preannotator"] = "read"
     expires_in_days: int | None = Field(None, ge=1, le=365, description="Empty: it does not expire")
 
 
@@ -22,7 +23,7 @@ class AccessTokenOut(BaseModel):
 
     id: uuid.UUID
     name: str
-    scope: Literal["read", "write"]
+    scope: Literal["read", "write", "preannotator"]
     # The first characters, to recognise it.
     prefix: str
     created_at: datetime

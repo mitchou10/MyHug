@@ -394,6 +394,17 @@ class LeaseNotFound(ServiceError):
     message = "This lease ended, or is not yours: claim again"
 
 
+class ExternalPreannotatorRefused(ServiceError):
+    message = (
+        "The rows of this dataset do not go to a preannotator run by somebody else: its owner may allow it in its "
+        "settings"
+    )
+
+
+class RunLimitReached(ServiceError):
+    message = "Too many runs for this task today: wait, or stop asking"
+
+
 class TooManyPreannotators(ServiceError):
     message = "Too many preannotators"
 

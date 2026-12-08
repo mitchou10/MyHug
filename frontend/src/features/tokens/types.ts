@@ -1,4 +1,4 @@
-export type Scope = 'read' | 'write'
+export type Scope = 'read' | 'write' | 'preannotator'
 
 export interface AccessToken {
   id: string
