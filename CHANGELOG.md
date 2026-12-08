@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.61.0](https://github.com/mitchou10/MyHug/compare/v0.60.2...v0.61.0) (2026-12-08)
+
+
+### Features
+
+* **datasets:** turn the pages of the preview of images, sounds and videos ([#228](https://github.com/mitchou10/MyHug/issues/228)) ([a6232a3](https://github.com/mitchou10/MyHug/commit/a6232a3222a5f49683145921a2ec0d7bdbdda59c))
+
 ## [0.60.2](https://github.com/mitchou10/MyHug/compare/v0.60.1...v0.60.2) (2026-12-08)
 
 
