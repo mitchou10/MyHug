@@ -17,25 +17,34 @@ import { ErrorNotice } from '@/components/ErrorNotice'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { useDatasetFiles, useDatasetOrDemo, useDatasetSample } from '../api/datasets'
+import { Pager } from '../components/Pager'
 import { fileUrl } from '../components/viewers/files'
+
+const FILES_PAGE = 20
 
 /** The files of the latest version of a dataset of the API, each one a link that downloads it (the storage answers). */
 function ApiFiles({ dataset: d }: { dataset: Dataset }) {
   const { t } = useTranslation()
   const files = useDatasetFiles(d.owner, d.name)
-  if (files.isPending) return <div className="h-24 animate-pulse bg-muted" />
-  if (files.isError) return <div className="p-4"><ErrorNotice error={files.error} /></div>
+  const [page, setPage] = useState(0)
+  if (files.isPending) return <div className="h-24 animate-pulse rounded-lg bg-muted" />
+  if (files.isError) return <ErrorNotice error={files.error} />
+  const all = files.data ?? []
+  const from = Math.min(page, Math.max(0, Math.ceil(all.length / FILES_PAGE) - 1)) * FILES_PAGE
   return (
-    <>
-      {(files.data ?? []).map((f) => (
-        <a key={f.path} href={fileUrl(d, f.path)} aria-label={t('datasets.downloadFile', { path: f.path })} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted/40">
-          <FileText className="size-4 text-muted-foreground" />
-          <span className="flex-1 break-all">{f.path}</span>
-          <span className="text-muted-foreground">{f.rows != null ? `${t('datasets.filesRows', { count: f.rows })} · ` : ''}{formatSize(f.size_bytes / 1024 ** 2)}</span>
-          <Download className="size-4 text-muted-foreground" />
-        </a>
-      ))}
-    </>
+    <div className="space-y-3">
+      <div className="divide-y rounded-lg border">
+        {all.slice(from, from + FILES_PAGE).map((f) => (
+          <a key={f.path} href={fileUrl(d, f.path)} aria-label={t('datasets.downloadFile', { path: f.path })} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted/40">
+            <FileText className="size-4 text-muted-foreground" />
+            <span className="flex-1 break-all">{f.path}</span>
+            <span className="text-muted-foreground">{f.rows != null ? `${t('datasets.filesRows', { count: f.rows })} · ` : ''}{formatSize(f.size_bytes / 1024 ** 2)}</span>
+            <Download className="size-4 text-muted-foreground" />
+          </a>
+        ))}
+      </div>
+      <Pager total={all.length} pageSize={FILES_PAGE} page={page} onPage={setPage} />
+    </div>
   )
 }
 
@@ -98,7 +107,7 @@ export function DatasetDetailPage() {
 
           <TabsContent value="annotation" className="mt-4"><AnnotationTab dataset={d} /></TabsContent>
 
-          <TabsContent value="files" className="mt-4 divide-y rounded-lg border">
+          <TabsContent value="files" className={d.fromApi ? 'mt-4' : 'mt-4 divide-y rounded-lg border'}>
             {d.fromApi ? <ApiFiles dataset={d} /> : d.files.map((f) => (
               <div key={f.path} className="flex items-center gap-2 px-4 py-2.5 text-sm">
                 <FileText className="size-4 text-muted-foreground" />
