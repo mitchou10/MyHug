@@ -10,8 +10,8 @@ useDefault = true
 # so one kept in a `.gitleaksignore` is orphaned by every rebase, amend or squash of the branch carrying the line.
 [[allowlists]]
 targetRules = ["curl-auth-header"]
-description = "The example of an emitting application in the README, with the development key of the compose file."
-paths = ['''^README\.md$''']
+description = "The example of an emitting application in the docs, with the development key of the compose file."
+paths = ['''^README\.md$''', '''^docs/(development|notifications)\.md$''']
 
 [[allowlists]]
 targetRules = ["generic-api-key"]
