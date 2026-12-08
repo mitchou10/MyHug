@@ -558,14 +558,14 @@ async def test_the_sweep_of_the_worker_gives_them_up_too(client, login, db, work
 # ---- they go with what they are about
 
 
-async def test_the_evaluations_go_with_their_version(client, login, db, work, registry) -> None:
+async def test_the_evaluations_go_with_their_version(client, login, db, work) -> None:
     await start(client, login, db, work)
     await begin(client)
     assert (await client.delete(f"{MODELS}/ada/sentiment-fr/versions/1")).status_code == 204
     assert (await db.execute(select(ModelEvaluation))).first() is None
 
 
-async def test_the_evaluations_go_with_their_model(client, login, db, work, registry) -> None:
+async def test_the_evaluations_go_with_their_model(client, login, db, work) -> None:
     await start(client, login, db, work)
     await begin(client)
     assert (await client.delete(f"{MODELS}/ada/sentiment-fr")).status_code == 204

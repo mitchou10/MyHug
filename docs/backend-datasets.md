@@ -439,7 +439,7 @@ une clé peut être partagée.
   ne référence est normal. Seuls ceux plus vieux que le délai sont des déchets. Il est toujours plus long qu'une session
   d'upload plus 12 h, quel que soit le réglage (`STORAGE_GC_GRACE_HOURS`).
 - **Préfixes possédés**: le ramasse-miettes ne parcourt que `datasets/` et `derived/`, jamais le bucket entier (avatars,
-  pièces jointes, artefacts MLflow en dehors). Testé.
+  pièces jointes, fichiers des modèles en dehors). Testé.
 - **Relecture** des références juste avant de supprimer une page, **plafonds** par passe (objets regardés, objets
   supprimés), et **simulation par défaut** (`STORAGE_GC_DRY_RUN=true`): tant qu'on ne l'éteint pas, il dit ce qu'il
   supprimerait et ne supprime rien. Une requête peut être plus prudente que le réglage, jamais moins.

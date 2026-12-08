@@ -45,7 +45,7 @@ async def sign_parts(upload_id: uuid.UUID, data: PartsIn, actor: ActorDep, servi
 
 @router.post(
     "/api/model-uploads/{upload_id}/complete",
-    summary="Put the parts together, make the version and register it in MLflow",
+    summary="Put the parts together, make the version",
 )
 async def complete_upload(
     upload_id: uuid.UUID,

@@ -41,8 +41,6 @@ jobs:
           - 'docker-compose.test.yaml'
         worker:
           - 'worker/**'
-        mlflow:
-          - 'docker/mlflow/**'
         sdk:
           - 'sdk/**'
           - 'openapi.json'
@@ -169,17 +167,6 @@ jobs:
       PUSH: false # only checks that the Dockerfile builds
       CONTEXT: worker
       TARGET: runtime
-
-  # ---- MLflow (dev only): the image of the compose, which adds the PostgreSQL driver and boto3 to the official one ----
-  mlflow-image:
-    needs: paths
-    if: contains(fromJSON(needs.paths.outputs.changed), 'mlflow')
-    uses: Mitchou10/github-workflow/.github/workflows/build-docker.yml@v0
-    permissions:
-      contents: read
-    with:
-      PUSH: false # only checks that the Dockerfile builds
-      CONTEXT: docker/mlflow
 
   # ---- helm: the chart of the deployment ----
   helm-lint:
@@ -322,7 +309,6 @@ jobs:
       - worker-deadcode
       - worker-tests
       - worker-image
-      - mlflow-image
       - frontend
       - frontend-image
       - helm-lint

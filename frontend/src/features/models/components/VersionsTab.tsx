@@ -1,4 +1,4 @@
-import { ExternalLink, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorNotice } from '@/components/ErrorNotice'
@@ -40,11 +40,6 @@ export function VersionsTab({ model }: { model: Model }) {
               <StatusBadge version={v} />
               <span className="flex-1 text-muted-foreground">{v.message}</span>
               <span className="text-xs text-muted-foreground">{v.sizeBytes ? `${formatBytes(v.sizeBytes)} · ` : ''}{new Date(v.createdAt).toLocaleDateString(i18n.language)} · {v.createdByUsername}</span>
-              {v.mlflowUrl && (
-                <a href={v.mlflowUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs underline-offset-2 hover:underline">
-                  MLflow<ExternalLink className="size-3" />
-                </a>
-              )}
               {model.canEdit && (confirming === v.number
                 ? <Button size="sm" variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate(v.number, { onSettled: () => setConfirming(null) })}>{t('models.versions.confirmDelete')}</Button>
                 : <Button size="icon" variant="ghost" aria-label={t('models.versions.delete', { n: v.number })} onClick={() => setConfirming(v.number)} onBlur={() => setConfirming(null)}><Trash2 /></Button>)}

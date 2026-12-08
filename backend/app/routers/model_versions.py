@@ -40,7 +40,7 @@ async def get_version(
 @router.delete(
     "/versions/{number}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a version, in MLflow too (the files that another version holds are kept)",
+    summary="Delete a version (the files that another version holds are kept)",
 )
 async def delete_version(
     owner: str, name: str, number: int, actor: ActorDep, service: ModelVersionServiceDep

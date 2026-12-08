@@ -9,7 +9,6 @@ from app.auth.deps import CurrentUser
 from app.config import settings
 from app.db import get_db
 from app.jobs import CeleryJobs, Jobs, NoJobs
-from app.registry import MlflowLinks, ModelRegistry, NoRegistry, get_links, get_registry
 from app.repositories.access_tokens import AccessTokenRepository
 from app.repositories.feedback import FeedbackRepository
 from app.repositories.feedback_attachments import FeedbackAttachmentRepository
@@ -223,12 +222,8 @@ def get_storage_garbage(db: DB, store: Store) -> StorageGarbage:
 StorageGarbageDep = Annotated[StorageGarbage, Depends(get_storage_garbage)]
 
 
-RegistryDep = Annotated[ModelRegistry, Depends(get_registry)]
-LinksDep = Annotated[MlflowLinks, Depends(get_links)]
-
-
-def get_model_service(db: DB, store: Store, registry: RegistryDep, links: LinksDep) -> ModelService:
-    return build_models(db, store, registry, links)
+def get_model_service(db: DB, store: Store) -> ModelService:
+    return build_models(db, store)
 
 
 def get_dataset_member_service(db: DB) -> DatasetMemberService:
@@ -309,16 +304,12 @@ ModelServiceDep = Annotated[ModelService, Depends(get_model_service)]
 ModelMemberServiceDep = Annotated[ModelMemberService, Depends(get_model_member_service)]
 
 
-def get_model_version_service(
-    db: DB, store: Store, registry: RegistryDep, links: LinksDep, jobs: JobsDep
-) -> ModelVersionService:
-    return build_model_versions(db, store, registry, links, jobs)
+def get_model_version_service(db: DB, store: Store, jobs: JobsDep) -> ModelVersionService:
+    return build_model_versions(db, store, jobs)
 
 
-def get_model_upload_service(
-    db: DB, store: Store, registry: RegistryDep, links: LinksDep, jobs: JobsDep
-) -> ModelUploadService:
-    return build_model_uploads(db, store, registry, links, jobs)
+def get_model_upload_service(db: DB, store: Store, jobs: JobsDep) -> ModelUploadService:
+    return build_model_uploads(db, store, jobs)
 
 
 ModelVersionServiceDep = Annotated[ModelVersionService, Depends(get_model_version_service)]
@@ -326,8 +317,7 @@ ModelUploadServiceDep = Annotated[ModelUploadService, Depends(get_model_upload_s
 
 
 def get_model_upload_expiry(db: DB, store: Store) -> ModelUploadService:
-    """Giving up the uploads that took too long needs no MLflow."""
-    return build_model_uploads(db, store, NoRegistry(), MlflowLinks(""))  # ty: ignore[invalid-argument-type]
+    return build_model_uploads(db, store)
 
 
 ModelUploadExpiryDep = Annotated[ModelUploadService, Depends(get_model_upload_expiry)]

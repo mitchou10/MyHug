@@ -2880,7 +2880,7 @@
         "tags": [
           "models"
         ],
-        "summary": "Delete a model, its versions in MLflow and its files",
+        "summary": "Delete a model, its versions and its files",
         "operationId": "delete_model_api_models__owner___name__delete",
         "parameters": [
           {
@@ -3372,7 +3372,7 @@
         "tags": [
           "model versions"
         ],
-        "summary": "Delete a version, in MLflow too (the files that another version holds are kept)",
+        "summary": "Delete a version (the files that another version holds are kept)",
         "operationId": "delete_version_api_models__owner___name__versions__number__delete",
         "parameters": [
           {
@@ -3768,7 +3768,7 @@
         "tags": [
           "model uploads"
         ],
-        "summary": "Put the parts together, make the version and register it in MLflow",
+        "summary": "Put the parts together, make the version",
         "operationId": "complete_upload_api_model_uploads__upload_id__complete_post",
         "parameters": [
           {
@@ -13145,17 +13145,6 @@
             "title": "Can Edit",
             "default": false
           },
-          "mlflow_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mlflow Url"
-          },
           "serving": {
             "anyOf": [
               {
@@ -13543,17 +13532,6 @@
             "format": "date-time",
             "title": "Created At"
           },
-          "mlflow_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mlflow Url"
-          },
           "files": {
             "items": {
               "$ref": "#/components/schemas/ModelFileOut"
@@ -13633,17 +13611,6 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
-          },
-          "mlflow_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mlflow Url"
           }
         },
         "type": "object",

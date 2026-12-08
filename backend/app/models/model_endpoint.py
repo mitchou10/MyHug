@@ -9,8 +9,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base
 from app.models.dataset import MODALITIES
 
-# Where the predictions come from: an MLflow model server (it answers `/ping` and `/invocations`), or a service of
-# somebody's own whose API the editor describes.
+# Where the predictions come from: a server that speaks the protocol of MLflow models (it answers `/ping` and
+# `/invocations`; the platform does not run one), or a service of somebody's own whose API the editor describes.
 MLFLOW, CUSTOM = "mlflow", "custom"
 KINDS = (MLFLOW, CUSTOM)
 # What comes out: labels (text -> classes), boxes (image -> detections), text, values (numbers), or anything else

@@ -122,9 +122,7 @@ export function createFakeModelsApi(user: FakeUser | null, seed: SeedModel[] = [
   const canEdit = (s: Stored) => !!user && (s.model.owner === user.username || user.is_admin || s.members.some((m) => m.user_id === user.user_id && m.role === 'maintainer'))
   const find = (owner: string, name: string) => models.find((s) => s.model.owner === owner && s.model.name === name)
   const view = (s: Stored): WireModel => {
-    const { mlflow_url: _drop, ...rest } = s.model
-    void _drop
-    return { ...rest, can_edit: canEdit(s), ...(canEdit(s) && s.model.mlflow_url ? { mlflow_url: s.model.mlflow_url } : {}) }
+    return { ...s.model, can_edit: canEdit(s) }
   }
   const latest = (s: Stored) => s.versions[s.versions.length - 1]
   const refresh = (s: Stored) => {

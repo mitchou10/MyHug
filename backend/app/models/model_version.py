@@ -50,8 +50,8 @@ class ModelVersion(Base):
     """The weights and the code of a model at a moment. A change makes a new version; the old ones stay readable.
 
     A version is **an artifact, a code reference, or both**: the weights alone may be enough (a standard architecture,
-    or a model packaged for MLflow); otherwise it points to the code that runs them. The artifacts are in MLflow (the
-    reference below) and their files are listed in `model_files`; the code is only a link, never cloned or run here.
+    otherwise it points to the code that runs them. The files are in our object store and are listed in
+    `model_files`; the code is only a link, never cloned or run here.
     That a version has at least one of the two is checked by the service that creates it: the files are in another
     table."""
 
@@ -62,8 +62,6 @@ class ModelVersion(Base):
         CheckConstraint(_one_of("status", STATUSES), name="status"),
         CheckConstraint(_one_of("code_state", CODE_STATES), name="code_state"),
         CheckConstraint(_one_of("code_ref_kind", CODE_REF_KINDS), name="code_ref_kind"),
-        # Both parts of the reference to MLflow, or neither (a version that is only code has none).
-        CheckConstraint("(mlflow_name IS NULL) = (mlflow_version IS NULL)", name="mlflow"),
         # A commit is 40 characters (SHA-1) or 64 (SHA-256) of hexadecimal.
         CheckConstraint("code_sha IS NULL OR code_sha ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'", name="code_sha"),
         # There is code to follow exactly when there is a link to it.
@@ -73,14 +71,6 @@ class ModelVersion(Base):
         ),
         # The commit is known exactly when the code is pinned: never before, and never missing once it is.
         CheckConstraint("(code_state = 'pinned') = (code_sha IS NOT NULL)", name="code_pinned"),
-        # A version of MLflow belongs to one version here.
-        Index(
-            "uq_model_versions_mlflow",
-            "mlflow_name",
-            "mlflow_version",
-            unique=True,
-            postgresql_where=text("mlflow_name IS NOT NULL"),
-        ),
         # The worker takes the oldest pending versions first, and looks for the code that is still to be pinned.
         Index("ix_model_versions_pending", "created_at", postgresql_where=text("status = 'pending'")),
         Index("ix_model_versions_code_unresolved", "created_at", postgresql_where=text("code_state = 'unresolved'")),
@@ -98,11 +88,7 @@ class ModelVersion(Base):
     processing_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     message: Mapped[str] = mapped_column(Text, default="", server_default="")
     size_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
-    # The version of the Model Registry of MLflow it is. None for a version that is only code.
-    mlflow_name: Mapped[str | None] = mapped_column(String(255))
-    mlflow_version: Mapped[str | None] = mapped_column(String(50))
-    mlflow_run_id: Mapped[str | None] = mapped_column(String(64))
-    # Whether MLflow can serve it (it has a flavor). A model that is only files is stored and downloaded, not served.
+    # Not set by anything for now (the contract of a version is to come): a model is stored and downloaded, not served.
     servable: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # ---- the code it points to: a GitHub or GitLab repository, validated by the service, pinned by the worker
     code_url: Mapped[str | None] = mapped_column(String(512))

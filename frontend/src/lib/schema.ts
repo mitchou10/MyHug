@@ -698,7 +698,7 @@ export interface paths {
         get: operations["get_model_api_models__owner___name__get"];
         put?: never;
         post?: never;
-        /** Delete a model, its versions in MLflow and its files */
+        /** Delete a model, its versions and its files */
         delete: operations["delete_model_api_models__owner___name__delete"];
         options?: never;
         head?: never;
@@ -788,7 +788,7 @@ export interface paths {
         get: operations["get_version_api_models__owner___name__versions__number__get"];
         put?: never;
         post?: never;
-        /** Delete a version, in MLflow too (the files that another version holds are kept) */
+        /** Delete a version (the files that another version holds are kept) */
         delete: operations["delete_version_api_models__owner___name__versions__number__delete"];
         options?: never;
         head?: never;
@@ -890,7 +890,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Put the parts together, make the version and register it in MLflow */
+        /** Put the parts together, make the version */
         post: operations["complete_upload_api_model_uploads__upload_id__complete_post"];
         delete?: never;
         options?: never;
@@ -3939,8 +3939,6 @@ export interface components {
              * @default false
              */
             can_edit: boolean;
-            /** Mlflow Url */
-            mlflow_url?: string | null;
             serving?: components["schemas"]["ServingOut"] | null;
         };
         /** ModelStatsOut */
@@ -4094,8 +4092,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Mlflow Url */
-            mlflow_url?: string | null;
             /** Files */
             files: components["schemas"]["ModelFileOut"][];
         };
@@ -4123,8 +4119,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Mlflow Url */
-            mlflow_url?: string | null;
         };
         /**
          * NotificationIn

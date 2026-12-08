@@ -1725,7 +1725,6 @@ class ModelVersionDetailOut(BaseModel):
     created_by: Annotated[str, Field(title="Created By")]
     created_by_username: Annotated[str, Field(title="Created By Username")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
-    mlflow_url: Annotated[str | None, Field(title="Mlflow Url")] = None
     files: Annotated[list[ModelFileOut], Field(title="Files")]
 
 
@@ -1740,7 +1739,6 @@ class ModelVersionOut(BaseModel):
     created_by: Annotated[str, Field(title="Created By")]
     created_by_username: Annotated[str, Field(title="Created By Username")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
-    mlflow_url: Annotated[str | None, Field(title="Mlflow Url")] = None
 
 
 class UserId(RootModel[str]):
@@ -3276,7 +3274,6 @@ class ModelOut(BaseModel):
     updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
     card: Annotated[str, Field(title="Card")]
     can_edit: Annotated[bool | None, Field(title="Can Edit")] = False
-    mlflow_url: Annotated[str | None, Field(title="Mlflow Url")] = None
     serving: ServingOut | None = None
 
 

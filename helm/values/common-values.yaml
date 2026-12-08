@@ -28,7 +28,6 @@ global:
 #   myhug-backend : OIDC_CLIENT_SECRET, WORKER_API_KEY, NOTIFICATION_API_KEYS, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 #   myhug-worker  : WORKER_API_KEY
 #   myhug-db-infos: DATABASE_URL (postgresql+asyncpg://...)
-#   myhug-mlflow  : AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 #   myhug-db-appuser: username, password (the owner of the database, CNPG `initdb.secret`)
 
 backend:
@@ -78,7 +77,6 @@ backend:
     AWS_REGION: "us-east-1"
     AWS_BUCKET: "app"
     REDIS_URL: "redis://myhug-redis:6379/0"
-    MLFLOW_TRACKING_URI: "http://myhug-mlflow:5000"
     SESSION_COOKIE_SECURE: "true"
 
 frontend:
@@ -142,45 +140,6 @@ beat:
   env:
     REDIS_URL: "redis://myhug-redis:6379/0"
     BACKEND_URL: "http://myhug-backend:8000"
-
-# MLflow keeps the versions and the artifacts of the models: community chart, as a dependency. It has no login of its
-# own, so it is never published (no ingress): only the backend calls it. Its state is in the `mlflow` database of the
-# CNPG cluster (made by `cnpg.databases` below) and in the bucket (under `mlflow/`): nothing to keep in a volume.
-# Switched on and off with the tag below (the schema of the chart refuses an `enabled` key).
-tags:
-  mlflow: true
-
-mlflow:
-  fullnameOverride: myhug-mlflow
-  backendStore:
-    databaseMigration: true
-    databaseConnectionCheck: true
-    postgres:
-      enabled: true
-      host: "myhug-pg-cluster-rw"
-      port: 5432
-      database: "mlflow"
-      driver: "psycopg2"
-    existingDatabaseSecret:
-      name: "myhug-db-appuser"
-      usernameKey: "username"
-      passwordKey: "password"
-  # The artifacts go through the server: the clients need no storage keys.
-  artifactRoot:
-    proxiedArtifactStorage: true
-    s3:
-      enabled: true
-      bucket: "app"
-      path: "mlflow"
-      existingSecret:
-        name: "myhug-mlflow"
-        keyOfAccessKeyId: "AWS_ACCESS_KEY_ID"
-        keyOfSecretAccessKey: "AWS_SECRET_ACCESS_KEY"
-  extraArgs:
-    allowedHosts: "myhug-mlflow:5000"
-  extraEnvVars:
-    MLFLOW_S3_ENDPOINT_URL: "http://myhug-rustfs:9000"
-    AWS_DEFAULT_REGION: "us-east-1"
 
 jobs:
   # Brings the database to the latest migration before the new code serves traffic.
@@ -248,7 +207,3 @@ cnpg:
       owner: "app"
       secret:
         name: "myhug-db-appuser"
-  # MLflow's own database, next to the one of the backend (both keep an `alembic_version` table: never the same one).
-  databases:
-  - name: "mlflow"
-    owner: "app"

@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.jobs import Jobs, NoJobs
-from app.registry import MlflowLinks, ModelRegistry
 from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_derivatives import DatasetDerivativeRepository
 from app.repositories.dataset_uploads import DatasetUploadRepository
@@ -208,9 +207,9 @@ def build_storage_garbage(db: AsyncSession, store: ObjectStore) -> StorageGarbag
     )
 
 
-def build_models(db: AsyncSession, store: ObjectStore, registry: ModelRegistry, links: MlflowLinks) -> ModelService:
+def build_models(db: AsyncSession, store: ObjectStore) -> ModelService:
     models = ModelRepository(db)
-    return ModelService(models, ModelAccess(models), registry, links, store, code_hosts=settings.MODEL_CODE_HOSTS)
+    return ModelService(models, ModelAccess(models), store, code_hosts=settings.MODEL_CODE_HOSTS)
 
 
 def build_model_members(db: AsyncSession) -> ModelMemberService:
@@ -218,16 +217,12 @@ def build_model_members(db: AsyncSession) -> ModelMemberService:
     return ModelMemberService(models, ModelAccess(models))
 
 
-def build_model_versions(
-    db: AsyncSession, store: ObjectStore, registry: ModelRegistry, links: MlflowLinks, jobs: Jobs | None = None
-) -> ModelVersionService:
+def build_model_versions(db: AsyncSession, store: ObjectStore, jobs: Jobs | None = None) -> ModelVersionService:
     models = ModelRepository(db)
     return ModelVersionService(
         models,
         ModelVersionRepository(db),
         ModelAccess(models),
-        registry,
-        links,
         store,
         max_files=settings.MODEL_VERSION_MAX_FILES,
         signed_seconds=settings.SIGNED_ADDRESS_SECONDS,
@@ -236,14 +231,12 @@ def build_model_versions(
     )
 
 
-def build_model_uploads(
-    db: AsyncSession, store: ObjectStore, registry: ModelRegistry, links: MlflowLinks, jobs: Jobs | None = None
-) -> ModelUploadService:
+def build_model_uploads(db: AsyncSession, store: ObjectStore, jobs: Jobs | None = None) -> ModelUploadService:
     models = ModelRepository(db)
     return ModelUploadService(
         models,
         ModelUploadRepository(db),
-        build_model_versions(db, store, registry, links, jobs),
+        build_model_versions(db, store, jobs),
         ModelAccess(models),
         store,
         max_bytes=settings.MODEL_FILE_MAX_BYTES,

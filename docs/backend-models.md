@@ -1,11 +1,11 @@
 # Les modèles: tables
 
 Le même découpage que les datasets (`datasets`, `dataset_members`, `dataset_versions`, `dataset_files`), pour que les deux
-espaces se comportent pareil. Ce document décrit les **tables** (issue #14); les routes, le client MLflow et le reste
-viennent ensuite (voir l'épique #21 et [mlflow.md](mlflow.md)).
+espaces se comportent pareil. Ce document décrit les **tables** (issue #14); les routes et le reste
+viennent ensuite (voir l'épique #21).
 
 Un modèle est **un artefact, une référence de code, ou les deux**. Les poids seuls peuvent suffire (une architecture
-standard, ou un modèle déjà packagé pour MLflow); sinon une version pointe vers le code qui les fait tourner (GitHub ou
+standard); sinon une version pointe vers le code qui les fait tourner (GitHub ou
 GitLab). **La plateforme ne clone ni n'exécute jamais ce code**: elle garde un lien.
 
 | Table | Contient |
@@ -13,7 +13,7 @@ GitLab). **La plateforme ne clone ni n'exécute jamais ce code**: elle garde un 
 | `models` | le modèle: adresse `owner/name` (unique), description, `tasks` et `inputs` (jamais changés après la création), bibliothèque, langues, licence, tags, visibilité, fiche (markdown), lien `code_url` (la maison du code, pour la page), nombre de paramètres, jeux d'entraînement (`owner/name`, dits par l'auteur), compteurs, `version` et `size_bytes` de la dernière version |
 | `model_members` | les accès en plus du créateur: `reader` ou `maintainer` |
 | `model_likes` | un « j'aime » par personne |
-| `model_versions` | un instantané: numéro, état, référence MLflow, référence de code |
+| `model_versions` | un instantané: numéro, état, référence de code |
 | `model_files` | les fichiers d'une version (chemin, taille, empreinte, clé de stockage) |
 
 ## Ce qu'il faut savoir
@@ -25,9 +25,6 @@ GitLab). **La plateforme ne clone ni n'exécute jamais ce code**: elle garde un 
   des listes, comme dans le frontend. `inputs` est borné aux modalités des datasets par une contrainte; `tasks` ne l'est pas
   en base (la liste des tâches évolue): c'est l'API qui la validera. Ils ne changent plus après la création, ce que fera
   respecter le service.
-- **Une version pointe vers MLflow** par `mlflow_name` et `mlflow_version` (les deux ou aucun: une version qui n'est que du code
-  n'en a pas), plus `mlflow_run_id` si on le connaît. Une version de MLflow n'appartient qu'à une version d'ici (index unique
-  partiel). `servable` dit si MLflow peut la servir.
 - **Le code d'une version** est un lien validé par le service (https, hôtes autorisés), jamais lu depuis ici:
   `code_url`, `code_ref` (ce que l'auteur a écrit, tel quel), `code_ref_kind` (`commit`, `tag`, `branch`, `unknown`),
   `code_path`, `entrypoint`, et ce que le worker en tire (#27): `code_sha`, `code_state`, `code_error`.
@@ -77,44 +74,24 @@ peuvent pas.
 | Lire un modèle public, l'aimer | tout utilisateur connecté |
 | Lire un modèle privé, l'aimer | créateur, membres (`reader`, `maintainer`), admin |
 | Créer un modèle | tout utilisateur connecté (dans son espace de noms) |
-| Modifier, supprimer, gérer les membres, voir le lien MLflow | créateur, `maintainer`, admin |
+| Modifier, supprimer, gérer les membres | créateur, `maintainer`, admin |
 
 Un modèle privé qu'on ne peut pas voir répond **404** à toutes les routes (jamais 403): impossible de savoir s'il existe. Un
 lecteur d'un modèle qu'il voit reçoit **403** pour ce qu'il n'a pas le droit de faire. Les membres ne sont visibles que de
 ceux qui peuvent éditer; ils sont désignés par leur `sub` (il n'y a pas de table des utilisateurs). Le créateur n'est jamais
 membre (422).
 
-### Le lien vers MLflow
-
-`mlflow_url` est dans la réponse **uniquement** pour ceux qui peuvent éditer le modèle, **si** `MLFLOW_PUBLIC_URL` est
-renseigné **et** que MLflow connaît déjà quelque chose du modèle (une version qui y pointe). Pour tous les autres la clé est
-**absente** (pas `null`). L'adresse interne (`MLFLOW_TRACKING_URI`) n'apparaît jamais. Le lien de chaque version viendra avec
-les routes des versions (#17), construit par le même `MlflowLinks`.
-
-### MLflow et la base
-
-- **Créer** un modèle n'appelle pas MLflow: il y apparaît avec sa première version (#17). On peut donc créer, lister et
-  lire pendant une panne de MLflow.
-- **Supprimer**: MLflow d'abord, la base ensuite (règle de [mlflow.md](mlflow.md)). Si MLflow ne répond pas, rien n'est
-  supprimé (503) et on peut recommencer: supprimer dans MLflow ne fait rien pour ce qui n'existe plus. Un modèle que MLflow ne
-  connaît pas ne l'appelle pas. Les fichiers du stockage partent une fois le modèle vraiment supprimé. Les artefacts que MLflow
-  laisse dans le seau sous `mlflow/` restent (limite connue, voir [mlflow.md](mlflow.md)).
 - `code_url` doit être en `https` sur un hôte de `MODEL_CODE_HOSTS` (`github.com`, `gitlab.com` par défaut), sans identifiants
   dans l'adresse. Elle n'est jamais lue.
 
 ## Les versions et l'envoi des fichiers (issue #17)
 
-### Où sont les fichiers, et ce que MLflow en voit
+### Où sont les fichiers
 
-**Les poids restent dans notre stockage**, sous `models/{model_id}/files/{file_id}`: une clé par fichier envoyé, partagée
-par les versions qui le gardent (un fichier qui ne change pas d'une version à la suivante est stocké **une fois**). MLflow
-ne reçoit **qu'un manifeste** (`MANIFEST.json`: chemins, tailles, empreintes, lien vers le code) dans un run, et la version
-enregistrée est ce run. Pourquoi: MLflow n'enregistre une version que si ses fichiers sont dans les artefacts d'un run, ce
-qui obligerait à recopier chaque version entière et ferait perdre la déduplication. Les versions, les alias et l'interface
-de MLflow marchent; une copie complète pour **servir** un modèle ne sera faite qu'à la demande (#18). `servable` reste faux
-d'ici là.
-
-Un modèle n'existe dans MLflow qu'à sa première version avec des fichiers. Une version qui n'est que du code n'y est pas.
+**Les poids sont dans notre stockage**, sous `models/{model_id}/files/{file_id}`: une clé par fichier envoyé, partagée
+par les versions qui le gardent (un fichier qui ne change pas d'une version à la suivante est stocké **une fois**). Le reste
+d'une version (numéro, message, fichiers, lien vers le code) est dans la base. Il n'y a pas d'autre système: MLflow a été
+retiré (#196). `servable` n'est mis par rien pour l'instant.
 
 ### Routes
 
@@ -123,23 +100,20 @@ Un modèle n'existe dans MLflow qu'à sa première version avec des fichiers. Un
 | `POST /api/models/{o}/{n}/uploads` | annonce les fichiers (`files`, `remove`, `message`, `code`): les parties partent directement vers le stockage |
 | `GET /api/model-uploads/{id}` (`?parts=true`) | l'état, et ce qui est arrivé (pour reprendre) |
 | `POST /api/model-uploads/{id}/parts` | adresses signées des parties |
-| `POST /api/model-uploads/{id}/complete` | assemble, crée la version, l'enregistre dans MLflow (rejouer rend la même version) |
+| `POST /api/model-uploads/{id}/complete` | assemble et crée la version (rejouer rend la même version) |
 | `DELETE /api/model-uploads/{id}` | abandonner |
 | `POST /api/models/{o}/{n}/versions` | une version qui n'est qu'un lien vers le code (aucun envoi) |
 | `GET …/versions`, `GET / DELETE …/versions/{number}` | historique, détail avec ses fichiers, suppression |
 | `GET …/files`, `GET …/files/{path}` | les fichiers d'une version; le second redirige (302) vers une adresse signée et compte un téléchargement |
 
 Seuls les éditeurs envoient et suppriment; tout lecteur du modèle liste et télécharge; un modèle privé est invisible (404).
-`mlflow_url` d'une version suit la même règle que celui du modèle: éditeurs seulement, clé absente sinon.
 
 ### Ordre des appels
 
-`complete`: les parties sont vérifiées (toutes là, bonne taille), assemblées, puis **MLflow d'abord** (modèle enregistré si
-besoin, run, manifeste, version), **la base en dernier**. Si MLflow ne répond pas, ou si la base échoue, ce qui a été fait
-dans MLflow est défait, les objets assemblés sont supprimés, les parties non assemblées sont abandonnées et l'envoi est
-terminé (`aborted`): il faut le refaire. Un modèle enregistré qui avait déjà des versions n'est jamais supprimé par cette
-défausse. Les numéros se suivent: une version à la fois par modèle (verrou sur la ligne du modèle).
-Supprimer une version: MLflow d'abord (503 si muet, on peut recommencer), puis la base, puis les objets que **aucune autre
+`complete`: les parties sont vérifiées (toutes là, bonne taille), assemblées, puis la version est écrite dans la base. Si la
+base échoue, les objets assemblés sont supprimés, les parties non assemblées sont abandonnées et l'envoi est terminé
+(`aborted`): il faut le refaire. Les numéros se suivent: une version à la fois par modèle (verrou sur la ligne du modèle).
+Supprimer une version: la base, puis les objets que **aucune autre
 version** ne garde. `model.version` et `size_bytes` suivent la dernière version restante.
 
 ### Le code d'une version
@@ -154,7 +128,7 @@ lit ni ne clone jamais** cette adresse.
 
 ### Pourquoi `model_uploads` et pas une généralisation de `dataset_uploads`
 
-Même contrat, mais ce qui entoure l'envoi diffère (ici l'enregistrement dans MLflow et le lien vers le code, là le README et
+Même contrat, mais ce qui entoure l'envoi diffère (ici le lien vers le code, là le README et
 la lecture des lignes): un service commun aurait une condition par cas dans chaque méthode. Le service est donc une copie
 adaptée, et ce qui est vraiment commun est importé (`part_size_for`, `PlannedFile`, `clean_path` déplacé dans
 `services/paths.py`). L'expiration des envois abandonnés passe par la même route interne que les datasets
@@ -164,7 +138,7 @@ adaptée, et ce qui est vraiment commun est importé (`part_size_for`, `PlannedF
 
 Il connaît maintenant `models/`: une clé que pointe un `model_files`, ou un envoi de modèle encore ouvert, n'est pas du
 déchet; un envoi en parties que possède un envoi ouvert de modèle n'est pas abandonné; l'échantillon de vérification inclut
-les fichiers de modèles. Ce que MLflow garde sous `mlflow/` (manifestes, anciens runs) reste hors de sa portée.
+les fichiers de modèles.
 
 ### Limites
 
@@ -185,15 +159,14 @@ poids peut faire des dizaines de Gio) et renvoie sa taille et son sha256. L'API:
 - passe la version à `ready`.
 
 Reprise: un worker mort est remplacé au bout de `PROCESSING_STALE_MINUTES`, le balayage (`datasets.process_waiting`) remet en
-file les versions oubliées, trois essais au plus. Le manifeste donné à MLflow garde les empreintes inconnues au moment de la
-création (`null`): c'est la base de la plateforme qui fait foi. Un fichier dont l'empreinte est connue n'est plus renvoyé
+file les versions oubliées, trois essais au plus. Un fichier dont l'empreinte est connue n'est plus renvoyé
 (`already_stored`), et une version dont tous les fichiers sont connus est `ready` d'emblée.
 
 ### Vérifié à la main
 
-Un fichier de 300 Mio (5 parties de 64 Mio) contre le vrai compose (RustFS, MLflow, worker): envoi en 7 s, version `ready`
+Un fichier de 300 Mio (5 parties de 64 Mio) contre le vrai compose (RustFS, worker): envoi en 7 s, version `ready`
 après la vérification du worker, empreinte égale à celle calculée à l'envoi, téléchargement par adresse signée identique,
-version et lien MLflow présents, puis suppression du modèle (MLflow et stockage).
+puis suppression du modèle (base et stockage).
 
 ## Épingler le code d'une version (issue #27)
 
@@ -201,7 +174,7 @@ version et lien MLflow présents, puis suppression du modèle (MLflow et stockag
 
 | Cas | Ce que la version a | `code_state` |
 |---|---|---|
-| **Artefact seul** (une architecture standard, un modèle déjà emballé pour MLflow) | des fichiers, pas de lien | `none` |
+| **Artefact seul** (une architecture standard) | des fichiers, pas de lien | `none` |
 | **Artefact + code** (le cas courant d'un modèle qui a besoin de code) | des fichiers et un lien | `unresolved`, puis l'un des états ci-dessous |
 | **Code seul** | un lien, pas de fichier à soi | idem; la version est `ready` d'emblée |
 
@@ -320,17 +293,13 @@ schéma, ni `hôte.evil`, ni identifiants, ni `..`, requête ou fragment dans l'
 serveur interne comme `http://mlflow-serving:5001`; un éditeur ne peut pas viser autre chose. Une redirection n'est jamais
 suivie. L'en-tête d'authentification ne peut pas être `Host`, `Content-Length` ni ceux qui changeraient où va la requête.
 
-### Rendre un modèle servable dans MLflow
+### Servir un modèle
 
-1. Le modèle doit être **emballé pour MLflow** (un fichier `MLmodel` avec un *flavor*: `sklearn`, `pytorch`, `transformers`,
-   `pyfunc`…). Un modèle fait seulement de fichiers (safetensors, gguf…) est stocké et téléchargé, mais MLflow ne sait pas le
-   servir: il faut un `pyfunc` qui l'enveloppe, ou un service à soi (`custom`).
-2. Les poids d'une version ne sont pas dans MLflow (la plateforme n'y met qu'un manifeste): il faut donc enregistrer le modèle
-   emballé dans MLflow à part, ou le servir depuis un autre endroit.
-3. Lancer un serveur: `mlflow models serve -m "models:/<propriétaire>~<nom>@production" -p 5001 --host 0.0.0.0`
-   (le nom est celui du modèle enregistré, voir [mlflow.md](mlflow.md)), puis **ajouter son origine à
-   `MODEL_SERVING_ORIGINS`** (`["http://mlflow-serving:5001"]`) et le déclarer: `PUT …/endpoint` avec `kind: "mlflow"`.
-4. Le serveur MLflow n'a pas de login: il ne doit jamais être publié, seulement joignable par le backend.
+La plateforme n'exécute aucun modèle et n'en garde plus de registre: elle appelle un serveur que quelqu'un fait tourner.
+Pour un serveur qui parle le protocole des modèles MLflow (`mlflow models serve`, ou tout service qui répond à `/ping` et
+`/invocations`), il suffit d'**ajouter son origine à `MODEL_SERVING_ORIGINS`** (`["http://mlflow-serving:5001"]`) et de le
+déclarer: `PUT …/endpoint` avec `kind: "mlflow"`. MLflow n'est pas installé avec la plateforme. Un tel serveur n'a pas de
+login: il ne doit jamais être publié, seulement joignable par le backend.
 
 ## Le frontend des modèles (issue #20)
 
@@ -341,9 +310,8 @@ Les pages `/models` et `/models/:owner/:name` lisent l'API: plus aucune donnée 
   `sort`); la liste se lit par pages de 12 (« Afficher N de plus »). La recherche part une fois la frappe posée.
 - **Modèle privé qui n'est pas à soi**: l'API répond 404, la page dit « introuvable ». Elle ne dit jamais « interdit »
   (un 403 sur la lecture est traité de la même façon).
-- **Lien MLflow**: affiché seulement quand l'API donne `mlflow_url` (donc aux seules personnes qui peuvent modifier le
-  modèle), dans un nouvel onglet avec `rel="noopener noreferrer"`. Pour les autres, rien n'est dessiné: l'adresse n'est
-  même pas dans la page.
+- **Détails des exécutions, des métriques et des paramètres**: pas disponibles pour le moment. Les personnes qui peuvent
+  modifier le modèle voient un message qui le dit; les autres ne voient rien.
 - **Version**: `pending`/`processing` s'affichent « vérification » (la liste se relit toutes les 3 s tant qu'une version
   attend un worker), `failed` donne la raison. La référence de code est un lien vers l'arbre exact
   (`tree_url`) **seulement une fois épinglée**; avant, un badge « non épinglé » ou « non vérifié » et la branche écrite en

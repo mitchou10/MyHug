@@ -40,9 +40,6 @@ The defaults suit local development; **change the ones marked \*** before any re
 | `SIGNED_ADDRESS_SECONDS` | `3600` | How long a signed address of the storage works |
 | `REDIS_URL` | `redis://localhost:6379/0` | Where the API queues the jobs of the worker (it only sends the name of the task) |
 | `WORKER_API_KEY` | empty | The key the worker calls `/api/internal` with, 16 characters at least (empty: the worker is refused) |
-| `MLFLOW_TRACKING_URI` | empty | The MLflow server of the models' versions and artifacts, reached only from inside the compose (empty: models are not available) |
-| `MLFLOW_PUBLIC_URL` | empty | Where people who can edit a model open it in MLflow (a link on the model page). MLflow has no login: behind a signing-in proxy in production. Empty: no link |
-| `MLFLOW_API_KEY` | empty | Sent as a bearer token if a proxy in front of MLflow asks for one |
 | `PROCESSING_STALE_MINUTES` | `30` | A version read for longer than this is taken to have lost its worker, and is read again |
 | `PROCESSING_MAX_ATTEMPTS` | `3` | How many times a version is taken in hand before it is given up as `failed` |
 | `DERIVATIVE_MIN_BYTES` | 8 MiB | A csv, tsv or jsonl file at least this big gets a Parquet copy, made by the worker (below it the copy gains nothing) |

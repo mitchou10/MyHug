@@ -1,6 +1,6 @@
 # Déploiement sur un VPS
 
-Chaque release de `main` peut être déployée automatiquement : GitHub Actions se connecte en SSH au serveur, y copie le dossier [`deploy/`](../deploy) et lance `docker compose` avec les images publiées sur ghcr (`ghcr.io/<owner>/<repo>-{backend,worker,frontend,mlflow}`), à la version de la release.
+Chaque release de `main` peut être déployée automatiquement : GitHub Actions se connecte en SSH au serveur, y copie le dossier [`deploy/`](../deploy) et lance `docker compose` avec les images publiées sur ghcr (`ghcr.io/<owner>/<repo>-{backend,worker,frontend}`), à la version de la release.
 
 ## Ce qui tourne
 
@@ -11,7 +11,6 @@ Chaque release de `main` peut être déployée automatiquement : GitHub Actions 
 | `frontend` | L'application |
 | `postgres`, `redis` | Données et file de tâches |
 | `rustfs` | Stockage objet (S3), joignable par les navigateurs via un domaine dédié (URLs signées) |
-| `mlflow` | Jamais publié, accessible seulement depuis le réseau Docker |
 | `keycloak` | Connexion, en mode production derrière Caddy |
 
 Domaines : `APP_DOMAIN` (`/api/*` vers le backend, le reste vers le frontend), `AUTH_DOMAIN` (Keycloak), `S3_DOMAIN` (RustFS).
@@ -23,7 +22,7 @@ Domaines : `APP_DOMAIN` (`/api/*` vers le backend, le reste vers le frontend), `
 1. **DNS** : trois enregistrements A/AAAA vers le VPS (app, auth, s3). Ports 80 et 443 ouverts (inutile avec la [variante Cloudflare](#variante-cloudflare-tunnel)).
 2. **VPS** : Docker + plugin compose installés ; un utilisateur (pas root) membre du groupe `docker`, avec une clé SSH dédiée au déploiement.
 3. **Fichier `.env`** : dans `~/myhug/.env` sur le VPS (ou `VPS_PATH`), à partir de [`deploy/.env.example`](../deploy/.env.example). Les secrets restent sur le serveur et ne passent jamais par GitHub. Utilisez des mots de passe hexadécimaux (`openssl rand -hex 24`) : le mot de passe Postgres sert dans une URL.
-4. **Images ghcr** : un paquet ghcr est privé par défaut, même pour un dépôt public. Passez chacun des quatre paquets (backend, worker, frontend, mlflow) en *Public* (Package settings), ou faites un `docker login ghcr.io` sur le VPS.
+4. **Images ghcr** : un paquet ghcr est privé par défaut, même pour un dépôt public. Passez chacun des trois paquets (backend, worker, frontend) en *Public* (Package settings), ou faites un `docker login ghcr.io` sur le VPS.
 5. **GitHub** : créer l'environnement `production` (Settings > Environments) avec les secrets :
    - `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (clé privée)
    - `VPS_HOST_KEY` : résultat de `ssh-keyscan -t ed25519 <host>`, vérifié strictement (pour un port autre que 22, la forme `[host]:port ...`)
@@ -56,4 +55,4 @@ Avec `DEPLOY_MODE=cloudflare` dans le `.env`, le serveur **ne publie aucun port*
 - L'import du realm Keycloak n'a lieu qu'au premier démarrage : modifier ensuite le secret ou les URLs de redirection se fait dans la console d'administration.
 - GitHub ne garantit pas que l'e-mail est vérifié : le fournisseur n'est pas marqué de confiance (`trustEmail` faux), donc un compte GitHub n'est jamais fusionné automatiquement avec un compte existant du même e-mail.
 - La console d'administration Keycloak est atteignable sur `AUTH_DOMAIN` ; limitez-la si besoin (par IP dans le Caddyfile).
-- Pas de sauvegarde automatique : prévoyez un `pg_dump` des bases (application, mlflow, keycloak) et une copie du volume `rustfs-data`.
+- Pas de sauvegarde automatique : prévoyez un `pg_dump` des bases (application, keycloak) et une copie du volume `rustfs-data`.

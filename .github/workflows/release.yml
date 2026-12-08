@@ -58,21 +58,6 @@ jobs:
       LATEST_TAG: ${{ github.ref_name == 'main' }}
       TAG_MAJOR_AND_MINOR: ${{ github.ref_name == 'main' }}
 
-  # MLflow with its drivers (docker/mlflow): the server of the models' versions. The compose of a server (deploy/) pulls it.
-  # Not scanned: it is the official image plus two libraries, and its findings are not ours to fix.
-  build-mlflow:
-    needs: release
-    if: needs.release.outputs.release-created == 'true'
-    uses: Mitchou10/github-workflow/.github/workflows/build-docker.yml@v0
-    permissions:
-      contents: read
-      packages: write
-    with:
-      IMAGE_NAME: ghcr.io/${{ github.repository }}-mlflow
-      CONTEXT: docker/mlflow
-      IMAGE_TAG: ${{ needs.release.outputs.version }}
-      LATEST_TAG: ${{ github.ref_name == 'main' }}
-
   # An image reference must be lowercase. The repository is called MyHug: the build workflow lowercases it by itself,
   # Trivy does not and stops with "could not parse reference". Expressions have no lowercase function, so a step does it.
   image-name:
@@ -117,7 +102,7 @@ jobs:
   # Puts the release on the server of the repository (deploy/, docs/deployment.md). Off until the variable DEPLOY_ENABLED
   # (Settings > Secrets and variables > Actions > Variables) is `true`; only the stable releases of main are deployed.
   deploy:
-    needs: [release, build, build-mlflow, scan-images]
+    needs: [release, build, scan-images]
     if: needs.release.outputs.release-created == 'true' && github.ref_name == 'main' && vars.DEPLOY_ENABLED == 'true'
     uses: ./.github/workflows/deploy.yml
     permissions:
@@ -128,7 +113,7 @@ jobs:
 
   # Must be the LAST job: keeps dev = main + unreleased work after a release.
   sync-prerelease-branch:
-    needs: [release, build, build-mlflow, scan-images, release-chart, deploy]
+    needs: [release, build, scan-images, release-chart, deploy]
     if: ${{ !cancelled() && github.ref_name == 'main' && needs.release.outputs.release-created == 'true' }}
     uses: Mitchou10/github-workflow/.github/workflows/sync-prerelease-branch.yml@v0
     permissions:

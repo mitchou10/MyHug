@@ -1122,7 +1122,7 @@
     "downloads": "Téléchargements",
     "likes": "J'aime",
     "more": "Afficher {{count}} de plus",
-    "openMlflow": "Ouvrir dans MLflow",
+    "detailsUnavailable": "Les exécutions, les métriques et les paramètres ne sont pas disponibles pour le moment.",
     "newVersion": "Nouvelle version",
     "delete": "Supprimer",
     "confirmDelete": "Supprimer pour de bon",

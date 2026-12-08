@@ -273,27 +273,6 @@ class TooManyRequests(ServiceError):
     message = "Too many tries: wait a little"
 
 
-# ---- the registry of the models (MLflow)
-class RegistryUnavailable(ServiceError):
-    """MLflow does not answer, or does not take what the backend sends it (a key it refuses, an error of its own)."""
-
-    message = "The models service is not available"
-
-
-class RegistryNotFound(ServiceError):
-    message = "This model or version does not exist in the registry"
-
-
-class RegistryConflict(ServiceError):
-    message = "This name is already used in the registry"
-
-
-class RegistryRejected(ServiceError):
-    """MLflow refuses a value: a name it does not accept."""
-
-    message = "The registry refuses this value"
-
-
 # ---- access tokens
 class TokenNotFound(ServiceError):
     """Also used for somebody else's token: it must look like it does not exist."""

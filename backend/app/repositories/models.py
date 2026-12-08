@@ -52,13 +52,6 @@ class ModelRepository(Repository):
         """The members, the likes, the versions and their files go with it (the database cascades)."""
         await self._db.execute(delete(Model).where(Model.id == model.id))
 
-    async def has_registered_versions(self, model_id: uuid.UUID) -> bool:
-        """Whether MLflow knows something of this model: a version that points to it."""
-        result = await self._db.execute(
-            select(exists().where(ModelVersion.model_id == model_id, ModelVersion.mlflow_name.is_not(None)))
-        )
-        return result.scalar_one()
-
     async def storage_keys(self, model_id: uuid.UUID) -> set[str]:
         """Where the content of every file of every version is: what is to be removed with the model."""
         result = await self._db.execute(
