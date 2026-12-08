@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.44.0](https://github.com/mitchou10/MyHug/compare/backend-v0.43.0...backend-v0.44.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** proposals for time series ([dc28b01](https://github.com/mitchou10/MyHug/commit/dc28b018d2e26d5df1f4213cf845c2346eb10d2b)), closes [#187](https://github.com/mitchou10/MyHug/issues/187)
+
 ## [0.43.0](https://github.com/mitchou10/MyHug/compare/backend-v0.42.0...backend-v0.43.0) (2026-12-08)
 
 
