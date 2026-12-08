@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/mitchou10/MyHug/compare/backend-v0.33.1...backend-v0.34.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** a queue of work that a registered preannotator takes ([4043110](https://github.com/mitchou10/MyHug/commit/40431100bcb0559971253f0a6b62947bc4f60837))
+
 ## [0.33.1](https://github.com/mitchou10/MyHug/compare/backend-v0.33.0...backend-v0.33.1) (2026-12-08)
 
 

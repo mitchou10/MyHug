@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.30.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.29.0...frontend-v0.30.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** a queue of work that a registered preannotator takes ([4043110](https://github.com/mitchou10/MyHug/commit/40431100bcb0559971253f0a6b62947bc4f60837))
+
+
+### Bug Fixes
+
+* **frontend:** the runs given to a preannotator are queued or failed ([c77ec62](https://github.com/mitchou10/MyHug/commit/c77ec62fc45acfb28c2c176f309b17f80a37f23c))
+
 ## [0.29.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.28.0...frontend-v0.29.0) (2026-12-08)
 
 
