@@ -927,7 +927,11 @@
     "loading": "Loading…",
     "more": "Show {{count}} more",
     "filesRows": "{{count}} rows",
-    "notFound": "This dataset does not exist."
+    "notFound": "This dataset does not exist.",
+    "images": {
+      "more": "{{count}} more images",
+      "none": "No image in this dataset yet."
+    }
   },
   "models": {
     "title": "Models",

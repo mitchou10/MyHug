@@ -3,7 +3,7 @@ import { api, ApiError } from '@/lib/api'
 import { getDataset, type Dataset } from '../mockData'
 import { base, keys, type DatasetFilters } from './keys'
 import { toDataset, toSample } from './mappers'
-import type { WireDataset, WireDatasetRows, WireDatasetSummary, WirePage } from './wire'
+import type { WireDataset, WireDatasetFile, WireDatasetRows, WireDatasetSummary, WirePage } from './wire'
 
 export const PAGE_SIZE = 12
 
@@ -40,6 +40,16 @@ export function useDataset(owner: string | undefined, name: string | undefined) 
     queryKey: keys.one(owner ?? '', name ?? ''),
     queryFn: async (): Promise<Dataset> => toDataset(await api<WireDataset>(base(owner!, name!))),
     enabled: !!owner && !!name,
+    retry: false,
+  })
+}
+
+/** The files of the latest version of a dataset (a private one that is not mine fails with a 404). */
+export function useDatasetFiles(owner: string | undefined, name: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: keys.files(owner ?? '', name ?? ''),
+    queryFn: () => api<WireDatasetFile[]>(`${base(owner!, name!)}/files`),
+    enabled: !!owner && !!name && enabled,
     retry: false,
   })
 }
