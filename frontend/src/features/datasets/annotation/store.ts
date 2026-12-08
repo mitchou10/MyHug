@@ -128,7 +128,7 @@ export interface Answer {
 }
 
 /** A pre-annotation: a model going through the items of a task, proposing an answer for each. A human validates them. */
-export type RunStatus = 'running' | 'stopped' | 'done' | 'deleted'
+export type RunStatus = 'queued' | 'running' | 'stopped' | 'done' | 'failed' | 'deleted'
 export interface PreRun {
   id: string; projectId: string; model: string; status: RunStatus
   /** Items to go through, how many are done, and which (indexes). */

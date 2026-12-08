@@ -191,7 +191,7 @@ export interface ApiColumnSummary { column: ApiSchemaColumn; proposals: ApiColum
 export interface ApiRun {
   id: string
   taskId: string
-  status: 'running' | 'stopped' | 'done' | 'deleted'
+  status: 'queued' | 'running' | 'stopped' | 'done' | 'failed' | 'deleted'
   model: string
   version: string
   expected: number | null
