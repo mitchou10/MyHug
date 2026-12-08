@@ -154,7 +154,7 @@ class AttachmentOut(BaseModel):
 
 class BodyAddMessageApiFeedbackFeedbackIdMessagesPost(BaseModel):
     body: Annotated[str, Field(max_length=10000, title="Body")]
-    files: Annotated[list[str] | None, Field(title="Files")] = None
+    files: Annotated[list[bytes] | None, Field(title="Files")] = None
 
 
 class Page(RootModel[str]):
@@ -168,11 +168,11 @@ class BodyCreateFeedbackApiFeedbackPost(BaseModel):
     ]
     type_id: Annotated[UUID, Field(title="Type Id")]
     page: Annotated[Page | None, Field(title="Page")] = None
-    files: Annotated[list[str] | None, Field(title="Files")] = None
+    files: Annotated[list[bytes] | None, Field(title="Files")] = None
 
 
 class BodyCreateVersionApiDatasetsOwnerNameVersionsPost(BaseModel):
-    files: Annotated[list[str] | None, Field(title="Files")] = None
+    files: Annotated[list[bytes] | None, Field(title="Files")] = None
     paths: Annotated[
         list[str] | None,
         Field(
@@ -188,7 +188,7 @@ class BodyCreateVersionApiDatasetsOwnerNameVersionsPost(BaseModel):
 
 class BodyPutAvatarApiMeAvatarPut(BaseModel):
     file: Annotated[
-        str,
+        bytes,
         Field(
             json_schema_extra={"contentMediaType": "application/octet-stream"},
             title="File",
