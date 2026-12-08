@@ -1,0 +1,57 @@
+# Déploiement sur un VPS
+
+Chaque release de `main` peut être déployée automatiquement : GitHub Actions se connecte en SSH au serveur, y copie le dossier [`deploy/`](../deploy) et lance `docker compose` avec les images publiées sur ghcr (`ghcr.io/<owner>/<repo>-{backend,worker,frontend,mlflow}`), à la version de la release.
+
+## Ce qui tourne
+
+| Service | Rôle |
+|---|---|
+| `caddy` | Seul service publié (80/443). HTTPS automatique (Let's Encrypt) pour trois domaines |
+| `backend`, `worker`, `beat`, `migrate` | L'API, les tâches, la planification, les migrations (une fois par déploiement) |
+| `frontend` | L'application |
+| `postgres`, `redis` | Données et file de tâches |
+| `rustfs` | Stockage objet (S3), joignable par les navigateurs via un domaine dédié (URLs signées) |
+| `mlflow` | Jamais publié, accessible seulement depuis le réseau Docker |
+| `keycloak` | Connexion, en mode production derrière Caddy |
+
+Domaines : `APP_DOMAIN` (`/api/*` vers le backend, le reste vers le frontend), `AUTH_DOMAIN` (Keycloak), `S3_DOMAIN` (RustFS).
+
+**Pourquoi Caddy plutôt que Traefik** : un fichier de quelques lignes, certificats automatiques sans configuration, pas besoin de labels Docker ni du socket Docker. Traefik n'apporte rien ici : il n'y a qu'un serveur et des services fixes.
+
+## Mise en place (une seule fois)
+
+1. **DNS** : trois enregistrements A/AAAA vers le VPS (app, auth, s3). Ports 80 et 443 ouverts (inutile avec la [variante Cloudflare](#variante-cloudflare-tunnel)).
+2. **VPS** : Docker + plugin compose installés ; un utilisateur (pas root) membre du groupe `docker`, avec une clé SSH dédiée au déploiement.
+3. **Fichier `.env`** : dans `~/myhug/.env` sur le VPS (ou `VPS_PATH`), à partir de [`deploy/.env.example`](../deploy/.env.example). Les secrets restent sur le serveur et ne passent jamais par GitHub. Utilisez des mots de passe hexadécimaux (`openssl rand -hex 24`) : le mot de passe Postgres sert dans une URL.
+4. **Images ghcr** : un paquet ghcr est privé par défaut, même pour un dépôt public. Passez chacun des quatre paquets (backend, worker, frontend, mlflow) en *Public* (Package settings), ou faites un `docker login ghcr.io` sur le VPS.
+5. **GitHub** : créer l'environnement `production` (Settings > Environments) avec les secrets :
+   - `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (clé privée)
+   - `VPS_HOST_KEY` : résultat de `ssh-keyscan -t ed25519 <host>`, vérifié strictement (pour un port autre que 22, la forme `[host]:port ...`)
+   - optionnels : `VPS_PORT`, `VPS_PATH` (défaut `myhug`)
+
+   Puis la variable de dépôt `DEPLOY_ENABLED=true` : sans elle, aucune release ne déploie.
+6. **Premier utilisateur** : le realm importé ne contient aucun utilisateur. Connectez-vous à `https://<AUTH_DOMAIN>` avec `KEYCLOAK_ADMIN`, créez un utilisateur dans le realm de l'application et donnez-lui le rôle de realm `admin`.
+
+## Variante Cloudflare (Tunnel)
+
+Avec `DEPLOY_MODE=cloudflare` dans le `.env`, le serveur **ne publie aucun port** : un conteneur `cloudflared` ouvre un tunnel sortant vers Cloudflare, qui fournit le HTTPS, les certificats et la protection DDoS. Caddy reste à l'intérieur comme simple routeur par nom d'hôte ([`Caddyfile.cloudflare`](../deploy/Caddyfile.cloudflare), sans certificats). Les fichiers sont [`docker-compose.cloudflare.yaml`](../deploy/docker-compose.cloudflare.yaml), ajouté automatiquement par `deploy.sh`.
+
+1. Le domaine doit être géré par Cloudflare (DNS).
+2. Zero Trust > Networks > Tunnels > *Create a tunnel* (type `cloudflared`) : copiez le token dans `CLOUDFLARE_TUNNEL_TOKEN` du `.env` du VPS.
+3. Dans le tunnel, ajoutez trois *Public hostnames* (`APP_DOMAIN`, `AUTH_DOMAIN`, `S3_DOMAIN`), tous vers le service `HTTP` `caddy:80`. Cloudflare crée les enregistrements DNS.
+4. `ACME_EMAIL` n'est pas utilisé ; les ports 80/443 n'ont pas besoin d'être ouverts (le pare-feu peut tout fermer sauf SSH).
+
+À savoir : le plan gratuit limite un envoi à 100 Mo par requête, ce qui convient aux envois par parties du stockage tant que les parties restent plus petites. La console Keycloak peut être protégée avec Cloudflare Access sur `AUTH_DOMAIN/admin`. Pour passer d'un mode à l'autre, changez `DEPLOY_MODE` et relancez un déploiement.
+
+## Déployer, revenir en arrière
+
+- **Automatique** : à chaque release créée sur `main` (après build et scan des images), le job `deploy` de `release.yml` appelle `deploy.yml`.
+- **Manuel** : Actions > *Deploy* > *Run workflow* avec `VERSION` (ex. `1.4.2`). Sert aussi à revenir à une version précédente.
+- `deploy.sh` écrit la version dans `.version.env`, tire les images, relance, puis attend que backend, frontend et Keycloak soient sains (5 min). En cas d'échec, il affiche les logs et remet la version précédente.
+
+## À savoir
+
+- Les migrations n'avancent que dans un sens : revenir à une image plus ancienne n'annule pas la base.
+- L'import du realm Keycloak n'a lieu qu'au premier démarrage : modifier ensuite le secret ou les URLs de redirection se fait dans la console d'administration.
+- La console d'administration Keycloak est atteignable sur `AUTH_DOMAIN` ; limitez-la si besoin (par IP dans le Caddyfile).
+- Pas de sauvegarde automatique : prévoyez un `pg_dump` des bases (application, mlflow, keycloak) et une copie du volume `rustfs-data`.

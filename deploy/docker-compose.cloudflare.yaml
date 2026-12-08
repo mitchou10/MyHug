@@ -1,0 +1,18 @@
+# Added to docker-compose.yaml when DEPLOY_MODE=cloudflare (see .env.example): the server publishes nothing. A Cloudflare
+# Tunnel (`cloudflared`) reaches out to Cloudflare, which gives the HTTPS, the DDoS protection and the certificates.
+# Caddy stays inside, as a router by hostname.
+services:
+  caddy:
+    ports: !reset []
+    volumes:
+      - ./Caddyfile.cloudflare:/etc/caddy/Caddyfile:ro
+    environment:
+      ACME_EMAIL: ""
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?}
+    depends_on: [caddy]

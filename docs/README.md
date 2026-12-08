@@ -14,6 +14,7 @@ How MyHug is built and how each part works. For what it is and how to start it, 
 | [The worker](worker.md) | The service that reads files and computes the metrics of evaluations |
 | [MLflow](mlflow.md) | How the artifacts of models are kept |
 | [Releases](releases.md) | Conventional commits, release-please, the images |
+| [Deployment](deployment.md) | Deploying the images to a VPS with docker compose, Caddy and GitHub Actions (in French) |
 | [Feedback](feedback.md) | Bugs, ideas and questions from the app: the API and the screens |
 | [Notifications](notifications.md) | The badge and the list: the API and the screens |
 

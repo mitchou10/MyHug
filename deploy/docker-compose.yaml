@@ -1,0 +1,241 @@
+# MyHug on one VPS, from the images of the registry (nothing is built here). See docs/deployment.md.
+#
+#   APP_VERSION   the version of the images (written by deploy.sh in .version.env)
+#   .env          the domains and the secrets of this server (never in git): see .env.example
+#
+# Only Caddy is published (80 and 443). Everything else stays on the network of the compose.
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  caddy:
+    <<: [*restart, *logging]
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?}
+      AUTH_DOMAIN: ${AUTH_DOMAIN:?}
+      S3_DOMAIN: ${S3_DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # the certificates: keep them, Let's Encrypt limits how many are issued
+      - caddy-config:/config
+    depends_on: [backend, frontend]
+
+  backend:
+    <<: [*restart, *logging]
+    image: ${IMAGE_PREFIX:?}-backend:${APP_VERSION:?}
+    environment: &backend-env
+      OIDC_ISSUER: https://${AUTH_DOMAIN}/realms/app
+      OIDC_DISCOVERY_URL: http://keycloak:8080/realms/app/.well-known/openid-configuration
+      OIDC_CLIENT_ID: app-backend
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?}
+      BACKEND_PUBLIC_URL: https://${APP_DOMAIN}
+      FRONTEND_URL: https://${APP_DOMAIN}
+      DATABASE_URL: postgresql+asyncpg://app:${POSTGRES_PASSWORD:?}@postgres:5432/app
+      AWS_ENDPOINT_URL: http://rustfs:9000
+      AWS_PUBLIC_ENDPOINT_URL: https://${S3_DOMAIN} # the storage as the browser reaches it (signed addresses)
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+      AWS_REGION: us-east-1
+      AWS_BUCKET: app
+      NOTIFICATION_API_KEYS: ${NOTIFICATION_API_KEYS:-}
+      REDIS_URL: redis://redis:6379/0
+      WORKER_API_KEY: ${WORKER_API_KEY:?}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      # Caddy is the only thing that reaches the backend: its forwarded headers can be trusted.
+      FORWARDED_ALLOW_IPS: "*"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      rustfs: { condition: service_healthy }
+
+  # One-shot: brings the database to the latest migration before the new backend starts.
+  migrate:
+    image: ${IMAGE_PREFIX:?}-backend:${APP_VERSION:?}
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://app:${POSTGRES_PASSWORD:?}@postgres:5432/app
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  worker: &worker
+    <<: [*restart, *logging]
+    image: ${IMAGE_PREFIX:?}-worker:${APP_VERSION:?}
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      BACKEND_URL: http://backend:8000
+      WORKER_API_KEY: ${WORKER_API_KEY:?}
+    depends_on:
+      redis: { condition: service_healthy }
+      backend: { condition: service_healthy }
+
+  # The clock of the safety nets of the worker: one only, never several.
+  beat:
+    <<: *worker
+    command: ["celery", "-A", "worker.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+
+  frontend:
+    <<: [*restart, *logging]
+    image: ${IMAGE_PREFIX:?}-frontend:${APP_VERSION:?}
+    environment:
+      BACKEND_URL: http://backend:8000
+    depends_on: [backend]
+
+  redis:
+    <<: [*restart, *logging]
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres:
+    <<: [*restart, *logging]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: app
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot: the database of Keycloak, made when it is missing (an init script of PostgreSQL only runs on an empty
+  # volume). MLflow makes its own (mlflow-init).
+  db-init:
+    image: postgres:17-alpine
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+    command:
+      - sh
+      - -c
+      - >-
+        echo "SELECT 'CREATE DATABASE keycloak' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'keycloak')\gexec"
+        | psql -h postgres -U app -d postgres
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  # The storage of the datasets and of the models. The browser sends the parts of an upload straight to it, through
+  # Caddy (S3_DOMAIN): only the origin of the app may do it.
+  rustfs-volume-permissions:
+    image: alpine
+    volumes: ["rustfs-data:/data"]
+    command: chown -R 10001:10001 /data # RustFS runs as uid 10001
+    restart: "no"
+
+  rustfs:
+    <<: [*restart, *logging]
+    image: rustfs/rustfs:${RUSTFS_VERSION:-latest}
+    depends_on:
+      rustfs-volume-permissions: { condition: service_completed_successfully }
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: "false"
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?}
+      RUSTFS_CORS_ALLOWED_ORIGINS: https://${APP_DOMAIN}
+    volumes: ["rustfs-data:/data"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  # MLflow has no login of its own: it is never published. Only the backend calls it.
+  mlflow-init:
+    image: ${IMAGE_PREFIX:?}-mlflow:${APP_VERSION:?}
+    command: ["python", "/opt/init.py"]
+    environment: &mlflow-env
+      MLFLOW_BACKEND_STORE_URI: postgresql+psycopg2://app:${POSTGRES_PASSWORD:?}@postgres:5432/mlflow
+      MLFLOW_ARTIFACTS_DESTINATION: s3://app/mlflow
+      MLFLOW_S3_ENDPOINT_URL: http://rustfs:9000
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+      AWS_DEFAULT_REGION: us-east-1
+    depends_on:
+      postgres: { condition: service_healthy }
+      rustfs: { condition: service_healthy }
+    restart: "no"
+
+  mlflow:
+    <<: [*restart, *logging]
+    image: ${IMAGE_PREFIX:?}-mlflow:${APP_VERSION:?}
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --backend-store-uri=postgresql+psycopg2://app:${POSTGRES_PASSWORD:?}@postgres:5432/mlflow
+      - --artifacts-destination=s3://app/mlflow
+      - --serve-artifacts
+      - --allowed-hosts=mlflow:5000
+    environment: *mlflow-env
+    depends_on:
+      mlflow-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  # Any OIDC provider fits (only the OIDC_* variables of the backend know about it); this one is the default.
+  keycloak:
+    <<: [*restart, *logging]
+    image: quay.io/keycloak/keycloak:26.2
+    command: ["start", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: app
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?}
+      KC_HEALTH_ENABLED: "true"
+      # Behind Caddy, which ends TLS. The public address is the issuer; the endpoints the backend calls follow the
+      # address the backend used (keycloak:8080).
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: https://${AUTH_DOMAIN}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Filled into the realm file when it is imported (the first start only).
+      APP_DOMAIN: ${APP_DOMAIN:?}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?}
+    volumes:
+      - ./keycloak/realm-app.json:/opt/keycloak/data/import/realm-app.json:ro
+      - ./keycloak/themes/app:/opt/keycloak/themes/app:ro
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "exec 3<>/dev/tcp/localhost/9000 && echo -e 'GET /health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n' >&3 && cat <&3 | grep -q '\"status\": \"UP\"'",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+volumes:
+  postgres-data:
+  rustfs-data:
+  caddy-data:
+  caddy-config:
