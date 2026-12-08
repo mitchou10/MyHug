@@ -1,4 +1,3 @@
-import json
 import uuid
 from datetime import timedelta
 
@@ -8,21 +7,14 @@ from sqlalchemy import select, update
 
 from app.config import settings
 from app.models import ModelFile, ModelUpload, ModelVersion
-from app.registry import MlflowLinks
 from app.services.factory import build_model_uploads
-from tests.conftest import MemoryRegistry, MemoryStore
+from tests.conftest import MemoryStore
 from tests.routers.test_models import MODELS, create, share
 
 ADDRESS = f"{MODELS}/ada/sentiment-fr"
 WEIGHTS = b"w" * 1000
 CONFIG = b'{"hidden": 8}'
 CODE = {"url": "https://github.com/ada/sentiment", "ref": "main", "entrypoint": "src/predict.py"}
-
-
-@pytest.fixture(autouse=True)
-def _mlflow(registry: MemoryRegistry) -> MemoryRegistry:
-    """MLflow, in memory, for every test of this file."""
-    return registry
 
 
 async def announce(client: httpx2.AsyncClient, *files: tuple[str, int], **extra):
@@ -67,7 +59,7 @@ async def start(client: httpx2.AsyncClient, login, **fields) -> None:
 # ---- a version with files
 
 
-async def test_files_make_a_version_registered_in_mlflow(client, login, store, registry: MemoryRegistry, db) -> None:
+async def test_files_make_a_version(client, login, store) -> None:
     await start(client, login)
     version = await push(client, store, **{"weights.bin": WEIGHTS, "config.json": CONFIG})
     assert (version["number"], version["size_bytes"], version["status"], version["code"]) == (
@@ -76,15 +68,6 @@ async def test_files_make_a_version_registered_in_mlflow(client, login, store, r
         "pending",  # a worker reads what was sent in parts
         None,
     )
-    assert "ada~sentiment-fr" in registry.models
-    assert registry.versions[("ada~sentiment-fr", "1")].run_id
-    run_id = registry.versions[("ada~sentiment-fr", "1")].run_id
-    assert run_id is not None
-    manifest = json.loads(registry.logged[f"{run_id}/MANIFEST.json"])
-    assert [f["path"] for f in manifest["files"]] == ["config.json", "weights.bin"]
-    assert registry.runs[run_id]["status"] == "FINISHED"
-    stored = (await db.execute(select(ModelVersion))).scalar_one()
-    assert (stored.mlflow_name, stored.mlflow_version, stored.mlflow_run_id) == ("ada~sentiment-fr", "1", run_id)
     model = (await client.get(ADDRESS)).json()
     assert (model["version"], model["size_bytes"]) == (1, len(WEIGHTS) + len(CONFIG))
 
@@ -142,7 +125,7 @@ async def test_a_file_can_be_taken_out_in_a_new_version(client, login, store) ->
     assert (await announce(client, ("x", 1), remove=["nothing.bin"])).status_code == 404
 
 
-async def test_completing_twice_gives_the_same_version(client, login, store, registry) -> None:
+async def test_completing_twice_gives_the_same_version(client, login, store) -> None:
     await start(client, login)
     response = await announce(client, ("weights.bin", len(WEIGHTS)))
     upload = response.json()
@@ -152,7 +135,6 @@ async def test_completing_twice_gives_the_same_version(client, login, store, reg
     assert (first.status_code, second.status_code) == (200, 200)
     assert first.json()["number"] == second.json()["number"] == 1
     assert len((await client.get(f"{ADDRESS}/versions")).json()) == 1
-    assert len(registry.versions) == 1
 
 
 async def test_a_part_that_did_not_arrive_is_told(client, login, store) -> None:
@@ -170,25 +152,7 @@ async def test_a_part_that_did_not_arrive_is_told(client, login, store) -> None:
 # ---- nothing is left behind
 
 
-async def test_nothing_is_left_when_mlflow_is_down_at_the_end(client, login, store, registry, db) -> None:
-    await start(client, login)
-    upload = (await announce(client, ("weights.bin", len(WEIGHTS)), code=CODE)).json()
-    await send_parts(client, store, upload, {"weights.bin": WEIGHTS})
-    registry.down = True
-    assert (await client.post(f"/api/model-uploads/{upload['id']}/complete")).status_code == 503
-    registry.down = False
-    assert (await db.execute(select(ModelVersion))).first() is None
-    assert not [k for k in store.objects if k.startswith("models/")]  # the joined object is gone
-    assert (
-        not store.uploads or all(not u["open"] for u in store.uploads.values()) if hasattr(store, "uploads") else True
-    )
-    assert registry.models == set() and registry.versions == {}
-    assert (await client.get(f"/api/model-uploads/{upload['id']}")).json()["status"] == "aborted"
-
-
-async def test_what_mlflow_made_is_taken_back_when_the_database_fails(
-    client, login, store, registry, monkeypatch
-) -> None:
+async def test_a_version_is_not_made_when_the_database_fails(client, login, store, db, monkeypatch) -> None:
     await start(client, login)
     upload = (await announce(client, ("weights.bin", len(WEIGHTS)))).json()
     await send_parts(client, store, upload, {"weights.bin": WEIGHTS})
@@ -201,26 +165,14 @@ async def test_what_mlflow_made_is_taken_back_when_the_database_fails(
     monkeypatch.setattr(ModelVersionRepository, "commit", broken)
     with pytest.raises(RuntimeError):
         await client.post(f"/api/model-uploads/{upload['id']}/complete")
-    assert registry.versions == {} and registry.models == set()
-    assert "delete_version" in registry.calls and "delete_model" in registry.calls
-
-
-async def test_a_registered_model_that_had_versions_is_not_deleted_when_a_new_one_fails(
-    client, login, store, registry, monkeypatch
-) -> None:
-    await start(client, login)
-    await push(client, store, **{"weights.bin": WEIGHTS})
-    upload = (await announce(client, ("more.bin", 3))).json()
-    await send_parts(client, store, upload, {"more.bin": b"abc"})
-    registry.fail_on = "create_version"
-    assert (await client.post(f"/api/model-uploads/{upload['id']}/complete")).status_code == 503
-    assert "ada~sentiment-fr" in registry.models and len(registry.versions) == 1
+    monkeypatch.undo()
+    assert (await db.execute(select(ModelVersion))).first() is None
 
 
 # ---- code
 
 
-async def test_a_version_can_be_only_code(client, login, registry) -> None:
+async def test_a_version_can_be_only_code(client, login) -> None:
     await start(client, login)
     response = await client.post(f"{ADDRESS}/versions", json={"code": CODE, "message": "just code"})
     assert response.status_code == 201, response.text
@@ -237,7 +189,6 @@ async def test_a_version_can_be_only_code(client, login, registry) -> None:
         "error": None,
         "tree_url": None,  # nothing to link to until it is pinned
     }
-    assert registry.models == set()  # MLflow knows nothing of a version without artifacts
     assert (await client.get(f"{ADDRESS}/files")).json() == []
 
 
@@ -352,7 +303,7 @@ async def test_a_version_that_failed_the_checks_is_not_given(client, login, stor
     assert (await client.get(f"{ADDRESS}/files/weights.bin")).status_code == 409
 
 
-async def test_a_deleted_version_keeps_the_files_another_version_holds(client, login, store, registry) -> None:
+async def test_a_deleted_version_keeps_the_files_another_version_holds(client, login, store) -> None:
     await start(client, login)
     await push(client, store, **{"weights.bin": WEIGHTS, "config.json": CONFIG})
     await push(client, store, **{"config.json": b"{}"})
@@ -361,7 +312,6 @@ async def test_a_deleted_version_keeps_the_files_another_version_holds(client, l
     assert (await client.delete(f"{ADDRESS}/versions/1")).status_code == 204
     after = {k for k in store.objects if k.startswith("models/")}
     assert len(after) == 2  # the first config went; the weights are still held by version 2
-    assert ("ada~sentiment-fr", "1") not in registry.versions
     assert (
         await client.get(f"{ADDRESS}/files/weights.bin", params={"version": 2}, follow_redirects=False)
     ).status_code == 302
@@ -374,22 +324,11 @@ async def test_a_deleted_version_keeps_the_files_another_version_holds(client, l
     assert not [k for k in store.objects if k.startswith("models/")]
 
 
-async def test_a_version_is_not_deleted_while_mlflow_does_not_answer(client, login, store, registry) -> None:
-    await start(client, login)
-    await push(client, store, **{"weights.bin": WEIGHTS})
-    registry.down = True
-    assert (await client.delete(f"{ADDRESS}/versions/1")).status_code == 503
-    registry.down = False
-    assert len((await client.get(f"{ADDRESS}/versions")).json()) == 1
-    assert (await client.delete(f"{ADDRESS}/versions/1")).status_code == 204
-
-
-async def test_a_deleted_model_takes_its_files_with_it(client, login, store, registry) -> None:
+async def test_a_deleted_model_takes_its_files_with_it(client, login, store) -> None:
     await start(client, login)
     await push(client, store, **{"weights.bin": WEIGHTS})
     assert (await client.delete(ADDRESS)).status_code == 204
     assert not [k for k in store.objects if k.startswith("models/")]
-    assert registry.models == set()
 
 
 # ---- rights
@@ -453,29 +392,8 @@ async def test_an_abandoned_upload_is_given_up_and_its_parts_are_freed(client, l
     await send_parts(client, store, upload, {"weights.bin": WEIGHTS})
     await db.execute(update(ModelUpload).values(expires_at=ModelUpload.created_at - timedelta(hours=1)))
     await db.commit()
-    service = build_model_uploads(db, store, MemoryRegistry(), MlflowLinks(""))
+    service = build_model_uploads(db, store)
     assert await service.expire_stale() == 1
     assert (await client.get(f"/api/model-uploads/{upload['id']}")).json()["status"] == "expired"
     assert (await client.post(f"/api/model-uploads/{upload['id']}/complete")).status_code == 409
     assert not any(u.get("parts") for u in store.uploads.values())
-
-
-# ---- the link to MLflow on a version
-
-
-async def test_the_link_to_a_version_is_for_the_editors_only(client, login, store, db, monkeypatch) -> None:
-    monkeypatch.setattr(settings, "MLFLOW_PUBLIC_URL", "https://mlflow.example.org")
-    monkeypatch.setattr(settings, "MLFLOW_TRACKING_URI", "http://mlflow:5000")
-    await start(client, login)
-    await client.post(f"{ADDRESS}/versions", json={"code": CODE})  # a version MLflow does not know
-    await push(client, store, **{"weights.bin": WEIGHTS})
-    await share(db, "ada/sentiment-fr", "u2", "reader")
-    versions = (await client.get(f"{ADDRESS}/versions")).json()
-    by_number = {v["number"]: v for v in versions}
-    assert "mlflow_url" not in by_number[1]  # nothing to see there
-    assert by_number[2]["mlflow_url"] == "https://mlflow.example.org/#/models/ada~sentiment-fr/versions/1"
-    assert "mlflow_url" in (await client.get(f"{ADDRESS}/versions/2")).json()
-    login("u2", "bob")
-    for call in (client.get(f"{ADDRESS}/versions"), client.get(f"{ADDRESS}/versions/2")):
-        text = (await call).text
-        assert "mlflow_url" not in text and "mlflow:5000" not in text

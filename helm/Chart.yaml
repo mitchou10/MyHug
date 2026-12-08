@@ -29,12 +29,6 @@ dependencies:
     version: 0.8.1
     repository: https://cloudnative-pg.github.io/charts
     condition: cnpg.enabled
-  - name: mlflow
-    alias: mlflow
-    version: 1.11.7
-    repository: https://community-charts.github.io/helm-charts
-    tags:
-      - mlflow
 sources:
   - https://github.com/Mitchou10/MyHug
 maintainers: []

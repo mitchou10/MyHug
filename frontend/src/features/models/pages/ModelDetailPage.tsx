@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Container } from '@/components/Container'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { statsOf, useAnnotations } from '@/features/datasets/annotation/store'
@@ -81,18 +81,13 @@ function Detail({ m }: { m: Model }) {
           <AddToCollection type="model" reference={m.address} />
           <Button variant={m.liked ? 'default' : 'outline'} aria-pressed={m.liked} disabled={like.isPending} onClick={() => like.mutate(!m.liked)}><Heart />{formatCount(m.likes)}</Button>
           <Button variant="outline" disabled title={t('models.downloads')}><Download />{formatCount(m.downloads)}</Button>
-          {/* Only the people who can edit the model are given the address: nothing is rendered for the others. */}
-          {m.mlflowUrl && (
-            <a href={m.mlflowUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'outline' })}>
-              <ExternalLink />{t('models.openMlflow')}
-            </a>
-          )}
         </div>
       </div>
       {m.canEdit && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => setUploading(true)}><Plus />{t('models.newVersion')}</Button>
           <Button size="sm" variant="outline" onClick={() => setSharing(true)}><Users />{t('models.members.title')}</Button>
+          <span className="text-xs text-muted-foreground">{t('models.detailsUnavailable')}</span>
           {confirming
             ? <Button size="sm" variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate(undefined, { onSuccess: () => void navigate('/models') })}>{t('models.confirmDelete')}</Button>
             : <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} onBlur={() => setConfirming(false)}><Trash2 />{t('models.delete')}</Button>}

@@ -5,10 +5,10 @@ import type { WireCode, WireFile, WireVersion } from '@/features/models/api/wire
 import type { SeedModel } from '@/test/fakeModelsApi'
 import { ada, bob, renderApp, Reply, stubBackend } from '@/test/render'
 
-const NER: SeedModel = { owner: 'lab', name: 'ner-fr-v1', description: 'Named entities in French.', tasks: ['ner'], inputs: ['text'], tags: ['nlp'], downloads: 900, likes: 4, version: 2, size_bytes: 300 * 1024 ** 2, serving: { kind: 'mlflow', input: 'text', output: 'labels' }, mlflow_url: 'http://mlflow.test/#/models/lab~ner-fr-v1' }
+const NER: SeedModel = { owner: 'lab', name: 'ner-fr-v1', description: 'Named entities in French.', tasks: ['ner'], inputs: ['text'], tags: ['nlp'], downloads: 900, likes: 4, version: 2, size_bytes: 300 * 1024 ** 2, serving: { kind: 'mlflow', input: 'text', output: 'labels' } }
 const DETECTOR: SeedModel = { owner: 'lab', name: 'detector-v3', description: 'Boxes the objects of an image.', tasks: ['image_detection'], inputs: ['image'], downloads: 500, likes: 9 }
 const SECRET: SeedModel = { owner: 'lab', name: 'secret', visibility: 'private', description: 'Not for you.' }
-const MINE: SeedModel = { owner: 'bob', name: 'sentiment', description: 'Mine.', mlflow_url: 'http://mlflow.test/#/models/bob~sentiment' }
+const MINE: SeedModel = { owner: 'bob', name: 'sentiment', description: 'Mine.' }
 
 async function open(path: string, models: SeedModel[] = [NER, DETECTOR, SECRET, MINE], user: typeof bob | typeof ada = bob, partSize?: number) {
   const backend = stubBackend(user, undefined, { models, partSize })
@@ -129,22 +129,18 @@ it('likes and unlikes with the count the server gives back', async () => {
   expect(await screen.findByRole('button', { name: '4' })).toHaveAttribute('aria-pressed', 'false')
 })
 
-// ---- MLflow
+// ---- what is not available
 
-it('gives the people who can edit a link to MLflow that opens in a new tab and cannot reach back', async () => {
+it('tells the people who can edit that the runs and metrics are not available for now', async () => {
   await open('/models/bob/sentiment')
-  const link = await screen.findByRole('link', { name: 'Open in MLflow' })
-  expect(link).toHaveAttribute('href', 'http://mlflow.test/#/models/bob~sentiment')
-  expect(link).toHaveAttribute('target', '_blank')
-  expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  expect(await screen.findByText(/not available for now/)).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /MLflow/ })).not.toBeInTheDocument()
 })
 
-it('renders nothing of MLflow for a reader', async () => {
-  const { container } = (await open('/models/lab/ner-fr-v1')) as unknown as { container?: HTMLElement }
+it('says nothing of it to a reader', async () => {
+  await open('/models/lab/ner-fr-v1')
   await screen.findByRole('heading', { name: 'lab/ner-fr-v1' })
-  expect(screen.queryByRole('link', { name: /MLflow/ })).not.toBeInTheDocument()
-  expect(document.body.innerHTML).not.toContain('mlflow.test')
-  void container
+  expect(screen.queryByText(/not available for now/)).not.toBeInTheDocument()
 })
 
 // ---- versions

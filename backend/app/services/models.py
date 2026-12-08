@@ -7,7 +7,6 @@ from urllib.parse import urlparse
 from sqlalchemy.exc import IntegrityError
 
 from app.models import Model
-from app.registry import MlflowLinks, ModelRegistry, registered_name
 from app.repositories.models import ModelRepository, ModelRow, Sort
 from app.services.actor import Actor
 from app.services.datasets import namespace_of
@@ -30,8 +29,6 @@ class ModelView:
     model: Model
     liked: bool
     can_edit: bool
-    # Where to see it in MLflow: only for who can edit it, and only once MLflow knows something of it.
-    mlflow_url: str | None = None
     # How the model can be tried (what it takes, what it gives): never where. None: it cannot be tried.
     serving: "ServingInfo | None" = None
 
@@ -53,32 +50,23 @@ class ModelService:
         self,
         models: ModelRepository,
         access: ModelAccess,
-        registry: ModelRegistry,
-        links: MlflowLinks,
         store: ObjectStore,
         *,
         code_hosts: list[str],
     ) -> None:
         self._models = models
         self._access = access
-        self._registry = registry
-        self._links = links
         self._store = store
         self._code_hosts = code_hosts
 
     async def _view(self, actor: Actor, model: Model, role: str | None) -> ModelView:
         can_edit = role in EDITORS
-        url = None
-        if can_edit and await self._models.has_registered_versions(model.id):
-            url = self._links.model(registered_name(model.owner, model.name))
         endpoint = await self._models.get_endpoint(model.id)
         serving = ServingInfo(endpoint.kind, endpoint.input_kind, endpoint.output_kind) if endpoint else None
-        return ModelView(model, await self._models.is_liked(model.id, actor.user_id), can_edit, url, serving)
+        return ModelView(model, await self._models.is_liked(model.id, actor.user_id), can_edit, serving)
 
     async def create(self, actor: Actor, *, name: str, **fields: Any) -> ModelView:
-        """Raises ModelNameTaken if the person already has a model with this name, InvalidCodeUrl for a bad link.
-
-        MLflow is not called: a model only appears there with its first version."""
+        """Raises ModelNameTaken if the person already has a model with this name, InvalidCodeUrl for a bad link."""
         if fields.get("code_url"):
             fields["code_url"] = check_code_url(fields["code_url"], self._code_hosts)
         owner = namespace_of(actor)
@@ -147,12 +135,9 @@ class ModelService:
         return await self.get(actor, owner, name)
 
     async def delete(self, actor: Actor, owner: str, name: str) -> None:
-        """MLflow first, the database last: if MLflow does not answer, nothing is deleted and the call can be made again
-        (deleting in MLflow does nothing for what is already gone). A model that MLflow never knew does not need it."""
+        """The model, its versions and its files."""
         model = await self._access.get_editable(actor, owner, name)
         keys = await self._models.storage_keys(model.id)
-        if await self._models.has_registered_versions(model.id):
-            await self._registry.delete_model(registered_name(model.owner, model.name))
         await self._models.delete(model)
         await self._models.commit()
         for key in keys:  # the files go once the model is really gone

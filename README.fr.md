@@ -11,7 +11,7 @@ application web ou depuis Python.
 - **Datasets.** Des datasets versionnés de textes, tableaux, images, sons, vidéos et séries temporelles. Envois de gros
   fichiers qui reprennent après une coupure, copie Parquet pour des aperçus rapides, une fiche (README) par dataset,
   public ou privé, avec des rôles pour qui peut lire et qui peut modifier.
-- **Modèles.** Versions et artefacts gardés dans [MLflow](https://mlflow.org), le code d'une version épinglé à un commit,
+- **Modèles.** Versions et leurs fichiers gardés par la plateforme, le code d'une version épinglé à un commit,
   un modèle qu'on peut essayer depuis sa page, et des **évaluations** : la plateforme calcule elle-même les métriques à
   partir des prédictions envoyées et de la vérité terrain d'un dataset, et dit d'où viennent les chiffres de temps et de
   matériel.
@@ -49,7 +49,6 @@ docker compose up --build
 | L'API et sa documentation | http://localhost:8000/api/docs |
 | Connexion (Keycloak) | http://localhost:8080 — utilisateur `dev`, mot de passe `dev` |
 | Console du stockage d'objets | http://localhost:9001 |
-| MLflow (cette machine seulement) | http://localhost:5000 |
 
 Ouvrez l'application et connectez-vous avec `dev` / `dev`. Pour travailler sur le backend sans connexion, lancez-le avec
 `AUTH_MODE=full-access` (un administrateur fixe : développement et tests seulement).
@@ -100,12 +99,12 @@ backend/    FastAPI, asynchrone (SQLAlchemy 2, asyncpg), migrations Alembic, uv
 frontend/   React, Vite, TanStack Query, Tailwind, shadcn/ui, i18next (anglais et français)
 worker/     Celery : lit les fichiers des datasets, les convertit, calcule les métriques des évaluations
 sdk/        le client Python, ses modèles générés depuis openapi.json
-helm/       un chart Helm : backend, frontend, worker, PostgreSQL, Redis, RustFS, MLflow
-docker/     realm et thème Keycloak, image MLflow
+helm/       un chart Helm : backend, frontend, worker, PostgreSQL, Redis, RustFS
+docker/     realm et thème Keycloak
 docs/       comment fonctionne chaque partie
 ```
 
-PostgreSQL garde les enregistrements, RustFS (S3) les fichiers, Redis les jobs, MLflow les artefacts des modèles,
+PostgreSQL garde les enregistrements, RustFS (S3) les fichiers, Redis les jobs,
 Keycloak les connexions. Le backend est le seul à décider : le worker n'a ni base de données ni clé de stockage.
 
 ## Documentation
@@ -118,7 +117,6 @@ Keycloak les connexions. Le backend est le seul à décider : le worker n'a ni b
 | [docs/frontend.md](docs/frontend.md) | Le frontend : structure, routage, traductions (en anglais) |
 | [docs/authentication.md](docs/authentication.md) | Connexion et jetons d'accès (en anglais) |
 | [docs/worker.md](docs/worker.md) | Le worker (en anglais) |
-| [docs/mlflow.md](docs/mlflow.md) | Comment MLflow est utilisé |
 | [docs/releases.md](docs/releases.md) | Commits, versions, images (en anglais) |
 | [docs/backend-datasets.md](docs/backend-datasets.md) | Datasets, versions, envois |
 | [docs/backend-models.md](docs/backend-models.md) | Modèles, versions, essai, évaluations |

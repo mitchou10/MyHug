@@ -65,7 +65,7 @@ async def change_model(owner: str, name: str, data: ModelChange, actor: ActorDep
 @router.delete(
     "/{owner}/{name}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a model, its versions in MLflow and its files",
+    summary="Delete a model, its versions and its files",
 )
 async def delete_model(owner: str, name: str, actor: ActorDep, service: ModelServiceDep) -> Response:
     await service.delete(actor, owner, name)

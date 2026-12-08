@@ -13,7 +13,6 @@ from app.models import ModelVersion
 from app.routers.deps import get_jobs
 from app.services.code_reference import parse_repository, tree_url
 from app.services.errors import InvalidCodeReference
-from tests.conftest import MemoryRegistry
 from tests.routers.test_model_checks import RecordedJobs
 from tests.routers.test_model_versions import ADDRESS, start
 
@@ -26,7 +25,7 @@ HOSTS = ["github.com", "gitlab.com", "git.example.org:8443"]
 
 
 @pytest.fixture(autouse=True)
-def _setup(registry: MemoryRegistry, monkeypatch: pytest.MonkeyPatch) -> None:
+def _setup(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "WORKER_API_KEY", KEY)
 
 

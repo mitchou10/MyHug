@@ -162,7 +162,6 @@ async def test_a_version_waits_and_has_no_code_unless_it_is_told(db: AsyncSessio
     item = await saved(db, version(model))
     await db.refresh(item)
     assert (item.status, item.error, item.attempts, item.servable, item.size_bytes) == ("pending", None, 0, False, 0)
-    assert (item.mlflow_name, item.mlflow_version, item.mlflow_run_id) == (None, None, None)
     assert (item.code_url, item.code_ref, item.code_ref_kind, item.code_sha, item.code_state) == (
         None,
         None,
@@ -193,7 +192,7 @@ async def test_a_version_can_be_an_artifact_some_code_or_both(db: AsyncSession) 
     model = await saved(db, make())
     await saved(
         db,
-        version(model, 1, mlflow_name="ada/sentiment-fr", mlflow_version="1", servable=True),  # the artifact alone
+        version(model, 1, servable=True),  # the files alone
         version(
             model,
             2,
@@ -205,9 +204,6 @@ async def test_a_version_can_be_an_artifact_some_code_or_both(db: AsyncSession) 
         version(
             model,
             3,
-            mlflow_name="ada/sentiment-fr",
-            mlflow_version="3",
-            mlflow_run_id="r" * 32,
             code_url="https://github.com/ada/code",
             code_ref=SHA1,
             code_ref_kind="commit",
@@ -217,27 +213,6 @@ async def test_a_version_can_be_an_artifact_some_code_or_both(db: AsyncSession) 
             code_state="pinned",
         ),
     )
-
-
-async def test_the_reference_to_mlflow_is_whole_or_absent(db: AsyncSession) -> None:
-    model_id = (await saved(db, make())).id
-    for fields in ({"mlflow_name": "ada/x"}, {"mlflow_version": "1"}):
-        db.add(ModelVersion(model_id=model_id, number=1, created_by="u1", created_by_username="ada", **fields))
-        with pytest.raises(IntegrityError):
-            await db.commit()
-        await db.rollback()
-
-
-async def test_a_version_of_mlflow_belongs_to_one_version_here(db: AsyncSession) -> None:
-    first, second = await saved(db, make(), make(name="other"))
-    first_id, second_id = first.id, second.id
-    await saved(db, version(first_id, mlflow_name="m", mlflow_version="1"))
-    db.add(version(second_id, mlflow_name="m", mlflow_version="1"))
-    with pytest.raises(IntegrityError):
-        await db.commit()
-    await db.rollback()
-    await saved(db, version(second_id, mlflow_name="m", mlflow_version="2"))  # another one is fine
-    await saved(db, version(second_id, 2), version(first_id, 2))  # and many versions have none
 
 
 @pytest.mark.parametrize(
@@ -288,7 +263,7 @@ async def test_the_partial_indexes_for_the_worker_exist(db: AsyncSession) -> Non
     rows = (
         (await db.execute(text("SELECT indexname FROM pg_indexes WHERE tablename = 'model_versions'"))).scalars().all()
     )
-    assert {"ix_model_versions_pending", "ix_model_versions_code_unresolved", "uq_model_versions_mlflow"} <= set(rows)
+    assert {"ix_model_versions_pending", "ix_model_versions_code_unresolved"} <= set(rows)
 
 
 # ---- the files

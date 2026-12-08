@@ -11,8 +11,5 @@ dependencies:
 - name: cluster
   repository: https://cloudnative-pg.github.io/charts
   version: 0.8.1
-- name: mlflow
-  repository: https://community-charts.github.io/helm-charts
-  version: 1.11.7
-digest: sha256:d4a448062c80cc2cc24104c9c0fbc415c25ef78e8daac4bab39d2690c02c9eae
-generated: "2026-12-07T14:38:00.958972429+01:00"
+digest: sha256:dfbf51f78178f51d5dc281e2f4338bcf9946826f93ddb8c90a023e3b52d77904
+generated: "2026-12-08T19:08:27.025542821+01:00"

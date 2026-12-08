@@ -22,7 +22,7 @@ class Model(Base):
     """A model, found at `/models/{owner}/{name}`. What it is made of (the artifacts, the code it points to) is in its
     versions; this describes it and says who may see it.
 
-    The versions and the artifacts themselves are kept by MLflow: a version here points to one of the Model Registry."""
+    The versions and their files are kept here: the files in the object store, the rest in the database."""
 
     __tablename__ = "models"
     __table_args__ = (

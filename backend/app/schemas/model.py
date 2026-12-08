@@ -137,9 +137,6 @@ class ModelOut(ModelSummaryOut):
     card: str
     # Whether the person who asks may change or delete it.
     can_edit: bool = False
-    # The page of the model in MLflow. Not in the answer at all (not even null) unless the person may edit the model and
-    # MLflow knows something of it.
-    mlflow_url: str | None = Field(None, exclude_if=lambda value: value is None)
     # What can be tried here, for everybody: what the model takes and gives, never where it is. None: nothing to try.
     serving: "ServingOut | None" = None
 
@@ -151,7 +148,7 @@ class ModelOut(ModelSummaryOut):
             else None
         )
         return cls.model_validate(view.model).model_copy(
-            update={"liked": view.liked, "can_edit": view.can_edit, "mlflow_url": view.mlflow_url, "serving": serving}
+            update={"liked": view.liked, "can_edit": view.can_edit, "serving": serving}
         )
 
 
@@ -232,16 +229,12 @@ class ModelVersionOut(BaseModel):
     error: str | None
     size_bytes: int
     message: str
-    # Whether MLflow can serve it (it has a flavor): a model that is only files is stored and downloaded, not served.
     servable: bool
     # None for a version that has no code reference.
     code: CodeOut | None
     created_by: str
     created_by_username: str
     created_at: datetime
-    # The page of the version in MLflow. Not in the answer at all (not even null) unless the person may edit the model
-    # and MLflow knows the version.
-    mlflow_url: str | None = Field(None, exclude_if=lambda value: value is None)
 
     @classmethod
     def from_view(cls, view: VersionView) -> "ModelVersionOut":
@@ -274,7 +267,6 @@ class ModelVersionOut(BaseModel):
             created_by=version.created_by,
             created_by_username=version.created_by_username,
             created_at=version.created_at,
-            mlflow_url=view.mlflow_url,
         )
 
 

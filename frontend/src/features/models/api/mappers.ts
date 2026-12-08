@@ -31,7 +31,6 @@ export function toModel(wire: WireModelSummary | WireModel): Model {
     updatedAt: wire.updated_at,
     card: full.card ?? '',
     canEdit: full.can_edit ?? false,
-    mlflowUrl: full.mlflow_url ?? null,
     serving: full.serving ? { kind: full.serving.kind, input: full.serving.input as Modality, output: full.serving.output } : null,
   }
 }
@@ -58,7 +57,6 @@ export const toVersion = (version: WireVersion): ModelVersion => ({
   code: version.code && toCode(version.code),
   createdByUsername: version.created_by_username,
   createdAt: version.created_at,
-  mlflowUrl: version.mlflow_url ?? null,
 })
 
 export const toFile = (file: WireFile): ModelFile => ({

@@ -41,7 +41,7 @@ class ModelUploadService:
     the ones that are abandoned).
 
     It is a copy of that service and not a generalisation of it on purpose: the two differ in what surrounds the upload
-    (here a registration in MLflow and a link to the code, there the README and the reading of the rows), and sharing
+    (here a link to the code, there the README and the reading of the rows), and sharing
     one service would put a condition for each in every method. What really is common (the size of the parts, the
     paths, the planned file) is imported."""
 
@@ -214,9 +214,9 @@ class ModelUploadService:
     # ---- finishing
 
     async def complete(self, actor: Actor, upload_id: uuid.UUID) -> ModelVersion:
-        """Puts the parts of every file together, makes the version and registers it in MLflow. Playing it again after
-        it worked gives the same version. Raises UploadIncomplete, with the file and the part, when something did not
-        arrive as announced. If MLflow does not answer nothing is left: the objects are deleted, the upload is over."""
+        """Puts the parts of every file together, makes the version. Playing it again after it worked gives the same
+        version. Raises UploadIncomplete, with the file and the part, when something did not arrive as announced. If the
+        version cannot be made nothing is left: the objects are deleted, the upload is over."""
         upload = await self._uploads.get(upload_id)
         if (
             upload is not None

@@ -43,8 +43,6 @@ export interface Model {
   /** Only on the page of a model. */
   card: string
   canEdit: boolean
-  /** Only for the people who can edit the model: nobody else is given it. */
-  mlflowUrl: string | null
   serving: Serving | null
 }
 
@@ -75,7 +73,6 @@ export interface ModelVersion {
   code: CodeRef | null
   createdByUsername: string
   createdAt: string
-  mlflowUrl: string | null
 }
 
 export interface ModelFile {

@@ -13,7 +13,7 @@ from app.config import settings
 from app.main import app
 from app.models import ModelFile, ModelVersion
 from app.routers.deps import get_jobs
-from tests.conftest import MemoryRegistry, MemoryStore
+from tests.conftest import MemoryStore
 from tests.routers.test_model_versions import ADDRESS, WEIGHTS, announce, push, send_parts, start
 
 KEY = "worker-key-of-sixteen-characters"
@@ -47,9 +47,8 @@ class RecordedJobs:
 
 
 @pytest.fixture(autouse=True)
-def _setup(registry: MemoryRegistry, monkeypatch: pytest.MonkeyPatch) -> MemoryRegistry:
+def _setup(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "WORKER_API_KEY", KEY)
-    return registry
 
 
 @pytest.fixture

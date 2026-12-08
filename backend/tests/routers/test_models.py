@@ -7,7 +7,6 @@ from app.auth.deps import get_current_user
 from app.config import settings
 from app.main import app
 from app.models import Model, ModelFile, ModelMember, ModelVersion
-from tests.conftest import MemoryStore
 
 MODELS = "/api/models"
 
@@ -32,13 +31,11 @@ async def share(db: AsyncSession, address: str, user_id: str, role: str) -> None
 
 
 async def register(db: AsyncSession, address: str, *, key: str | None = None) -> None:
-    """A version that MLflow knows (and, if `key` is given, one file of it in the storage)."""
+    """A version (and, if `key` is given, one file of it in the storage)."""
     model = await _model(db, address)
     version = ModelVersion(
         model_id=model.id,
         number=1,
-        mlflow_name=f"{model.owner}~{model.name}",
-        mlflow_version="1",
         created_by="u1",
         created_by_username="ada",
     )
@@ -60,7 +57,7 @@ async def register(db: AsyncSession, address: str, *, key: str | None = None) ->
 # ---- creating
 
 
-async def test_a_model_is_created_in_the_name_of_its_creator(client, login, registry) -> None:
+async def test_a_model_is_created_in_the_name_of_its_creator(client, login) -> None:
     login("u1", "Ada")
     model = await create(
         client,
@@ -85,13 +82,6 @@ async def test_a_model_is_created_in_the_name_of_its_creator(client, login, regi
     assert (model["visibility"], model["downloads"], model["likes"], model["liked"]) == ("public", 0, 0, False)
     assert (model["version"], model["size_bytes"], model["can_edit"], model["card"]) == (0, 0, True, "# Sentiment")
     assert (model["created_by"], model["created_by_username"]) == ("u1", "Ada")
-    assert registry.calls == []  # MLflow is not needed to make a model
-
-
-async def test_a_model_can_be_created_while_mlflow_is_down(client, login, registry) -> None:
-    login()
-    registry.down = True
-    await create(client)
 
 
 async def test_the_same_name_is_refused_for_the_same_person_only(client, login) -> None:
@@ -120,7 +110,7 @@ async def test_nothing_is_created_without_a_login(client) -> None:
         {"name": "x", "tasks": ["ner"], "inputs": ["smell"]},
         {"name": "Has Capitals", "tasks": ["ner"], "inputs": ["text"]},
         {"name": "a/b", "tasks": ["ner"], "inputs": ["text"]},
-        {"name": "a~b", "tasks": ["ner"], "inputs": ["text"]},  # `~` is what separates the address in MLflow
+        {"name": "a~b", "tasks": ["ner"], "inputs": ["text"]},
         {"name": "x" * 101, "tasks": ["ner"], "inputs": ["text"]},
         {"name": "x", "tasks": ["ner"], "inputs": ["text"], "visibility": "secret"},
         {"name": "x", "tasks": ["ner"], "inputs": ["text"], "parameters": -1},
@@ -296,36 +286,20 @@ async def test_what_cannot_be_changed_is_refused(client, login, body: dict) -> N
 # ---- deleting
 
 
-async def test_the_creator_deletes_a_model(client, login, registry) -> None:
+async def test_the_creator_deletes_a_model(client, login) -> None:
     login()
     await create(client)
     assert (await client.delete(f"{MODELS}/ada/sentiment-fr")).status_code == 204
     assert (await client.get(f"{MODELS}/ada/sentiment-fr")).status_code == 404
-    assert registry.calls == []  # MLflow never knew it
 
 
-async def test_deleting_a_model_deletes_it_in_mlflow_and_its_files(client, login, db, registry, store) -> None:
+async def test_deleting_a_model_deletes_its_files(client, login, db, store) -> None:
     login()
     await create(client)
     await register(db, "ada/sentiment-fr", key="models/ab/abc")
     await store.put("models/ab/abc", b"abc", "application/octet-stream")
-    await registry.create_model("ada~sentiment-fr")
     assert (await client.delete(f"{MODELS}/ada/sentiment-fr")).status_code == 204
-    assert "ada~sentiment-fr" not in registry.models
     assert await store.get("models/ab/abc") is None
-
-
-async def test_nothing_is_deleted_while_mlflow_does_not_answer(client, login, db, registry, store: MemoryStore) -> None:
-    login()
-    await create(client)
-    await register(db, "ada/sentiment-fr", key="models/ab/abc")
-    await store.put("models/ab/abc", b"abc", "application/octet-stream")
-    registry.down = True
-    assert (await client.delete(f"{MODELS}/ada/sentiment-fr")).status_code == 503
-    assert (await client.get(f"{MODELS}/ada/sentiment-fr")).status_code == 200
-    assert await store.get("models/ab/abc") is not None
-    registry.down = False  # and it can be done again
-    assert (await client.delete(f"{MODELS}/ada/sentiment-fr")).status_code == 204
 
 
 async def test_a_deleted_model_takes_its_members_and_likes_with_it(client, login, db) -> None:
@@ -456,61 +430,3 @@ async def test_the_list_is_sorted(client, login) -> None:
     page = (await client.get(MODELS, params={"sort": "updated"})).json()
     assert page["items"][0]["name"] == "second"
     assert (await client.get(MODELS, params={"sort": "random"})).status_code == 422
-
-
-# ---- the link to MLflow
-
-
-@pytest.fixture
-def public_mlflow(monkeypatch: pytest.MonkeyPatch) -> str:
-    monkeypatch.setattr(settings, "MLFLOW_PUBLIC_URL", "https://mlflow.example.org")
-    monkeypatch.setattr(settings, "MLFLOW_TRACKING_URI", "http://mlflow:5000")
-    return "https://mlflow.example.org"
-
-
-async def test_the_people_who_can_edit_get_the_link_to_mlflow(client, login, db, public_mlflow) -> None:
-    login("u1", "ada")
-    await create(client)
-    await register(db, "ada/sentiment-fr")
-    await share(db, "ada/sentiment-fr", "u2", "maintainer")
-    expected = f"{public_mlflow}/#/models/ada~sentiment-fr"
-    login("u1", "ada")
-    assert (await client.get(f"{MODELS}/ada/sentiment-fr")).json()["mlflow_url"] == expected
-    login("u2", "bob")
-    assert (await client.get(f"{MODELS}/ada/sentiment-fr")).json()["mlflow_url"] == expected
-    login("u9", "root", admin=True)
-    assert (await client.get(f"{MODELS}/ada/sentiment-fr")).json()["mlflow_url"] == expected
-
-
-async def test_the_other_people_do_not_get_the_link_at_all(client, login, db, public_mlflow) -> None:
-    login("u1", "ada")
-    await create(client)
-    await register(db, "ada/sentiment-fr")
-    await share(db, "ada/sentiment-fr", "u2", "reader")
-    for user_id in ("u2", "u3"):  # a reader, a stranger
-        login(user_id, "someone")
-        response = await client.get(f"{MODELS}/ada/sentiment-fr")
-        assert "mlflow_url" not in response.json()  # absent, not null
-        assert "mlflow" not in response.text.lower().replace("ada~sentiment-fr", "")
-        for item in (await client.get(MODELS)).json()["items"]:
-            assert "mlflow_url" not in item
-
-
-async def test_no_link_without_a_public_address_or_before_mlflow_knows_the_model(
-    client, login, db, monkeypatch, public_mlflow
-) -> None:
-    login()
-    await create(client)
-    assert "mlflow_url" not in (await client.get(f"{MODELS}/ada/sentiment-fr")).json()  # no version in MLflow yet
-    await register(db, "ada/sentiment-fr")
-    monkeypatch.setattr(settings, "MLFLOW_PUBLIC_URL", "")
-    assert "mlflow_url" not in (await client.get(f"{MODELS}/ada/sentiment-fr")).json()
-
-
-async def test_the_link_never_holds_the_internal_address(client, login, db, public_mlflow) -> None:
-    login()
-    await create(client)
-    await register(db, "ada/sentiment-fr")
-    response = await client.get(f"{MODELS}/ada/sentiment-fr")
-    assert settings.MLFLOW_TRACKING_URI not in response.text
-    assert "mlflow:5000" not in response.text
