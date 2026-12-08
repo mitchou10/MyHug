@@ -873,6 +873,11 @@ class AnnotationService:
             for i, a in mine.items()
         }
 
+    async def views_of(self, answers: list[Annotation]) -> list[AnswerView]:
+        """The answers as they are read, in the order they were given (for the services next to this one)."""
+        views = await self._views(dict(enumerate(answers)))
+        return [views[i] for i in range(len(answers))]
+
     async def _read(self, actor: Actor, dataset: Dataset, split: str | None, offset: int, limit: int):  # noqa: ANN202
         return await self._reading.rows(
             actor, dataset.owner, dataset.name, split=split, number=None, offset=offset, limit=limit, query=None

@@ -21,6 +21,7 @@ from app.repositories.user_profile import UserProfileRepository
 from app.services.access import FeedbackAccess
 from app.services.access_tokens import AccessTokenService
 from app.services.actor import Actor
+from app.services.annotation_agreement import AnnotationAgreementService
 from app.services.annotation_export import AnnotationExportService
 from app.services.annotations import AnnotationService
 from app.services.attachments import AttachmentService
@@ -34,6 +35,7 @@ from app.services.dataset_versions import DatasetVersionService
 from app.services.datasets import DatasetService
 from app.services.evaluation_processing import EvaluationProcessing
 from app.services.factory import (
+    build_annotation_agreement,
     build_annotation_exports,
     build_annotations,
     build_column_annotations,
@@ -249,6 +251,13 @@ def get_annotation_export_service(db: DB, store: Store) -> AnnotationExportServi
 
 
 AnnotationExportServiceDep = Annotated[AnnotationExportService, Depends(get_annotation_export_service)]
+
+
+def get_annotation_agreement_service(db: DB, store: Store) -> AnnotationAgreementService:
+    return build_annotation_agreement(db, store)
+
+
+AnnotationAgreementServiceDep = Annotated[AnnotationAgreementService, Depends(get_annotation_agreement_service)]
 
 
 def get_column_annotation_service(db: DB, store: Store) -> ColumnAnnotationService:

@@ -1067,6 +1067,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How much the annotators agree
+         * @description Only the people who can edit the dataset. Krippendorff's alpha for labels (one or several) and numbers, the F-measure of paired stretches for segments and entities, and for transcriptions the F-measure counted with what is left of each text after the word error rate. Counted over the rows that more than one annotator answered, on the answers submitted. Nothing is guessed: `value` is null when nothing can be compared.
+         */
+        get: operations["get_agreement_api_tasks__task_id__agreement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/disagreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rows the annotators disagree on, with what they said and what it adds up to
+         * @description Only the people who can edit the dataset. The most divided rows first. `consensus` is the vote of the annotators (ties go to the label listed first in the task), the mean, median and standard deviation of their numbers, or the stretches that more than half of them marked, with the medians of their bounds.
+         */
+        get: operations["list_disagreements_api_tasks__task_id__disagreements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}/export": {
         parameters: {
             query?: never;
@@ -1075,8 +1115,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Export the answers on the images of a task
-         * @description Only the people who can edit the dataset. The server makes the file from the answers it holds: one answer for each image (the first one given, or the one of `annotator`), only the ones submitted on the image as it is now. Coordinates are in pixels where the format asks for it. Formats by task: image_classification `parquet` or `jsonl`; image_caption and image_vqa `jsonl`; image_detection `coco`, `yolo` or `voc`; image_segmentation `coco` or `masks` (PNG, 0 is the background); image_polyline `geojson`; image_keypoints `coco`. The first one is the default. A format of several files comes as a zip.
+         * Export the answers on the images, sounds, videos and series of a task
+         * @description Only the people who can edit the dataset. The server makes the file from the answers it holds: one answer for each image (the first one given, or the one of `annotator`), only the ones submitted on the image as it is now. Coordinates are in pixels where the format asks for it. Formats by task: image_classification `parquet` or `jsonl`; image_caption and image_vqa `jsonl`; image_detection `coco`, `yolo` or `voc`; image_segmentation `coco` or `masks` (PNG, 0 is the background); image_polyline `geojson`; image_keypoints `coco`. Stretches of a sound, a video or a series: audio_segments `csv`, `rttm` or `json`; audio_transcription `vtt`, `srt`, `rttm`, `csv` or `json`; video_segments and timeseries_segments `csv` or `json`. They come in seconds (in places for a series); with `consensus` they are the stretches that more than half of the annotators marked (`iou` says how much two must overlap to be the same one). The first format is the default. A format of several files comes as a zip.
          */
         get: operations["export_task_api_tasks__task_id__export_get"];
         put?: never;
@@ -1480,6 +1520,33 @@ export interface components {
             last_used_at: string | null;
             /** Revoked At */
             revoked_at: string | null;
+        };
+        /**
+         * AgreementOut
+         * @description How much the annotators of a task agree, counted over the rows more than one of them answered.
+         */
+        AgreementOut: {
+            /**
+             * Measure
+             * @enum {string}
+             */
+            measure: "krippendorff_alpha" | "region_f1" | "transcription_f1";
+            /** Value */
+            value: number | null;
+            /** Rows Answered */
+            rows_answered: number;
+            /** Rows Compared */
+            rows_compared: number;
+            /** Rows Disagreeing */
+            rows_disagreeing: number;
+            /** Annotators */
+            annotators: number;
+            /** Mean Row Agreement */
+            mean_row_agreement: number | null;
+            /** Wer */
+            wer: number | null;
+            /** Threshold */
+            threshold: number | null;
         };
         /**
          * AnswerIn
@@ -1918,6 +1985,29 @@ export interface components {
             disagreements: string[];
         };
         /**
+         * ConsensusOut
+         * @description What the answers to a row add up to: the label most of them chose, the mean of their numbers, the stretches most
+         *     of them marked. Only what the kind of the task says is filled in.
+         */
+        ConsensusOut: {
+            /** Answers */
+            answers: number;
+            /** Votes */
+            votes: components["schemas"]["VoteOut"][];
+            /** Label Id */
+            label_id: string | null;
+            /** Labels */
+            labels: string[];
+            /** Mean */
+            mean: number | null;
+            /** Median */
+            median: number | null;
+            /** Std */
+            std: number | null;
+            /** Items */
+            items: components["schemas"]["MergedOut"][];
+        };
+        /**
          * CreatedAccessTokenOut
          * @description The answer to making a token, and the only time `token` is given: it cannot be read again.
          */
@@ -2178,6 +2268,25 @@ export interface components {
              * @description How long you took on the row
              */
             decision_ms?: number | null;
+        };
+        /** DisagreementOut */
+        DisagreementOut: {
+            /** Split */
+            split: string;
+            /** Row Index */
+            row_index: number;
+            /** Agreement */
+            agreement: number;
+            consensus: components["schemas"]["ConsensusOut"];
+            /** Answers */
+            answers: components["schemas"]["ReviewedOut"][];
+        };
+        /** DisagreementsOut */
+        DisagreementsOut: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["DisagreementOut"][];
         };
         /** EmittedOut */
         EmittedOut: {
@@ -2968,6 +3077,24 @@ export interface components {
             created_at: string;
         };
         /**
+         * MergedOut
+         * @description A stretch that more than half of the annotators marked.
+         */
+        MergedOut: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Label Id */
+            label_id: string | null;
+            /** Track */
+            track: number;
+            /** Text */
+            text: string | null;
+            /** Votes */
+            votes: number;
+        };
+        /**
          * MessageOut
          * @description An answer, or a change of status (then `body` is empty and `old_status_id` and `new_status_id` say which).
          */
@@ -3709,6 +3836,12 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** ReviewedOut */
+        ReviewedOut: {
+            /** Annotator */
+            annotator: string;
+            answer: components["schemas"]["AnswerOut"];
+        };
         /** RowOut */
         RowOut: {
             /** Row Index */
@@ -4306,6 +4439,16 @@ export interface components {
             created_at: string;
             /** Columns */
             columns: components["schemas"]["ColumnOut"][];
+        };
+        /** VoteOut */
+        VoteOut: {
+            /**
+             * Label Id
+             * Format: uuid
+             */
+            label_id: string;
+            /** Count */
+            count: number;
         };
         /**
          * WarningOut
@@ -7166,12 +7309,87 @@ export interface operations {
             };
         };
     };
+    get_agreement_api_tasks__task_id__agreement_get: {
+        parameters: {
+            query?: {
+                /** @description Stretches (of a sound, a video, a series or a text): how much two of them must overlap, as the intersection over the union, to be the same one */
+                iou?: number;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_disagreements_api_tasks__task_id__disagreements_get: {
+        parameters: {
+            query?: {
+                /** @description Stretches (of a sound, a video, a series or a text): how much two of them must overlap, as the intersection over the union, to be the same one */
+                iou?: number;
+                split?: string | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisagreementsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_task_api_tasks__task_id__export_get: {
         parameters: {
             query?: {
                 format?: string | null;
                 /** @description Only the answers of this person */
                 annotator?: string | null;
+                /** @description Stretches only: what most of the annotators marked */
+                consensus?: boolean;
+                /** @description Stretches (of a sound, a video, a series or a text): how much two of them must overlap, as the intersection over the union, to be the same one */
+                iou?: number;
             };
             header?: never;
             path: {

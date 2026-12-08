@@ -400,6 +400,33 @@ Conversions au branchement:
 >   (étape 6) et l'avertissement de chevauchement.
 > - Frontend : un formulaire de régions (début, fin, label, piste, texte) à côté du lecteur; la frise (timeline), le
 >   dessin sur la forme d'onde et la courbe d'une série restent à faire.
+>
+> **Réalisé (#96), étape 5 de la section 8, sauf le suivi d'objets (#95).** Ce qui existe, avec les écarts par rapport
+> au texte de la section 5 :
+>
+> - `GET /tasks/{id}/agreement` et `GET /tasks/{id}/disagreements`, réservés à ceux qui peuvent éditer le dataset (ils
+>   montrent ce que chacun a répondu). Calcul à partir des réponses **soumises**; quand le contenu d'une ligne a changé,
+>   seules les réponses données à la version vue par le plus d'annotateurs sont comparées. Rien n'est inventé: `value`
+>   est `null` quand rien ne se compare (un seul annotateur, ou toutes les réponses identiques).
+> - **Coefficient**: α de Krippendorff pour un label (classification, `row_label`, `*_classification`) et pour un
+>   nombre (distance au carré), au lieu du κ de Cohen / Fleiss de la section 5: même valeur pour deux annotateurs qui
+>   ont tout répondu, et il tient quand tous n'ont pas répondu à toutes les lignes. Plusieurs labels: α sur chaque
+>   couple (ligne, label), accord de ligne = indice de Jaccard moyen.
+> - **Passages** (`ner`, segments, transcription): deux passages sont les mêmes quand leur IoU atteint `iou` (0,5 par
+>   défaut); l'accord est une mesure F entre annotateurs pris deux à deux, un couple valant 1 si les labels sont les
+>   mêmes, 0 sinon. Pour une transcription, un couple vaut `1 - WER` si le locuteur est le même, et `wer` donne le taux
+>   moyen. Ce n'est **pas** le DER de la section 5.
+> - **Consensus** d'une ligne: label majoritaire (égalité: le premier de la liste de la tâche), moyenne, médiane et
+>   écart-type (de population) d'un nombre, ou les passages que **plus de la moitié** des annotateurs ont marqués, aux
+>   bornes médianes; le texte retenu d'une transcription est celui le plus proche des autres (WER).
+> - `disagreements`: les lignes où l'accord est inférieur à 1, les plus divisées d'abord, avec les réponses de chacun.
+> - **Exports** (`GET /tasks/{id}/export`): `audio_segments` en `csv`, `rttm` ou `json`; `audio_transcription` en `vtt`,
+>   `srt` (un fichier par son, dans un zip), `rttm`, `csv` ou `json`; `video_segments` et `timeseries_segments` en `csv`
+>   ou `json` (une série en places, pas en dates). `consensus=true` exporte le consensus au lieu de la première réponse
+>   (ou de celle d'`annotator`). Une réponse donnée à un fichier qui a changé depuis n'est pas exportée.
+> - **Pas encore**: MOT et le suivi (#95), l'agrégation des descriptions, des formes des images, des questions-réponses, de
+>   `cell_review` et de `column_schema`, la matrice d'accord entre annotateurs, le DER, l'export de
+>   classification et de descriptions des sons, vidéos et séries, ELAN et TextGrid, et l'interface de revue.
 
 ## 8. Ordre de construction proposé
 

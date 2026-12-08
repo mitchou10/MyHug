@@ -3,20 +3,26 @@ import io
 import re
 import uuid
 import zipfile
+from collections.abc import Hashable
 from dataclasses import dataclass
 
-from app.models import Annotation
+from app.models import Annotation, AnnotationTask, Dataset
 from app.repositories.annotations import AnnotationRepository
-from app.services import image_exports
+from app.services import agreement, image_exports, timed_exports
 from app.services.actor import Actor
-from app.services.annotations import IMAGES, AnnotationService, fingerprint
+from app.services.annotation_agreement import AnnotationAgreementService
+from app.services.annotations import IMAGES, REGIONAL, AnnotationService, fingerprint
 from app.services.dataset_access import EDITORS
 from app.services.errors import InvalidTask, NotAllowed
 from app.services.image_exports import FORMATS, PIXELS, Landmark, Shape, Shot
 from app.services.image_files import ImageFiles
+from app.services.timed_files import TimedFiles
 
 CONTENT_TYPES = {
     "coco": ("json", "application/json"),
+    "csv": ("csv", "text/csv"),
+    "json": ("json", "application/json"),
+    "rttm": ("rttm", "text/plain"),
     "geojson": ("geojson", "application/geo+json"),
     "jsonl": ("jsonl", "application/x-ndjson"),
     "parquet": ("parquet", "application/vnd.apache.parquet"),
@@ -39,23 +45,43 @@ class AnnotationExportService:
     from the answers it holds: one answer for each image (the first one given, or the one of the annotator asked),
     and only the answers that were submitted, to the image as it is now. The people who can edit the dataset export."""
 
-    def __init__(self, tasks: AnnotationService, annotations: AnnotationRepository, images: ImageFiles) -> None:
+    def __init__(
+        self,
+        tasks: AnnotationService,
+        annotations: AnnotationRepository,
+        images: ImageFiles,
+        timed: TimedFiles,
+        agreement: AnnotationAgreementService,
+    ) -> None:
         self._tasks = tasks
         self._annotations = annotations
         self._images = images
+        self._timed = timed
+        self._agreement = agreement
 
     @staticmethod
     def formats(task_type: str) -> tuple[str, ...]:
-        return FORMATS.get(task_type, ())
+        return FORMATS.get(task_type) or timed_exports.FORMATS.get(task_type, ())
 
     async def export(
-        self, actor: Actor, task_id: uuid.UUID, fmt: str | None = None, annotator: str | None = None
+        self,
+        actor: Actor,
+        task_id: uuid.UUID,
+        fmt: str | None = None,
+        annotator: str | None = None,
+        *,
+        consensus: bool = False,
+        threshold: float = agreement.DEFAULT_THRESHOLD,
     ) -> Export:
         task, dataset, role = await self._tasks.load(actor, task_id)
         if role not in EDITORS:
             raise NotAllowed
+        if consensus and (task.type not in REGIONAL or annotator is not None):
+            raise InvalidTask("The consensus is for the stretches of a sound, a video or a series, and of everybody")
+        if task.type in REGIONAL:
+            return await self._regions(task, dataset, fmt, annotator, consensus, threshold)
         if task.type not in IMAGES:
-            raise InvalidTask("Only the tasks on images can be exported for now")
+            raise InvalidTask("Only the tasks on images, sounds, videos and series can be exported for now")
         allowed = self.formats(task.type)
         fmt = fmt or allowed[0]
         if fmt not in allowed:
@@ -118,6 +144,66 @@ class AnnotationExportService:
         )
         base = _slug(task.name)
         if len(files) == 1:
+            ext, content_type = CONTENT_TYPES[fmt]
+            return Export(f"{base}.{ext}", content_type, files[0][1])
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+            for path, data in files:
+                archive.writestr(f"{base}/{path}", data)
+        return Export(f"{base}-{fmt}.zip", "application/zip", out.getvalue())
+
+    async def _regions(
+        self,
+        task: AnnotationTask,
+        dataset: Dataset,
+        fmt: str | None,
+        annotator: str | None,
+        consensus: bool,
+        threshold: float,
+    ) -> Export:
+        """The stretches of the sounds, videos and series: the answer of one annotator for each element (the first one
+        given, or the one of `annotator`), or with `consensus` the stretches that more than half of them marked."""
+        allowed = self.formats(task.type)
+        fmt = fmt or allowed[0]
+        if fmt not in allowed:
+            raise InvalidTask(f"This task is exported as {', '.join(allowed)}")
+        kind = task.type.split("_")[0]
+        _, found = await self._timed.latest(dataset, kind)
+
+        def current(a: Annotation) -> bool:
+            """The element is still the one the answer was given to."""
+            elements = found.get(a.split, [])
+            return 0 <= a.row_index < len(elements) and a.text_sha256 == fingerprint(elements[a.row_index].fingerprint)
+
+        compared = agreement.TRANSCRIPTION if task.type == "audio_transcription" else agreement.REGIONS
+        rows = await self._agreement.answers_of(task, compared, current)
+        labels = await self._annotations.labels(task.id, with_deleted=True)
+        order: dict[Hashable, int] = {label.id: i for i, label in enumerate(labels)}
+        names: dict[Hashable, str] = {
+            label.id: f"{label.name} (deleted)" if label.deleted_at is not None else label.name for label in labels
+        }
+        tracks = list(task.config.get("tracks") or ["Track 1"])
+
+        def segment(item: agreement.Item | agreement.Merged) -> timed_exports.Segment:
+            label = names.get(item.label) if item.label is not None else None
+            track = tracks[item.track] if item.track < len(tracks) else f"Track {item.track + 1}"
+            return timed_exports.Segment(item.start, item.end, label, track, item.text)
+
+        clips = []
+        for (split, row_index), given in sorted(rows.items()):
+            element = found[split][row_index]
+            if consensus:
+                items: tuple = agreement.merge(compared, [g.answer for g in given], threshold, order)
+            else:
+                mine = [g for g in given if annotator is None or g.annotation.annotator_username == annotator]
+                items = mine[0].answer.items if mine else ()
+                if not mine:
+                    continue
+            name = element.series.key if element.series is not None else element.file.path
+            clips.append(timed_exports.Clip(split, row_index, name, [segment(i) for i in items]))
+        files = timed_exports.build(task.type, fmt, clips)
+        base = _slug(task.name)
+        if len(files) == 1 and fmt not in timed_exports.PER_ELEMENT:
             ext, content_type = CONTENT_TYPES[fmt]
             return Export(f"{base}.{ext}", content_type, files[0][1])
         out = io.BytesIO()
