@@ -937,6 +937,7 @@
     "videos": {
       "none": "No video in this dataset yet."
     },
+    "downloadFile": "Download {{path}}",
     "pager": {
       "prev": "Previous page",
       "next": "Next page",

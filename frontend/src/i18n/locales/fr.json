@@ -937,6 +937,7 @@
     "videos": {
       "none": "Aucune vidéo dans ce jeu de données pour le moment."
     },
+    "downloadFile": "Télécharger {{path}}",
     "pager": {
       "prev": "Page précédente",
       "next": "Page suivante",

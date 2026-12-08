@@ -281,6 +281,10 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         return new Reply(200, view(s))
       }
       if (rest === '') return new Reply(200, view(s))
+      if (rest === '/files' && method === 'GET') {
+        // One file for each split: the seeded rows stand for the files of the version.
+        return new Reply(200, splitsOf(s).map((split) => ({ path: `data/${split}`, size_bytes: 1024, sha256: null, content_type: 'text/csv', split, rows: s.rows[split].length, columnar: false })))
+      }
       if (rest === '/rows') {
         const split = pick(s, params.get('split'))
         const limit = Number(params.get('limit') ?? 10)

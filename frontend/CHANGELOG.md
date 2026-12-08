@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.2](https://github.com/mitchou10/MyHug/compare/frontend-v0.42.1...frontend-v0.42.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **datasets:** list the real files of a dataset and make them downloadable ([62b9808](https://github.com/mitchou10/MyHug/commit/62b98083373d08e6fc630447bd49c85f61634d86))
+
 ## [0.42.1](https://github.com/mitchou10/MyHug/compare/frontend-v0.42.0...frontend-v0.42.1) (2026-12-08)
 
 
