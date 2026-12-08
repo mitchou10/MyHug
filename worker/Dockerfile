@@ -23,6 +23,8 @@ CMD ["celery", "-A", "worker.celery_app", "worker", "-Q", "datasets", "--logleve
 # The worker listens to nothing: no port, no HTTP health check. It is run as `worker` (the default) or, for the clock of
 # the safety nets (one only), with the command `celery -A worker.celery_app beat`.
 FROM python:3.13-slim AS runtime
+# The base image is rebuilt now and then: take the security fixes of Debian published since.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # ffmpeg looks into the sounds and the videos and makes their peaks and their light copy.
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 # pip is a build tool: the runtime image never installs anything.

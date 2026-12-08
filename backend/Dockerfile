@@ -24,6 +24,8 @@ EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
 FROM python:3.13-slim AS runtime
+# The base image is rebuilt now and then: take the security fixes of Debian published since.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # pip is a build tool: the runtime image never installs anything.
 RUN python -m pip uninstall -y pip
 RUN useradd --create-home --uid 1000 app
