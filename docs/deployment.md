@@ -30,7 +30,8 @@ Domaines : `APP_DOMAIN` (`/api/*` vers le backend, le reste vers le frontend), `
    - optionnels : `VPS_PORT`, `VPS_PATH` (défaut `myhug`)
 
    Puis la variable de dépôt `DEPLOY_ENABLED=true` : sans elle, aucune release ne déploie.
-6. **Premier utilisateur** : le realm importé ne contient aucun utilisateur. Connectez-vous à `https://<AUTH_DOMAIN>` avec `KEYCLOAK_ADMIN`, créez un utilisateur dans le realm de l'application et donnez-lui le rôle de realm `admin`.
+6. **Connexion GitHub** : sur GitHub, Settings > Developer settings > OAuth Apps > *New OAuth App*. Homepage : `https://<APP_DOMAIN>` ; callback : `https://<AUTH_DOMAIN>/realms/app/broker/github/endpoint`. Copiez le client ID et un client secret dans `GITHUB_CLIENT_ID` et `GITHUB_CLIENT_SECRET` du `.env`. Le realm importé déclare le fournisseur GitHub ; le bouton apparaît sur la page de connexion et le compte est créé à la première connexion.
+7. **Premier administrateur** : le realm importé ne contient aucun utilisateur. Connectez-vous une première fois avec GitHub, puis, dans la console `https://<AUTH_DOMAIN>` (compte `KEYCLOAK_ADMIN`), donnez à cet utilisateur le rôle de realm `admin`.
 
 ## Variante Cloudflare (Tunnel)
 
@@ -53,5 +54,6 @@ Avec `DEPLOY_MODE=cloudflare` dans le `.env`, le serveur **ne publie aucun port*
 
 - Les migrations n'avancent que dans un sens : revenir à une image plus ancienne n'annule pas la base.
 - L'import du realm Keycloak n'a lieu qu'au premier démarrage : modifier ensuite le secret ou les URLs de redirection se fait dans la console d'administration.
+- GitHub ne garantit pas que l'e-mail est vérifié : le fournisseur n'est pas marqué de confiance (`trustEmail` faux), donc un compte GitHub n'est jamais fusionné automatiquement avec un compte existant du même e-mail.
 - La console d'administration Keycloak est atteignable sur `AUTH_DOMAIN` ; limitez-la si besoin (par IP dans le Caddyfile).
 - Pas de sauvegarde automatique : prévoyez un `pg_dump` des bases (application, mlflow, keycloak) et une copie du volume `rustfs-data`.
