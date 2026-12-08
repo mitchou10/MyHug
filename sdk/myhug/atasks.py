@@ -51,6 +51,26 @@ class AsyncTask:
         info = await self._client.json("POST", f"/api/tasks/{self.id}/preannotations", json=body)
         return AsyncRun(self._client, self, RunOut.model_validate(info))
 
+    async def give(
+        self,
+        preannotator: str,
+        *,
+        params: dict[str, Any] | None = None,
+        selection: str = "unannotated",
+        size: int | None = None,
+        seed: int | None = None,
+    ) -> "AsyncRun":
+        """Gives the task to a preannotator that is there (`owner/name`): it takes the rows itself and sends its
+        proposals. `selection`: `unannotated` (default), `all` or `sample` (with `size`, and `seed` to draw the same
+        rows again). Only the people who can edit the dataset; one such run at a time for a task."""
+        body = {
+            "preannotator": preannotator,
+            "params": params or {},
+            "selection": {"mode": selection, "size": size, "seed": seed},
+        }
+        info = await self._client.json("POST", f"/api/tasks/{self.id}/preannotations", json=body)
+        return AsyncRun(self._client, self, RunOut.model_validate(info))
+
     async def stats(self) -> StatsOut:
         return StatsOut.model_validate(await self._client.json("GET", f"/api/tasks/{self.id}/preannotations/stats"))
 

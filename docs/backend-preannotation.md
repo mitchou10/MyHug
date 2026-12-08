@@ -439,6 +439,17 @@ on donne la tâche à un préannotateur enregistré (`preannotator: "owner/name"
   la reprise marchent comme pour le push. `queue` dans la réponse compte les lignes par état.
 - Un run en file refuse l'envoi direct de propositions. Les propositions restent des propositions: jamais des réponses.
 
+## 12quinquies. Le SDK des préannotateurs (issue 141, épopée 144)
+
+Le SDK donne seulement le contrat (`sdk/myhug/preannotator.py`, `_preannotator.py`, `apreannotator.py`) : la classe
+`Preannotator` (`name`, `task_types`, `max_batch`, `params`, `setup`, `predict(task, items)`), les aides qui construisent
+un résultat sans écrire le JSON (`task.label`, `entities`, `value`, `answers`, `cells`, `Failed`), `serve` / `aserve`
+(enregistrement, battements, `claim`, `predict`, `results`, arrêt propre, départ du registre) et `dry_run` pour essayer
+sans serveur. Une ligne qui échoue n'entraîne pas son lot; un `predict` qui lève fait échouer le lot (chaque ligne avec
+la raison) et la boucle continue. Les résultats sont renvoyés avec `retry=True` : les mêmes résultats deux fois ne
+changent rien (140). `task.give(...)` donne une tâche à un préannotateur. Mode d'emploi : `sdk/README.md`.
+Pas encore : les aides pour les images, sons, vidéos et séries, qui viennent avec leurs tâches (#125).
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le

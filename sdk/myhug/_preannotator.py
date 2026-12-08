@@ -1,0 +1,332 @@
+"""What the blocking `serve` and the asyncio `aserve` share: the items to read, the results to give, the helpers that
+build them, and the checks that a result is of the right shape for its task. Nothing here talks to the server."""
+
+import math
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from myhug._models import AppSchemasPreannotationClaimOut, ClaimItemOut
+
+# What a preannotator can answer for now (what the platform takes as a proposal).
+TASK_TYPES = ("classification", "ner", "qa", "row_label", "regression", "cell_review")
+PARAM_TYPES = ("string", "integer", "number", "boolean", "choice")
+PAYLOAD_KEYS = {"label_id", "reason", "value", "spans", "pairs", "cells"}
+MAX_ERROR = 2000
+
+
+class InvalidResult(ValueError):
+    """A result that the platform would not take, with the item it is for."""
+
+
+@dataclass(frozen=True)
+class Item:
+    """A row to do. A task on text gives `text`; a task on a table gives `columns` and `values`, and `row` is both."""
+
+    ref: str
+    text: str | None = None
+    columns: tuple[str, ...] | None = None
+    values: tuple[Any, ...] | None = None
+    split: str = ""
+    row_index: int = 0
+
+    @property
+    def row(self) -> dict[str, Any]:
+        """The cells of a row of a table by the name of their column (empty for a text)."""
+        return dict(zip(self.columns or (), self.values or (), strict=False))
+
+    @classmethod
+    def of(cls, claimed: ClaimItemOut) -> "Item":
+        return cls(
+            ref=claimed.ref,
+            text=claimed.text,
+            columns=tuple(claimed.columns) if claimed.columns is not None else None,
+            values=tuple(claimed.values) if claimed.values is not None else None,
+            split=claimed.split,
+            row_index=claimed.row_index,
+        )
+
+    @classmethod
+    def sample(cls, what: "str | dict[str, Any] | Item", place: int = 0) -> "Item":
+        """An item for a trial: a text, a row (`{"column": value}`), or an item as it is."""
+        if isinstance(what, Item):
+            return what
+        ref = f"trial:{place}"
+        if isinstance(what, str):
+            return cls(ref=ref, text=what, split="trial", row_index=place)
+        return cls(ref=ref, columns=tuple(what), values=tuple(what.values()), split="trial", row_index=place)
+
+
+@dataclass(frozen=True)
+class Result:
+    """What a preannotator says of one item: the `payload` of an answer, how sure it is, or why it could not."""
+
+    payload: dict[str, Any] = field(default_factory=dict)
+    confidence: float | None = None
+    error: str | None = None
+
+    @property
+    def ok(self) -> bool:
+        return self.error is None
+
+
+def Failed(message: str) -> Result:  # noqa: N802 - written like a class: `return Failed("too long")`
+    """This item could not be done. The others of its batch are not affected."""
+    return Result(error=message)
+
+
+class PredictTask:
+    """The task a batch is for: its type, its labels, the parameters of the run, and the helpers that build a result
+    without writing the JSON of an answer by hand. Labels are given by their **name**."""
+
+    def __init__(
+        self,
+        type: str,
+        labels: dict[str, str] | Iterable[str] = (),
+        *,
+        id: str = "",
+        config: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
+    ) -> None:
+        self.type = type
+        self.id = id
+        self.config = config or {}
+        self.params = params or {}
+        # By name: the id of the label. For a trial, an id is made up from the name.
+        self.labels: dict[str, str] = (
+            dict(labels) if isinstance(labels, dict) else {name: f"label:{name}" for name in labels}
+        )
+
+    def __repr__(self) -> str:
+        return f"PredictTask({self.type!r}, labels={list(self.labels)})"
+
+    def _id(self, name: str) -> str:
+        if name not in self.labels:
+            raise ValueError(f"The task has no label {name!r}: its labels are {', '.join(self.labels) or 'none'}")
+        return self.labels[name]
+
+    # ---- the helpers: one per kind of answer
+
+    def label(self, name: str, *, confidence: float | None = None, reason: str | None = None) -> Result:
+        """`classification` and `row_label`: the label of the item."""
+        payload: dict[str, Any] = {"label_id": self._id(name)}
+        if reason:
+            payload["reason"] = reason
+        return Result(payload, confidence)
+
+    def value(self, number: float, *, confidence: float | None = None) -> Result:
+        """`regression`: the number."""
+        return Result({"value": number}, confidence)
+
+    def entities(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
+        """`ner`: passages of the text, by offsets of characters: `(start, end, "label")`,
+        `(start, end, "label", value)` or a dict with `start`, `end`, `label`, and `value`, `reason`. The end is not
+        in the passage, as in a slice."""
+        spans = []
+        for one in found:
+            if isinstance(one, dict):
+                start, end, name = one["start"], one["end"], one["label"]
+                value, reason = one.get("value"), one.get("reason")
+            else:
+                start, end, name, *rest = one
+                value = rest[0] if rest else None
+                reason = None
+            span: dict[str, Any] = {"start": start, "end": end, "label_id": self._id(name)}
+            if value is not None:
+                span["value"] = str(value)
+            if reason:
+                span["reason"] = reason
+            spans.append(span)
+        return Result({"spans": spans}, confidence)
+
+    def answers(self, pairs: Iterable[dict[str, Any]], *, confidence: float | None = None) -> Result:
+        """`qa`: `{"question": …, "answer": …}`, or `"answer_span": (start, end)` for a passage of the text, and
+        `"sources": [(start, end)]`."""
+        out = []
+        for pair in pairs:
+            made: dict[str, Any] = {"question": pair["question"]}
+            if pair.get("answer") is not None:
+                made["answer"] = pair["answer"]
+            if pair.get("answer_span") is not None:
+                made["answer_span"] = _range(pair["answer_span"])
+            if pair.get("sources"):
+                made["sources"] = [_range(s) for s in pair["sources"]]
+            if pair.get("reason"):
+                made["reason"] = pair["reason"]
+            out.append(made)
+        return Result({"pairs": out}, confidence)
+
+    def cells(self, found: Iterable[Sequence[Any]], *, confidence: float | None = None) -> Result:
+        """`cell_review`: `(column, "issue label")` or `(column, "issue label", corrected_value)`."""
+        cells = []
+        for column, issue, *rest in found:
+            cell: dict[str, Any] = {"column": column, "issue_label_id": self._id(issue)}
+            if rest and rest[0] is not None:
+                cell["corrected_value"] = str(rest[0])
+            cells.append(cell)
+        return Result({"cells": cells}, confidence)
+
+
+def _range(span: Sequence[int] | dict[str, int]) -> dict[str, int]:
+    if isinstance(span, dict):
+        return {"start": span["start"], "end": span["end"]}
+    start, end = span
+    return {"start": start, "end": end}
+
+
+@dataclass(frozen=True)
+class Param:
+    """What a person may set when they ask it to work (`task.params` in `predict`, defaults filled in)."""
+
+    name: str
+    type: str = "string"
+    default: str | int | float | bool | None = None
+    min: float | None = None
+    max: float | None = None
+    choices: tuple[str, ...] = ()
+    description: str = ""
+
+    def body(self) -> dict[str, Any]:
+        if self.type not in PARAM_TYPES:
+            raise ValueError(f"The parameter {self.name!r} is of type {self.type!r}: {', '.join(PARAM_TYPES)}")
+        out: dict[str, Any] = {"name": self.name, "type": self.type, "description": self.description}
+        for key in ("default", "min", "max"):
+            if getattr(self, key) is not None:
+                out[key] = getattr(self, key)
+        if self.choices:
+            out["choices"] = list(self.choices)
+        return out
+
+
+# ---- checking a result
+
+
+def check(task: PredictTask, item: Item, result: Result) -> str | None:
+    """Why the platform would not take this result, or None. The same rules as the server, as far as they can be told
+    without the server (the server stays the judge)."""
+    if result.confidence is not None and not (
+        isinstance(result.confidence, int | float) and 0 <= result.confidence <= 1
+    ):
+        return "The confidence is between 0 and 1"
+    payload = result.payload
+    if extra := set(payload) - PAYLOAD_KEYS:
+        return f"A payload has: {', '.join(sorted(PAYLOAD_KEYS))}. Not: {', '.join(sorted(extra))}"
+    known = set(task.labels.values())
+    if task.type in ("classification", "row_label"):
+        if payload.get("label_id") not in known:
+            return "A label of the task is needed: use task.label(name)"
+    elif task.type == "regression":
+        number = payload.get("value")
+        if isinstance(number, bool) or not isinstance(number, int | float) or not math.isfinite(number):
+            return "A number is needed: use task.value(x)"
+    elif task.type == "ner":
+        return _check_spans(payload.get("spans"), known, item)
+    elif task.type == "qa":
+        pairs = payload.get("pairs")
+        if not isinstance(pairs, list) or any(not str(p.get("question", "")).strip() for p in pairs):
+            return "Questions with their answers are needed: use task.answers([...])"
+    elif task.type == "cell_review":
+        cells = payload.get("cells")
+        if not isinstance(cells, list):
+            return "Cells are needed: use task.cells([...])"
+        for cell in cells:
+            if cell.get("issue_label_id") not in known:
+                return "The issue of a cell is a label of the task"
+            if item.columns is not None and cell.get("column") not in item.columns:
+                return f"The row has no column {cell.get('column')!r}"
+    else:
+        return f"A preannotator does not answer {task.type} yet"
+    return None
+
+
+def _check_spans(spans: Any, known: set[str], item: Item) -> str | None:
+    if not isinstance(spans, list):
+        return "Passages are needed: use task.entities([...])"
+    for span in spans:
+        start, end = span.get("start"), span.get("end")
+        if not (isinstance(start, int) and isinstance(end, int) and 0 <= start < end):
+            return f"A passage runs from a start to a later end, got {start!r}-{end!r}"
+        if item.text is not None and end > len(item.text):
+            return f"The passage {start}-{end} ends after the text, which has {len(item.text)} characters"
+        if span.get("label_id") not in known:
+            return "The label of a passage is a label of the task"
+    return None
+
+
+def checked(task: PredictTask, items: Sequence[Item], outputs: Any) -> tuple[list[Result], list[str]]:
+    """What `predict` gave, as one `Result` per item and in order (a dict is a payload), and the problems found.
+    An item whose result is not valid is given as `Failed` with the reason: the others are not touched. Raises
+    `InvalidResult` only when `predict` did not give one result for each item."""
+    if not isinstance(outputs, list | tuple) or len(outputs) != len(items):
+        got = len(outputs) if isinstance(outputs, list | tuple) else type(outputs).__name__
+        raise InvalidResult(f"predict gives one result for each item: {len(items)} items, got {got}")
+    results: list[Result] = []
+    problems: list[str] = []
+    for item, out in zip(items, outputs, strict=True):
+        result = Result(dict(out)) if isinstance(out, dict) else out
+        if not isinstance(result, Result):
+            why = f"a Result is needed (task.label(...), Failed(...)), got {type(out).__name__}"
+        else:
+            why = check(task, item, result) if result.ok else None
+        if why:
+            problems.append(f"{item.ref}: {why}")
+            result = Failed(f"The result is not valid: {why}")
+        results.append(result)
+    return results, problems
+
+
+# ---- what the server gives and takes
+
+
+@dataclass(frozen=True)
+class Batch:
+    lease: str
+    task: PredictTask
+    items: list[Item]
+
+
+def parse_claim(raw: Any) -> Batch | None:
+    """The batch of a `claim`, or None when there is no work."""
+    claim = AppSchemasPreannotationClaimOut.model_validate(raw)
+    if claim.lease is None or claim.task is None or not claim.items:
+        return None
+    labels = {label.name: str(label.id) for label in claim.labels}
+    task = PredictTask(claim.task.type, labels, id=str(claim.task.id), config=claim.task.config, params=claim.params)
+    return Batch(str(claim.lease), task, [Item.of(i) for i in claim.items])
+
+
+def results_body(lease: str, items: Sequence[Item], results: Sequence[Result]) -> dict[str, Any]:
+    """The body of `results`: a proposal for each item that was done, a failure for each one that could not be."""
+    proposals: list[dict[str, Any]] = []
+    failures: list[dict[str, Any]] = []
+    for item, result in zip(items, results, strict=True):
+        if result.ok:
+            proposal: dict[str, Any] = {"split": item.split, "row_index": item.row_index, "payload": result.payload}
+            if result.confidence is not None:
+                proposal["confidence"] = result.confidence
+            proposals.append(proposal)
+        else:
+            message = (result.error or "")[:MAX_ERROR]
+            failures.append({"split": item.split, "row_index": item.row_index, "message": message})
+    return {"lease": lease, "proposals": proposals, "failures": failures}
+
+
+def failing(items: Sequence[Item], error: BaseException | str) -> list[Result]:
+    """Every item of a batch failed for the same reason (`predict` raised, or gave what cannot be used)."""
+    why = error if isinstance(error, str) else f"{type(error).__name__}: {error}"
+    return [Failed(why[:MAX_ERROR]) for _ in items]
+
+
+@dataclass
+class Served:
+    """What `serve` did before it stopped."""
+
+    batches: int = 0
+    proposals: int = 0
+    failures: int = 0
+    lost: int = 0  # batches whose results the server no longer wanted (the lease ended)
+
+    def add(self, results: Sequence[Result]) -> None:
+        self.batches += 1
+        self.proposals += sum(r.ok for r in results)
+        self.failures += sum(not r.ok for r in results)

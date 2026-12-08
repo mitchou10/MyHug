@@ -161,6 +161,70 @@ task.stats().models  # by version: decided, accepted, edited, rejected, score, m
 - `task.stats()` tells how each **version** of a model fared: kept as it was, corrected (`mean_edit_score`: how much was
   redone, 0 to 1), rejected. An annotator sees only their own decisions (`mine_only`).
 
+## Writing a preannotator
+
+A **preannotator** is a program that registers itself, says what it can do, and takes the work: nothing has to reach
+your machine. The SDK gives only the contract; you write the model.
+
+```python
+from myhug import Failed, Param, Preannotator, serve
+
+class Mood(Preannotator):
+    name = "ada/mood"                      # `owner/name`: the owner is the person who runs it
+    version = "1.0"
+    task_types = ("classification",)       # classification, ner, qa, row_label, regression, cell_review
+    max_batch = 50                         # the most items it takes at once
+    params = (Param("margin", "number", default=0.0, min=0, max=1),)  # what a person may set
+
+    def setup(self) -> None:               # once, before it registers: load the model here
+        self.model = load_model()
+
+    def predict(self, task, items):        # one result for each item, in the same order
+        out = []
+        for item in items:                 # item.ref, item.text, or item.row (the cells by column name)
+            if not item.text:
+                out.append(Failed("The text is empty"))   # this item only: the others are kept
+            else:
+                out.append(task.label(self.model(item.text), confidence=0.9))
+        return out
+
+serve(Mood())   # or: await aserve(Mood(), AsyncClient())
+```
+
+- **What `serve` does**: registers (what it says replaces what it said), sends a heartbeat every 30 s even while
+  `predict` works, takes a batch, calls `predict`, sends the results, asks again (waiting `poll_every` when there is
+  nothing to do), waits for a server that is busy, and on SIGINT or SIGTERM finishes its batch and leaves the registry.
+  A batch whose lease ended is dropped (the rows went elsewhere). It returns what it did (`Served`). Without a client it
+  reads `MYHUG_URL` and `MYHUG_TOKEN`.
+- **The results**, built from the task so that you never write the JSON of an answer. Labels are given by **name**.
+
+  | `task.type` | helper |
+  |---|---|
+  | `classification`, `row_label` | `task.label("pos", confidence=0.9, reason=None)` |
+  | `regression` | `task.value(4.5)` |
+  | `ner` | `task.entities([(start, end, "label"), (start, end, "label", value)])` (offsets of characters, the end excluded) |
+  | `qa` | `task.answers([{"question": …, "answer": …}])`, or `"answer_span": (start, end)`, `"sources": [(start, end)]` |
+  | `cell_review` | `task.cells([(column, "issue label"), (column, "issue label", corrected_value)])` |
+
+  An item that cannot be done is `Failed("why")`. `predict` may also be `async def` (with `aserve`, a plain function is
+  run in a thread). `task.params` holds the parameters of the run, defaults filled in; `task.type`, `task.labels`
+  and `task.config` say what the task is.
+- **What fails, and what does not**: an item whose result is not valid for the task fails, alone. If `predict` raises
+  or does not give one result for each item, the batch fails (each item with the reason) and `serve` goes on. A wrong
+  token stops it.
+- **Try it without the server**: `dry_run` calls `predict` on texts or rows and checks the results as the platform will.
+  It raises `InvalidResult` telling every problem.
+
+  ```python
+  mood = Mood()
+  mood.dry_run(mood.task("classification", ["pos", "neg"]), ["a great film", "dull"])
+  mood.dry_run(mood.task("cell_review", ["outlier"]), [{"price": 5, "qty": 500}])  # a row: {"column": value}
+  ```
+- **Give it work**: `task.give("ada/mood", params={"margin": 0.2}, selection="sample", size=100, seed=7)` (selections:
+  `unannotated`, the default, `all`, `sample`). The proposals appear in the annotation space like any other.
+- Working examples in [`examples/`](examples): `classify_text.py`, `find_entities.py`, `review_cells.py`. Images,
+  sounds and videos come with their own tasks (#125); `task_types` will grow with them.
+
 ## What the core does
 
 - **Errors are exceptions** (`myhug.errors`): `AuthenticationError`, `PermissionDenied`, `NotFound`, `Conflict`,
