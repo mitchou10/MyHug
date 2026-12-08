@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.1](https://github.com/mitchou10/MyHug/compare/sdk-v0.32.0...sdk-v0.32.1) (2026-12-08)
+
+
+### Code Refactoring
+
+* **models:** remove MLflow, the platform keeps its models itself ([5eaf687](https://github.com/mitchou10/MyHug/commit/5eaf687f9821e1bd5710a1961692e836165f355d)), closes [#196](https://github.com/mitchou10/MyHug/issues/196)
+
 ## [0.32.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.31.0...sdk-v0.32.0) (2026-12-08)
 
 

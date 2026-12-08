@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.41.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.40.0...frontend-v0.41.0) (2026-12-08)
+
+
+### Features
+
+* **frontend:** write the landing page about MyHug ([8bc9f1b](https://github.com/mitchou10/MyHug/commit/8bc9f1b2363a2ea49f78d362ccc7bdaf731934b7))
+
+
+### Code Refactoring
+
+* **models:** remove MLflow, the platform keeps its models itself ([5eaf687](https://github.com/mitchou10/MyHug/commit/5eaf687f9821e1bd5710a1961692e836165f355d)), closes [#196](https://github.com/mitchou10/MyHug/issues/196)
+
 ## [0.40.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.39.0...frontend-v0.40.0) (2026-12-08)
 
 

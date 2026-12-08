@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.59.0](https://github.com/mitchou10/MyHug/compare/v0.58.0...v0.59.0) (2026-12-08)
+
+
+### Features
+
+* **frontend:** write the landing page about MyHug ([8bc9f1b](https://github.com/mitchou10/MyHug/commit/8bc9f1b2363a2ea49f78d362ccc7bdaf731934b7))
+
+
+### Bug Fixes
+
+* **deploy:** ignore whitespace around the version to deploy ([5da6c2e](https://github.com/mitchou10/MyHug/commit/5da6c2e644bc5ffd91450db4e0dcf6c00e74e878))
+* **release:** no component on the root package, so a release of it alone is tagged ([a9bc6ad](https://github.com/mitchou10/MyHug/commit/a9bc6ad882d05e1ce0cfa0ba9174662423d0b9e4))
+
+
+### Code Refactoring
+
+* **models:** remove MLflow, the platform keeps its models itself ([5eaf687](https://github.com/mitchou10/MyHug/commit/5eaf687f9821e1bd5710a1961692e836165f355d)), closes [#196](https://github.com/mitchou10/MyHug/issues/196)
+
 ## [0.58.0](https://github.com/mitchou10/MyHug/compare/v0.57.0...v0.58.0) (2026-12-08)
 
 
