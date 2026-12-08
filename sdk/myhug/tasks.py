@@ -110,6 +110,26 @@ class Task:
         info = self._client.json("POST", f"/api/tasks/{self.id}/preannotations", json=body)
         return Run(self._client, self, RunOut.model_validate(info))
 
+    def give(
+        self,
+        preannotator: str,
+        *,
+        params: dict[str, Any] | None = None,
+        selection: str = "unannotated",
+        size: int | None = None,
+        seed: int | None = None,
+    ) -> "Run":
+        """Gives the task to a preannotator that is there (`owner/name`): it takes the rows itself and sends its
+        proposals. `selection`: `unannotated` (default), `all` or `sample` (with `size`, and `seed` to draw the same
+        rows again). Only the people who can edit the dataset; one such run at a time for a task."""
+        body = {
+            "preannotator": preannotator,
+            "params": params or {},
+            "selection": {"mode": selection, "size": size, "seed": seed},
+        }
+        info = self._client.json("POST", f"/api/tasks/{self.id}/preannotations", json=body)
+        return Run(self._client, self, RunOut.model_validate(info))
+
     def stats(self) -> StatsOut:
         """What people decided of each version of a model: kept as it was, corrected (and by how much), rejected."""
         return StatsOut.model_validate(self._client.json("GET", f"/api/tasks/{self.id}/preannotations/stats"))

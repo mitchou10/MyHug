@@ -9,6 +9,7 @@ import httpx2
 
 NOW = "2026-12-07T10:00:00Z"
 ROUTE = re.compile(r"^/api/(tasks|preannotations|datasets)/(.+)$")
+PREANNOTATOR = re.compile(r"^/api/preannotators/([^/]+)/([^/]+)(?:/(heartbeat|claim|results))?$")
 
 
 class FakeAnnotation:
@@ -19,6 +20,14 @@ class FakeAnnotation:
         self.batches: list[int] = []  # the size of each batch received
         self.decided: dict[tuple[str, int], str] = {}  # (run id, row) -> a decision was made: the row no longer changes
         self.stats: list[dict[str, Any]] = []
+        # The preannotators: what they said, how many times they said they were there, and the work they are given
+        self.registry: dict[str, dict[str, Any]] = {}
+        self.heartbeats = 0
+        self.work: list[dict[str, Any]] = []  # rows still to give (`split`, `row_index`, `text`)
+        self.work_task: dict[str, Any] | None = None
+        self.leases: dict[str, list[dict[str, Any]]] = {}
+        self.results: list[dict[str, Any]] = []  # the bodies received by `results`
+        self.params: dict[str, Any] = {}
 
     def add_task(
         self, dataset: str = "ada/reviews", name: str = "Sentiment", labels: tuple[str, ...] = ("pos", "neg")
@@ -51,11 +60,76 @@ class FakeAnnotation:
         self.tasks[task["id"]] = task
         return task
 
+    def give(self, task: dict, texts: list[str], split: str = "train") -> None:
+        """Rows of a task for the preannotator to take, in order."""
+        self.work_task = task
+        self.work += [{"split": split, "row_index": n, "text": text} for n, text in enumerate(texts)]
+
+    def preannotator(self, request: httpx2.Request, body: Any, found: re.Match[str]) -> httpx2.Response:
+        owner, name, what = found.groups()
+        address, method = f"{owner}/{name}", request.method
+        known = self.registry.get(address)
+        if what is None and method == "PUT":
+            self.registry[address] = {"body": body, "left": False}
+            return httpx2.Response(200, json={"owner": owner, "name": name, **body})
+        if known is None:
+            return httpx2.Response(404, json={"detail": "This preannotator does not exist"})
+        if what is None and method == "DELETE":
+            known["left"] = True
+            return httpx2.Response(204)
+        if known["left"]:
+            return httpx2.Response(409, json={"detail": "This preannotator left: register it again"})
+        if what == "heartbeat":
+            self.heartbeats += 1
+            return httpx2.Response(200, json={"owner": owner, "name": name})
+        if what == "claim":
+            size = min(known["body"].get("max_batch", 100), body.get("limit") or 2000)
+            taken, self.work = self.work[:size], self.work[size:]
+            if not taken or self.work_task is None:
+                empty = {"lease": None, "run_id": None, "expires_at": None, "task": None}
+                return httpx2.Response(200, json={**empty, "labels": [], "params": {}, "items": []})
+            lease = str(uuid.uuid4())
+            self.leases[lease] = taken
+            task = self.work_task
+            return httpx2.Response(
+                200,
+                json={
+                    "lease": lease,
+                    "run_id": str(uuid.uuid4()),
+                    "expires_at": NOW,
+                    "task": {"id": task["id"], "type": task["type"], "config": task["config"]},
+                    "labels": task["labels"],
+                    "params": self.params,
+                    "items": [
+                        {
+                            "split": r["split"],
+                            "row_index": r["row_index"],
+                            "ref": f"{r['split']}:{r['row_index']}",
+                            "text": r["text"],
+                            "columns": None,
+                            "values": None,
+                        }
+                        for r in taken
+                    ],
+                },
+            )
+        if what == "results":
+            if body["lease"] not in self.leases:
+                return httpx2.Response(409, json={"detail": "This lease ended"})
+            self.results.append(body)
+            kept, failed = len(body["proposals"]), len(body["failures"])
+            return httpx2.Response(
+                200, json={"kept": kept, "skipped": 0, "rejected": [], "failed": failed, "run_status": "running"}
+            )
+        return httpx2.Response(404, json={"detail": "Not found"})
+
     def view(self, run: dict) -> dict:
         mine = self.proposals.get(run["id"], {})
         return {**run, "proposals": len(mine), "active": len(mine)}
 
     def handle(self, request: httpx2.Request, body: Any) -> httpx2.Response | None:
+        if listed := PREANNOTATOR.match(request.url.path):
+            return self.preannotator(request, body, listed)
         found = ROUTE.match(request.url.path)
         if not found:
             return None
@@ -84,10 +158,12 @@ class FakeAnnotation:
                     "id": str(uuid.uuid4()),
                     "task_id": task["id"],
                     "status": "running",
-                    "model": body["model"],
-                    "version": body["version"],
-                    "expected": body["expected"],
+                    "model": body.get("model") or body["preannotator"].split("/")[1],
+                    "version": body.get("version", ""),
+                    "expected": body.get("expected"),
                     "params": body["params"],
+                    "preannotator": body.get("preannotator"),
+                    "selection": body.get("selection"),
                     "started_by_username": "ada",
                     "created_at": NOW,
                     "updated_at": NOW,

@@ -130,3 +130,11 @@ async def test_somebody_who_cannot_edit_cannot_open_a_run(driver, platform) -> N
     raw["can_edit"] = False
     with pytest.raises(errors.PermissionDenied):
         await run(driver, task.start_run, "m")
+
+
+async def test_a_task_is_given_to_a_preannotator(driver, platform) -> None:
+    task, _ = await open_task(driver, platform)
+    opened = await run(driver, task.give, "ada/mood", params={"margin": 0.2}, selection="sample", size=100, seed=7)
+    assert opened.info.preannotator == "ada/mood" and opened.info.params == {"margin": 0.2}
+    body = platform.annotation.runs[opened.id]
+    assert body["selection"] == {"mode": "sample", "size": 100, "seed": 7}
