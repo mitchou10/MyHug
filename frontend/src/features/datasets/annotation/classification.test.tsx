@@ -82,6 +82,15 @@ it('does not offer to make a task to someone who cannot edit the dataset', async
   expect(screen.getByRole('link', { name: 'Annotate' })).toBeInTheDocument() // but anyone can annotate
 })
 
+it('opens the task from its name as well as from its button, so the card is the way in', async () => {
+  const user = userEvent.setup()
+  await open('/datasets/lab/shared')
+  await user.click(await screen.findByRole('tab', { name: 'Annotation' }))
+  const title = await screen.findByRole('link', { name: 'Quality' })
+  expect(title.getAttribute('href')).toBe(screen.getByRole('link', { name: 'Annotate' }).getAttribute('href'))
+  expect(title.getAttribute('href')).toMatch(/^\/datasets\/lab\/shared\/annotate\/.+/)
+})
+
 it('makes a task with its labels, in the column of the text', async () => {
   const user = userEvent.setup()
   const backend = await open('/datasets/bob/reviews', [])
