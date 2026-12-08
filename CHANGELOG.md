@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.60.2](https://github.com/mitchou10/MyHug/compare/v0.60.1...v0.60.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **datasets:** list the real files of a dataset and make them downloadable ([62b9808](https://github.com/mitchou10/MyHug/commit/62b98083373d08e6fc630447bd49c85f61634d86))
+
 ## [0.60.1](https://github.com/mitchou10/MyHug/compare/v0.60.0...v0.60.1) (2026-12-08)
 
 
