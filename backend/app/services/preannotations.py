@@ -29,11 +29,13 @@ from app.services.annotations import (
     AnswerView,
     CellInput,
     ColumnInput,
+    KeyframeInput,
     KeypointInput,
     ObjectInput,
     PairInput,
     RegionInput,
     SpanInput,
+    TrackInput,
     modality_of,
 )
 from app.services.dataset_access import EDITORS
@@ -76,6 +78,7 @@ PROPOSABLE = (
     "video_classification",
     "video_caption",
     "video_segments",
+    "video_tracking",
 )
 MAX_BATCH = 2000
 MAX_PARAMS_BYTES = 10_000
@@ -171,6 +174,7 @@ def body_of(payload: dict[str, Any]) -> AnswerBody:
     keypoints = payload.get("keypoints")
     column = payload.get("column")
     regions = payload.get("regions")
+    tracks = payload.get("tracks")
     return AnswerBody(
         label_id=uuid.UUID(payload["label_id"]) if payload.get("label_id") else None,
         reason=payload.get("reason"),
@@ -233,6 +237,21 @@ def body_of(payload: dict[str, Any]) -> AnswerBody:
                 r.get("reason"),
             )
             for r in regions
+        ],
+        tracks=None
+        if tracks is None
+        else [
+            TrackInput(
+                uuid.UUID(t["label_id"]),
+                [
+                    KeyframeInput(
+                        Decimal(k["t"]), (k["box"][0], k["box"][1], k["box"][2], k["box"][3]), bool(k.get("outside"))
+                    )
+                    for k in t["keyframes"]
+                ],
+                t.get("reason"),
+            )
+            for t in tracks
         ],
     )
 
@@ -487,6 +506,7 @@ class PreannotationService:
             "keypoints": body.keypoints is not None,
             "column": body.column is not None,
             "regions": body.regions is not None,
+            "tracks": body.tracks is not None,
         }
         wanted = {
             "classification": "label_id",
@@ -510,6 +530,7 @@ class PreannotationService:
             "video_classification": "labels" if task.config.get("multiple") else "label_id",
             "video_caption": "captions",
             "video_segments": "regions",
+            "video_tracking": "tracks",
         }[task.type]
         if [k for k, v in used.items() if v] != [wanted]:
             raise InvalidRun(f"A proposal for this task holds {wanted} and nothing else")
@@ -550,6 +571,11 @@ class PreannotationService:
                     raise InvalidRun(
                         "A proposal holds regions that say something: a label, or a text for a transcription"
                     )
+            if body.tracks is not None:
+                # The length of the video is read when a person validates it: here, the rest of the rules.
+                if not body.tracks:
+                    raise InvalidRun("A proposal follows at least one object")
+                AnnotationService._object_tracks(body.tracks, labels, None)  # noqa: SLF001
         except (InvalidTask, LabelNotFound) as error:
             raise InvalidRun(str(error)) from error
         if body.column is not None:

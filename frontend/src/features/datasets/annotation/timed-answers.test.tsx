@@ -171,3 +171,19 @@ it('starts from the stretches a model proposed, and says whether they were corre
   await user.click(screen.getByRole('button', { name: /Submit/ }))
   await waitFor(() => expect(segments.answers.get('train/0')).toMatchObject({ origin: 'model_edited', proposal_id: proposal.id, regions: [{ start: 0.5, end: 2 }] }))
 })
+
+it('starts from the tracks a model proposed, and says whether they were corrected', async () => {
+  const user = userEvent.setup()
+  const TRACKING: SeedTask = { dataset: 'bob/clips', name: 'Follow', type: 'video_tracking', labels: ['cup'], createdBy: 'bob' }
+  const b = await open('/datasets/bob/clips', [CLIPS], [TRACKING])
+  const follow = b.task('Follow')
+  const [cup] = follow.wire.labels
+  const proposal = b.datasets.addProposal(b.datasets.addRun(follow.wire.id, { model: 'acme/tracker', version: '1' }).id, 'train', 0, { tracks: [{ label_id: cup.id, keyframes: [{ t: 0, box: [0.1, 0.1, 0.4, 0.4], outside: false }, { t: 1, box: [0.5, 0.5, 0.9, 0.9], outside: false }] }] }, 0.8)
+  b.router.navigate(`/datasets/bob/clips/annotate/${follow.wire.id}`)
+  expect(await screen.findByText(/acme\/tracker/)).toBeInTheDocument()
+  expect(await screen.findByLabelText('x2 1.2')).toHaveValue('0.9') // the form starts from the proposal
+  await user.clear(screen.getByLabelText('x2 1.2'))
+  await user.type(screen.getByLabelText('x2 1.2'), '0.8')
+  await user.click(screen.getByRole('button', { name: /Submit/ }))
+  await waitFor(() => expect(follow.answers.get('train/0')).toMatchObject({ origin: 'model_edited', proposal_id: proposal.id }))
+})

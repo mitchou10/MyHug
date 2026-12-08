@@ -120,6 +120,7 @@ const canon = (p: Payload) => JSON.stringify({
   labels: [...(p.labels ?? [])].sort(), captions: (p.captions ?? []).map((c) => c.trim()),
   objects: (p.objects ?? []).map((o) => [o.label_id, o.points.map(([x, y]) => [Math.round(x * 1e6), Math.round(y * 1e6)])]).sort(),
   keypoints: (p.keypoints ?? []).map((k) => [k.instance, k.label_id, Math.round(k.x * 1e6), Math.round(k.y * 1e6), !!k.occluded]).sort(),
+  tracks: (p.tracks ?? []).map((x) => [x.label_id, x.keyframes.map((k) => [Number(k.t), k.box, !!k.outside])]),
   regions: (p.regions ?? []).map((r) => [Number(r.start), Number(r.end), r.track ?? 0, [...(r.label_ids ?? [])].sort(), (r.text ?? '').trim()]).sort(),
 })
 
@@ -725,7 +726,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (data.proposal_id && !linked) return fail(404, 'This proposal does not exist')
       if (linked && decidedBy(task, linked) && answer.status === 'submitted') return fail(409, 'You already decided on this proposal: a decision does not change')
       if (linked) {
-        const same = canon(linked.payload) === canon({ label_id: data.label_id, value: data.value, spans: data.spans, pairs: data.pairs, cells: data.cells, labels: data.labels, captions: data.captions, objects: data.objects, keypoints: data.keypoints, regions: data.regions })
+        const same = canon(linked.payload) === canon({ label_id: data.label_id, value: data.value, spans: data.spans, pairs: data.pairs, cells: data.cells, labels: data.labels, captions: data.captions, objects: data.objects, keypoints: data.keypoints, regions: data.regions, tracks: data.tracks })
         answer.origin = same ? 'model_accepted' : 'model_edited'
         answer.proposal_id = linked.id
         if (answer.status === 'submitted') decide(task, linked, same ? 'accepted' : 'edited', same ? 0 : 1, data.decision_ms ?? null)

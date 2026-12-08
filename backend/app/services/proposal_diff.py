@@ -44,6 +44,18 @@ def payload_of(body: Any) -> dict[str, Any]:
             }
             for r in body.regions
         ]
+    if body.tracks is not None:
+        out["tracks"] = [
+            {
+                "label_id": str(t.label_id),
+                "keyframes": [
+                    {"t": str(k.t), "box": list(k.box), "outside": k.outside}
+                    for k in sorted(t.keyframes, key=lambda k: k.t)
+                ],
+                "reason": t.reason,
+            }
+            for t in body.tracks
+        ]
     if body.column is not None:
         c = body.column
         out["column"] = {
@@ -109,6 +121,14 @@ def _keypoint(item: dict[str, Any]) -> tuple[int, str, float, float, bool]:
     return item["instance"], item["label_id"], round(item["x"], 6), round(item["y"], 6), bool(item.get("occluded"))
 
 
+def _track(item: dict[str, Any]) -> tuple[str, tuple[tuple[float, tuple[float, ...], bool], ...]]:
+    frames = sorted(
+        (round(float(k["t"]), 4), tuple(round(float(v), 6) for v in k["box"]), bool(k.get("outside")))
+        for k in item["keyframes"]
+    )
+    return item["label_id"], tuple(frames)
+
+
 def _region(item: dict[str, Any]) -> tuple[int, float, float, tuple[str, ...], str]:
     return (
         item.get("track") or 0,
@@ -150,6 +170,7 @@ def canonical(payload: dict[str, Any]) -> dict[str, Any]:
         "keypoints": sorted(_keypoint(k) for k in payload.get("keypoints") or []),
         "column": _column(payload.get("column")),
         "regions": sorted(_region(r) for r in payload.get("regions") or []),
+        "tracks": sorted(_track(t) for t in payload.get("tracks") or []),
     }
 
 
@@ -365,6 +386,68 @@ def _regions_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]],
     return 1 - 2 * precision * recall / (precision + recall)
 
 
+def _box_at(frames: list[dict[str, Any]], t: float) -> tuple[float, ...] | None:
+    """Where the object is at `t`: held from its first keyframe, moved in a straight line between two keyframes where
+    it is seen, hidden from a keyframe that says `outside`, and before the first one."""
+    before = [f for f in frames if float(f["t"]) <= t]
+    if not before:
+        return None
+    last = before[-1]
+    if last.get("outside"):
+        return None
+    after = [f for f in frames if float(f["t"]) > t]
+    if not after or after[0].get("outside"):
+        return tuple(float(v) for v in last["box"])
+    span = float(after[0]["t"]) - float(last["t"])
+    k = (t - float(last["t"])) / span if span else 0.0
+    return tuple(float(a) + (float(b) - float(a)) * k for a, b in zip(last["box"], after[0]["box"], strict=True))
+
+
+def _box_overlap(a: tuple[float, ...], b: tuple[float, ...]) -> float:
+    w = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    h = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = w * h
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union else 0.0
+
+
+def _track_closeness(p: dict[str, Any], g: dict[str, Any]) -> float:
+    """How alike two tracks are: the mean overlap of their boxes at the times of the keyframes of both (an object
+    seen by one and hidden for the other counts for nothing)."""
+    pf = sorted(p["keyframes"], key=lambda k: float(k["t"]))
+    gf = sorted(g["keyframes"], key=lambda k: float(k["t"]))
+    times = sorted({float(k["t"]) for k in (*pf, *gf)})
+    total = 0.0
+    for t in times:
+        a, b = _box_at(pf, t), _box_at(gf, t)
+        total += 1.0 if a is None and b is None else 0.0 if a is None or b is None else _box_overlap(a, b)
+    return total / len(times) if times else 0.0
+
+
+def _tracks_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]]) -> float:
+    """1 - F-measure of the tracks, a track matching one of the same label whose boxes overlap it by half or more
+    through the video."""
+    if not proposed and not given:
+        return 0.0
+    free = list(given)
+    hits = 0
+    for p in proposed:
+        best, best_score = None, 0.5 - 1e-9
+        for g in free:
+            if g["label_id"] != p["label_id"]:
+                continue
+            value = _track_closeness(p, g)
+            if value > best_score:
+                best, best_score = g, value
+        if best is not None:
+            free.remove(best)
+            hits += 1
+    if hits == 0:
+        return 1.0
+    precision, recall = hits / len(proposed), hits / len(given)
+    return 1 - 2 * precision * recall / (precision + recall)
+
+
 def _cells_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]]) -> float:
     """The part of the flagged cells that differ (a column flagged by one side only, or flagged otherwise)."""
     before, after = {c["column"]: _cell(c) for c in proposed}, {c["column"]: _cell(c) for c in given}
@@ -401,6 +484,8 @@ def effort(
         score = _regions_effort(
             proposal.get("regions") or [], answer.get("regions") or [], task_type == "audio_transcription"
         )
+    elif task_type == "video_tracking":
+        score = _tracks_effort(proposal.get("tracks") or [], answer.get("tracks") or [])
     elif task_type == "column_schema":
         score = _column_effort(proposal.get("column"), answer.get("column"))
     elif task_type.endswith("_caption"):
