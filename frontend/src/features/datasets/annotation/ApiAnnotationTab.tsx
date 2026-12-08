@@ -31,9 +31,10 @@ function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; o
   const total = progress.data?.total ?? 0
   const mine = progress.data?.mineSubmitted ?? 0
   return (
-    <Card>
+    <Card className="relative transition-colors hover:bg-muted/40">
       <CardHeader>
-        <CardTitle className="flex items-center justify-between gap-2">{task.name}<Badge variant="secondary">{t(`datasets.annotation.tasks.${task.type}.title`)}</Badge></CardTitle>
+        {/* The whole card opens the task (a stretched link): the buttons and links below stay above it. */}
+        <CardTitle className="flex items-center justify-between gap-2"><Link to={`/datasets/${address}/annotate/${task.id}`} className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">{task.name}</Link><Badge variant="secondary">{t(`datasets.annotation.tasks.${task.type}.title`)}</Badge></CardTitle>
         <CardDescription className="flex items-center gap-1"><Users className="size-3" />{t('datasets.annotation.api.by', { user: task.createdByUsername, count: progress.data?.annotators ?? 0 })}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -44,14 +45,14 @@ function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; o
         {task.status === 'closed' && <Badge variant="outline"><Lock className="size-3" />{t('datasets.annotation.api.status.closed')}</Badge>}
         {task.scale && <p className="text-xs text-muted-foreground">{t('datasets.annotation.api.scaleOf', { min: task.scale.min, max: task.scale.max, unit: task.scale.unit ?? '' })}</p>}
         <div className="flex flex-wrap gap-1">{task.labels.map((l) => <Badge key={l.id} variant="outline" title={l.description}>{l.name}</Badge>)}</div>
-        <div className="flex gap-2">
+        <div className="relative z-10 flex gap-2">
           <Button size="sm" className="flex-1" render={<Link to={`/datasets/${address}/annotate/${task.id}`} />}>{t('datasets.annotation.start')}</Button>
           {task.canEdit && <Button size="sm" variant="outline" onClick={onEdit}><Pencil />{t('datasets.annotation.edit')}</Button>}
           {/* A model proposes an answer per row: the tasks answered row by row. */}
           {(!isElement(task.type) || isProposableImage(task.type) || isProposableTimed(task.type)) && task.canAnnotate && <Button size="sm" variant="outline" onClick={() => setPre(true)}><Sparkles />{t('datasets.annotation.pre.button')}</Button>}
         </div>
         {task.canEdit && EXPORTS[task.type] && (
-          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <p className="relative z-10 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             {t('datasets.annotation.export.title')}
             {EXPORTS[task.type]!.map((f) => <a key={f} href={`/api/tasks/${task.id}/export?format=${f}`} download className="font-medium text-foreground underline underline-offset-2">{f}</a>)}
           </p>
