@@ -99,11 +99,13 @@ jobs:
       CHART_PATH: helm
       HELM_REPOS: cnpg=https://cloudnative-pg.github.io/charts,community-charts=https://community-charts.github.io/helm-charts
 
-  # Puts the release on the server of the repository (deploy/, docs/deployment.md). Off until the variable DEPLOY_ENABLED
-  # (Settings > Secrets and variables > Actions > Variables) is `true`; only the stable releases of main are deployed.
+  # Puts the release on the server of the repository (deploy/, docs/deployment.md) as soon as its images are built and
+  # scanned, with the version of the release. On by default; set the variable DEPLOY_ENABLED to `false` (Settings > Secrets
+  # and variables > Actions > Variables) to stop it, as a fork without the secrets of the server must. Only the stable
+  # releases of main are deployed.
   deploy:
     needs: [release, build, scan-images]
-    if: needs.release.outputs.release-created == 'true' && github.ref_name == 'main' && vars.DEPLOY_ENABLED == 'true'
+    if: needs.release.outputs.release-created == 'true' && github.ref_name == 'main' && vars.DEPLOY_ENABLED != 'false'
     uses: ./.github/workflows/deploy.yml
     permissions:
       contents: read

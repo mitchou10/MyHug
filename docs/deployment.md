@@ -28,7 +28,7 @@ Domaines : `APP_DOMAIN` (`/api/*` vers le backend, le reste vers le frontend), `
    - `VPS_HOST_KEY` : résultat de `ssh-keyscan -t ed25519 <host>`, vérifié strictement (pour un port autre que 22, la forme `[host]:port ...`)
    - optionnels : `VPS_PORT`, `VPS_PATH` (défaut `myhug`)
 
-   Puis la variable de dépôt `DEPLOY_ENABLED=true` : sans elle, aucune release ne déploie.
+   Dès lors, chaque release stable de `main` se déploie toute seule, une fois ses images construites et analysées, avec sa version. Pour l'arrêter (un fork sans les secrets du serveur, par exemple), mettez la variable de dépôt `DEPLOY_ENABLED=false` ; un déploiement à la main reste possible (Actions > Deploy).
 6. **Connexion GitHub** : sur GitHub, Settings > Developer settings > OAuth Apps > *New OAuth App*. Homepage : `https://<APP_DOMAIN>` ; callback : `https://<AUTH_DOMAIN>/realms/app/broker/github/endpoint`. Copiez le client ID et un client secret dans `GITHUB_CLIENT_ID` et `GITHUB_CLIENT_SECRET` du `.env`. Le realm importé déclare le fournisseur GitHub ; le bouton apparaît sur la page de connexion et le compte est créé à la première connexion.
 7. **Premier administrateur** : le realm importé ne contient aucun utilisateur. Connectez-vous une première fois avec GitHub, puis, dans la console `https://<AUTH_DOMAIN>` (compte `KEYCLOAK_ADMIN`), donnez à cet utilisateur le rôle de realm `admin`.
 
