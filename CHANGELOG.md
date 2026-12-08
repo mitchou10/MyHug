@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.61.1](https://github.com/mitchou10/MyHug/compare/v0.61.0...v0.61.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **keycloak:** style the GitHub button and the password field like the other controls ([f6bd67f](https://github.com/mitchou10/MyHug/commit/f6bd67fd92667abae00577b7ff6e376444de8ca5))
+
 ## [0.61.0](https://github.com/mitchou10/MyHug/compare/v0.60.2...v0.61.0) (2026-12-08)
 
 
