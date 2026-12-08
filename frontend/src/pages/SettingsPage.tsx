@@ -7,7 +7,7 @@ import { AvatarUploader } from '@/profile/AvatarUploader'
 /** Example of a page of the app: it lives under <AppLayout>, see routes.tsx. */
 export function SettingsPage() {
   const { t } = useTranslation()
-  const { user } = useCurrentUser()
+  const { user, backendVersion } = useCurrentUser()
   if (!user) return null
 
   return (
@@ -23,6 +23,10 @@ export function SettingsPage() {
         <dd>{user.email}</dd>
         <dt className="text-muted-foreground">{t('settings.roles')}</dt>
         <dd>{user.roles.join(', ') || '-'}</dd>
+        <dt className="text-muted-foreground">{t('settings.frontendVersion')}</dt>
+        <dd>{__APP_VERSION__}</dd>
+        <dt className="text-muted-foreground">{t('settings.backendVersion')}</dt>
+        <dd>{backendVersion ?? '-'}</dd>
       </dl>
     </Section>
   )

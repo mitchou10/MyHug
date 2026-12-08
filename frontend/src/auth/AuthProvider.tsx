@@ -14,6 +14,8 @@ interface AuthContextValue {
   user: CurrentUser | null
   /** Changes with every new profile photo, None without one: the photo's URL carries it, so it is never stale. */
   avatarVersion: number | null
+  /** The version of the backend, as it answers in the profile: null until it did. */
+  backendVersion: string | null
   /** Asks the backend again for the profile, after the photo was changed. */
   refreshProfile: () => Promise<void>
   /** False until the first answer of the backend: do not show "signed out" before that. */
@@ -29,13 +31,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [avatarVersion, setAvatarVersion] = useState<number | null>(null)
+  const [backendVersion, setBackendVersion] = useState<string | null>(null)
 
   const refreshProfile = useCallback(async () => {
     try {
       const response = await fetch('/api/me/profile')
       if (!response.ok) return
-      const profile = (await response.json()) as { avatar_version?: number | null }
+      const profile = (await response.json()) as { avatar_version?: number | null; backend_version?: string }
       setAvatarVersion(profile.avatar_version ?? null)
+      setBackendVersion(profile.backend_version ?? null)
     } catch {
       // The photo is a nicety: the app works without it.
     }
@@ -68,12 +72,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { logout_url } = (await response.json()) as { logout_url: string | null }
     setUser(null)
     setAvatarVersion(null)
+    setBackendVersion(null)
     window.location.href = logout_url ?? '/'
   }, [])
 
   const value = useMemo(
-    () => ({ user, loaded, avatarVersion, refreshProfile, login, logout }),
-    [user, loaded, avatarVersion, refreshProfile, login, logout],
+    () => ({ user, loaded, avatarVersion, backendVersion, refreshProfile, login, logout }),
+    [user, loaded, avatarVersion, backendVersion, refreshProfile, login, logout],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

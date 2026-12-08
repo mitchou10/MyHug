@@ -86,7 +86,9 @@
     "title": "Paramètres",
     "name": "Nom",
     "email": "E-mail",
-    "roles": "Rôles"
+    "roles": "Rôles",
+    "frontendVersion": "Version du frontend",
+    "backendVersion": "Version du backend"
   },
   "profile": {
     "change": "Changer la photo",
