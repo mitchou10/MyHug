@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { useSchema } from './api/columns'
 import { useDeleteAnswer, useProgress, usePutAnswer, useTaskRows, type TableView } from './api/tasks'
+import { ReviewControls, useReviewPrefs } from './ReviewControls'
 import type { ApiRow, ApiTask } from './api/types'
 import { CellReviewDialog } from './CellReviewDialog'
 import { color } from './ui'
@@ -86,7 +87,8 @@ export function TableWorkspace({ owner, name, task }: { owner: string; name: str
   const [split, setSplit] = useState<string | null>(null)
   const [page, setPage] = useState(0)
   const [view, setView] = useState<TableView>({ filter: 'all', sort: null, descending: false })
-  const rows = useTaskRows(task.id, split, page * TABLE_PAGE, view, TABLE_PAGE)
+  const [prefs, setPrefs] = useReviewPrefs(task.id)
+  const rows = useTaskRows(task.id, split, page * TABLE_PAGE, { ...view, minConfidence: prefs.minConfidence }, TABLE_PAGE)
   const progress = useProgress(task.id)
   const reviewing = task.type === 'cell_review'
   const schema = useSchema(`${owner}/${name}`, reviewing)
@@ -115,6 +117,7 @@ export function TableWorkspace({ owner, name, task }: { owner: string; name: str
       </div>
       {task.status === 'closed' && <p className="mt-2 text-sm text-muted-foreground">{t('datasets.annotation.api.statusHint.closed')}</p>}
 
+      <ReviewControls task={task} prefs={prefs} withOrder={false} onChange={(next) => { setPrefs(next); setPage(0) }} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {data && data.splits.length > 1 && data.splits.map((s) => (
           <Button key={s} size="sm" variant={s === current ? 'default' : 'outline'} aria-pressed={s === current} onClick={() => { setSplit(s); setPage(0) }}>{s}</Button>

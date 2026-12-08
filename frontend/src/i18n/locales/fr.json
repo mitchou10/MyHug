@@ -691,6 +691,11 @@
             "conf": "Confiance (valid. / rej.)",
             "score": "Score",
             "effort": "Effort"
+          },
+          "bands": {
+            "title": "Gardées telles quelles, selon la confiance",
+            "row": "{{model}}, {{from}}–{{to}} % : {{decided}} décidées, {{rate}} % gardées telles quelles",
+            "hint": "Un modèle fiable au-dessus d'une tranche y garde presque toutes ses propositions : choisissez le seuil à partir de là."
           }
         },
         "models": {
@@ -896,6 +901,18 @@
         "addTrack": "Ajouter un objet",
         "removeTrack": "Retirer la piste",
         "removeKeyframe": "Retirer l'image clé"
+      },
+      "review": {
+        "title": "Propositions à relire",
+        "min": "Afficher les propositions",
+        "all": "de toute confiance",
+        "atLeast": "sûres à au moins {{n}} %",
+        "order": "Ordre",
+        "inOrder": "Comme dans le jeu de données",
+        "leastSure": "Les moins sûres d'abord",
+        "mostSure": "Les plus sûres d'abord",
+        "left_one": "{{count}} à décider",
+        "left_other": "{{count}} à décider"
       }
     },
     "loading": "Chargement…",

@@ -171,6 +171,24 @@ class AttachmentOut(BaseModel):
     ]
 
 
+class BandStatsOut(BaseModel):
+    low: Annotated[
+        float, Field(description="The proposals at least this sure...", title="Low")
+    ]
+    high: Annotated[
+        float,
+        Field(
+            description="...and less sure than this (the last band holds 1)",
+            title="High",
+        ),
+    ]
+    decided: Annotated[int, Field(title="Decided")]
+    accepted: Annotated[int, Field(title="Accepted")]
+    edited: Annotated[int, Field(title="Edited")]
+    rejected: Annotated[int, Field(title="Rejected")]
+    accept_rate: Annotated[float, Field(title="Accept Rate")]
+
+
 class BodyAddMessageApiFeedbackFeedbackIdMessagesPost(BaseModel):
     body: Annotated[str, Field(max_length=10000, title="Body")]
     files: Annotated[list[bytes] | None, Field(title="Files")] = None
@@ -1432,6 +1450,13 @@ class ModelStatsOut(BaseModel):
         ),
     ]
     mean_decision_ms: Annotated[float | None, Field(title="Mean Decision Ms")]
+    bands: Annotated[
+        list[BandStatsOut] | None,
+        Field(
+            description="How the model does by band of how sure it said it was (fifths): the proposals that did not say it are in none",
+            title="Bands",
+        ),
+    ] = None
 
 
 class ModelSummaryOut(BaseModel):
@@ -3204,6 +3229,13 @@ class AppSchemasAnnotationRowsOut(BaseModel):
     ]
     columns: Annotated[list[str], Field(title="Columns")]
     rows: Annotated[list[RowOut], Field(title="Rows")]
+    left: Annotated[
+        int | None,
+        Field(
+            description="A review by confidence: the proposals still to decide (no decision, no answer of mine)",
+            title="Left",
+        ),
+    ] = None
 
 
 class BatchIn(BaseModel):

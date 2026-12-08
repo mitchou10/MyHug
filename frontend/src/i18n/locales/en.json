@@ -691,6 +691,11 @@
             "conf": "Confidence (valid. / rej.)",
             "score": "Score",
             "effort": "Effort"
+          },
+          "bands": {
+            "title": "Accepted as they were, by confidence",
+            "row": "{{model}}, {{from}}–{{to}}%: {{decided}} decided, {{rate}}% kept as they were",
+            "hint": "A model that is worth trusting above a band keeps most of its proposals there: choose the threshold from it."
           }
         },
         "models": {
@@ -896,6 +901,18 @@
         "addTrack": "Add an object",
         "removeTrack": "Remove track",
         "removeKeyframe": "Remove keyframe"
+      },
+      "review": {
+        "title": "Proposals to review",
+        "min": "Show proposals",
+        "all": "of any confidence",
+        "atLeast": "at least {{n}}% confident",
+        "order": "Order",
+        "inOrder": "As in the dataset",
+        "leastSure": "Least sure first",
+        "mostSure": "Most sure first",
+        "left_one": "{{count}} left to decide",
+        "left_other": "{{count}} left to decide"
       }
     },
     "loading": "Loading…",

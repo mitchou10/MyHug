@@ -1854,6 +1854,29 @@ export interface components {
              */
             readonly url: string;
         };
+        /** BandStatsOut */
+        BandStatsOut: {
+            /**
+             * Low
+             * @description The proposals at least this sure...
+             */
+            low: number;
+            /**
+             * High
+             * @description ...and less sure than this (the last band holds 1)
+             */
+            high: number;
+            /** Decided */
+            decided: number;
+            /** Accepted */
+            accepted: number;
+            /** Edited */
+            edited: number;
+            /** Rejected */
+            rejected: number;
+            /** Accept Rate */
+            accept_rate: number;
+        };
         /** BatchIn */
         BatchIn: {
             /** Items */
@@ -3614,6 +3637,11 @@ export interface components {
             mean_edit_score: number | null;
             /** Mean Decision Ms */
             mean_decision_ms: number | null;
+            /**
+             * Bands
+             * @description How the model does by band of how sure it said it was (fifths): the proposals that did not say it are in none
+             */
+            bands?: components["schemas"]["BandStatsOut"][];
         };
         /**
          * ModelSummaryOut
@@ -5028,6 +5056,11 @@ export interface components {
             columns: string[];
             /** Rows */
             rows: components["schemas"]["RowOut"][];
+            /**
+             * Left
+             * @description A review by confidence: the proposals still to decide (no decision, no answer of mine)
+             */
+            left?: number | null;
         };
         /**
          * RowsOut
@@ -7761,6 +7794,10 @@ export interface operations {
                 /** @description A table only: the column to sort by */
                 sort?: string | null;
                 descending?: boolean;
+                /** @description Hide the proposals of a model that are less sure than this (0 to 1) */
+                min_confidence?: number | null;
+                /** @description A review: only the rows that have a proposal, the least sure first (`confidence_asc`) or the most sure first. `total` is then how many there are, and `left` how many are still to decide */
+                order?: ("confidence_asc" | "confidence_desc") | null;
             };
             header?: never;
             path: {

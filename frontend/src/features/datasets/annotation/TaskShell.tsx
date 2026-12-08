@@ -8,9 +8,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ROWS_PER_PAGE, useProgress, useTaskRows } from './api/tasks'
+import { ROWS_PER_PAGE, plainView, useProgress, useTaskRows } from './api/tasks'
 import type { ApiRow, ApiTask } from './api/types'
 import { ApiProposalBanner, canDecide } from './ApiProposal'
+import { ReviewControls, useReviewPrefs } from './ReviewControls'
 
 /** What the form of a row is given: where the row is, and how to go on to the next one. */
 export interface RowFormProps { task: ApiTask; split: string; row: ApiRow; last: boolean; onNext: () => void }
@@ -25,11 +26,13 @@ export function TaskShell({ owner, name, task, form }: { owner: string; name: st
   const [idx, setIdx] = useState(0)
   const [jump, setJump] = useState('')
   const offset = Math.floor(idx / ROWS_PER_PAGE) * ROWS_PER_PAGE
-  const rows = useTaskRows(task.id, split, offset)
+  const [prefs, setPrefs] = useReviewPrefs(task.id)
+  const rows = useTaskRows(task.id, split, offset, { ...plainView, minConfidence: prefs.minConfidence, order: prefs.order })
   const progress = useProgress(task.id)
   const page = rows.data
   const total = page?.total ?? 0
-  const row = page?.rows.find((r) => r.rowIndex === idx)
+  // A review by confidence lists the rows by their rank: the row shown is the one at this place, whatever its number.
+  const row = prefs.order ? page?.rows[idx - offset] : page?.rows.find((r) => r.rowIndex === idx)
   const current = page?.split ?? split ?? ''
   const go = (i: number) => setIdx(Math.max(0, Math.min(Math.max(0, total - 1), i)))
   const choose = (s: string) => { setSplit(s); setIdx(0); setJump('') }
@@ -54,6 +57,7 @@ export function TaskShell({ owner, name, task, form }: { owner: string; name: st
           <Button type="submit" size="sm" variant="outline" disabled={!jump}>{t('datasets.annotation.api.go')}</Button>
         </form>
       </div>
+      <ReviewControls task={task} prefs={prefs} left={page?.left} onChange={(next) => { setPrefs(next); setIdx(0) }} />
       <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
         <Button size="sm" variant="ghost" disabled={idx <= 0} onClick={() => go(idx - 1)}>{t('datasets.annotation.api.previous')}</Button>
         <span>{total ? t('datasets.annotation.api.position', { n: idx + 1, total }) : ''}</span>

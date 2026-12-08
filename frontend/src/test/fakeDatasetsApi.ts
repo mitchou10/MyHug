@@ -99,7 +99,7 @@ export interface SeedTask {
 interface StoredDataset { wire: WireDataset; rows: Record<string, unknown[][]>; /** What was said of the columns: the schema of reference. */ schema: Record<string, Partial<WireSchemaColumn>> }
 type Payload = WireProposal['payload']
 interface StoredProposal { id: string; run_id: string; split: string; row_index: number; payload: Payload; confidence: number | null; status: 'active' | 'superseded' }
-interface StoredDecision { proposal_id: string; run_id: string; annotator: string; outcome: 'accepted' | 'edited' | 'rejected'; model: string; version: string; edit_score: number | null; decision_ms: number | null }
+interface StoredDecision { proposal_id: string; run_id: string; annotator: string; confidence?: number | null; outcome: 'accepted' | 'edited' | 'rejected'; model: string; version: string; edit_score: number | null; decision_ms: number | null }
 interface StoredTask {
   wire: WireTask
   answers: Map<string, WireAnswer>
@@ -309,7 +309,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
     const asProposal = (p: StoredProposal): WireProposal => ({ id: p.id, run_id: p.run_id, confidence: p.confidence, payload: p.payload })
     const decide = (t: StoredTask, p: StoredProposal, outcome: StoredDecision['outcome'], editScore: number | null, ms: number | null) => {
       const run = t.runs.find((r) => r.id === p.run_id)!
-      t.decisions.push({ proposal_id: p.id, run_id: p.run_id, annotator: user!.username, outcome, model: run.model, version: run.version, edit_score: editScore, decision_ms: ms })
+      t.decisions.push({ proposal_id: p.id, run_id: p.run_id, annotator: user!.username, confidence: p.confidence, outcome, model: run.model, version: run.version, edit_score: editScore, decision_ms: ms })
     }
     const decidedBy = (t: StoredTask, p: StoredProposal) => t.decisions.some((d) => d.proposal_id === p.id && d.annotator === user!.username)
 
@@ -368,8 +368,10 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
     const rest = route[2] ?? ''
 
     /** The proposal shown on a row: the active one, when I have neither answered nor decided on it. */
+    let minConfidence: number | null = null  // what the request in hand hides
     const proposalOf = (t: StoredTask, split: string, index: number): WireProposal | null => {
       const found = t.proposals.find((p) => p.split === split && p.row_index === index && p.status === 'active')
+      if (found && minConfidence && found.confidence !== null && found.confidence < minConfidence) return null
       return found && !t.answers.has(`${split}/${index}`) && !decidedBy(t, found) && t.wire.can_annotate !== false ? asProposal(found) : null
     }
 
@@ -400,7 +402,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
           const own = rows.filter((d) => d.model === model && d.version === version)
           const n = (o: string) => own.filter((d) => d.outcome === o).length
           const edited = own.filter((d) => d.outcome === 'edited')
-          return { model, version, decided: own.length, accepted: n('accepted'), edited: n('edited'), rejected: n('rejected'), accept_rate: n('accepted') / own.length, edit_rate: n('edited') / own.length, reject_rate: n('rejected') / own.length, score: (n('accepted') + n('edited') / 2) / own.length, mean_edit_score: edited.length ? edited.reduce((a, d) => a + (d.edit_score ?? 0), 0) / edited.length : null, mean_decision_ms: null }
+          return { model, version, decided: own.length, accepted: n('accepted'), edited: n('edited'), rejected: n('rejected'), accept_rate: n('accepted') / own.length, edit_rate: n('edited') / own.length, reject_rate: n('rejected') / own.length, score: (n('accepted') + n('edited') / 2) / own.length, mean_edit_score: edited.length ? edited.reduce((a, d) => a + (d.edit_score ?? 0), 0) / edited.length : null, mean_decision_ms: null, bands: [0, 1, 2, 3, 4].flatMap((b) => { const inBand = own.filter((d) => d.confidence != null && Math.min(4, Math.floor(d.confidence * 5)) === b); const k = (o: string) => inBand.filter((d) => d.outcome === o).length; return inBand.length ? [{ low: b / 5, high: (b + 1) / 5, decided: inBand.length, accepted: k('accepted'), edited: k('edited'), rejected: k('rejected'), accept_rate: k('accepted') / inBand.length }] : [] }) }
         }),
       })
     }
@@ -484,6 +486,23 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       const limit = Number(params.get('limit') ?? 20)
       const offset = Number(params.get('offset') ?? 0)
       const all = dataset.rows[split] ?? []
+      minConfidence = params.get('min_confidence') ? Number(params.get('min_confidence')) : null
+      const order = params.get('order')
+      if (order) {
+        if (order !== 'confidence_asc' && order !== 'confidence_desc') return fail(422, 'The order is not valid')
+        const sign = order === 'confidence_asc' ? 1 : -1
+        const ranked = task.proposals
+          .filter((p) => p.split === split && p.status === 'active' && (!minConfidence || p.confidence === null || p.confidence >= minConfidence))
+          .sort((a, b) => (a.confidence === null ? 1 : b.confidence === null ? -1 : sign * (a.confidence - b.confidence)) || a.row_index - b.row_index)
+        const left = ranked.filter((p) => !task.answers.has(`${split}/${p.row_index}`) && !decidedBy(task, p)).length
+        const [owner, name] = task.wire.dataset.split('/')
+        const rows = ranked.slice(offset, offset + limit).map((p) => {
+          const row = all[p.row_index]
+          const image = IMAGES.includes(task.wire.type) ? { path: String(row[0]), url: `/api/datasets/${owner}/${name}/files/${row[0]}?version=1`, width: (row[1] as number | undefined) ?? null, height: (row[2] as number | undefined) ?? null } : null
+          return { row_index: p.row_index, text: image ? '' : textOf(task, dataset, row), values: [], mine: task.answers.get(`${split}/${p.row_index}`) ?? null, proposal: proposalOf(task, split, p.row_index), image }
+        })
+        return new Reply(200, { split, splits: splitsOf(dataset), total: ranked.length, columns: [], rows, left })
+      }
       if (IMAGES.includes(task.wire.type)) {
         if (params.get('filter') && params.get('filter') !== 'all') return fail(422, 'Only the rows of a table can be filtered and sorted')
         const [owner, name] = task.wire.dataset.split('/')

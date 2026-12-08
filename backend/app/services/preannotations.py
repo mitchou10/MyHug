@@ -15,7 +15,7 @@ from app.models.annotation import OPEN, SUBMITTED
 from app.models.preannotation import DELETED, DONE, QUEUED, RUNNING, STOPPED
 from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
-from app.repositories.preannotations import ModelCounts, PreannotationRepository
+from app.repositories.preannotations import BANDS, BandCounts, ModelCounts, PreannotationRepository
 from app.services.actor import Actor
 from app.services.annotations import (
     ANNOTATORS,
@@ -110,6 +110,19 @@ class BatchResult:
 
 
 @dataclass(frozen=True)
+class BandStats:
+    """How a model does when it is this sure of itself: to choose a threshold of confidence."""
+
+    low: float
+    high: float
+    decided: int
+    accepted: int
+    edited: int
+    rejected: int
+    accept_rate: float
+
+
+@dataclass(frozen=True)
 class ModelStats:
     model: str
     version: str
@@ -126,6 +139,8 @@ class ModelStats:
     # How much was redone of the corrected proposals, from 0 to 1.
     mean_edit_score: float | None
     mean_decision_ms: float | None
+    # By band of confidence (only the bands where something was decided).
+    bands: list[BandStats] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -185,9 +200,22 @@ def body_of(payload: dict[str, Any]) -> AnswerBody:
     )
 
 
-def _stats(row: ModelCounts) -> ModelStats:
+def _band(row: BandCounts) -> BandStats:
+    return BandStats(
+        low=row.band / BANDS,
+        high=(row.band + 1) / BANDS,
+        decided=row.decided,
+        accepted=row.accepted,
+        edited=row.edited,
+        rejected=row.rejected,
+        accept_rate=row.accepted / (row.decided or 1),
+    )
+
+
+def _stats(row: ModelCounts, bands: list[BandCounts]) -> ModelStats:
     n = row.decided or 1
     return ModelStats(
+        bands=[_band(b) for b in bands if (b.model, b.version) == (row.model, row.version)],
         model=row.model,
         version=row.version,
         decided=row.decided,
@@ -519,4 +547,5 @@ class PreannotationService:
         _, _, role = await self._task(actor, task_id, edit=False)
         mine_only = role not in EDITORS
         rows = await self._proposals.stats(task_id, actor.user_id if mine_only else None)
-        return Stats([_stats(r) for r in rows], mine_only)
+        bands = await self._proposals.bands(task_id, actor.user_id if mine_only else None)
+        return Stats([_stats(r, bands) for r in rows], mine_only)

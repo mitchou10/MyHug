@@ -739,6 +739,9 @@ class RowsOut(BaseModel):
     # The columns of a table (none for a text).
     columns: list[str]
     rows: list[RowOut]
+    left: int | None = Field(
+        None, description="A review by confidence: the proposals still to decide (no decision, no answer of mine)"
+    )
 
     @classmethod
     def of(cls, page: RowsToAnnotate) -> "RowsOut":
@@ -747,6 +750,7 @@ class RowsOut(BaseModel):
             splits=page.splits,
             total=page.total,
             columns=page.columns,
+            left=page.left,
             rows=[
                 RowOut(
                     row_index=r.row_index,

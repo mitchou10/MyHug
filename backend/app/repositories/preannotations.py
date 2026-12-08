@@ -35,6 +35,22 @@ class ModelCounts:
     mean_decision_ms: float | None
 
 
+BANDS = 5  # the confidence is told by fifths: 0-0.2, 0.2-0.4... (the last one holds 1)
+
+
+@dataclass(frozen=True)
+class BandCounts:
+    """What was decided of the proposals of a version of a model that were this sure."""
+
+    model: str
+    version: str
+    band: int
+    decided: int
+    accepted: int
+    edited: int
+    rejected: int
+
+
 class PreannotationRepository(Repository):
     # ---- runs
 
@@ -276,8 +292,60 @@ class PreannotationRepository(Repository):
             )
         )
 
-    async def active_for(self, task_id: uuid.UUID, annotator: str, split: str, rows: list[int]) -> dict[int, Proposal]:
-        """The proposals to show to a person in these rows: the active ones that the person has not decided on."""
+    @staticmethod
+    def _sure(min_confidence: float | None) -> Any:
+        """Not less sure than this: a proposal that does not say how sure it is is not known to be below it."""
+        if not min_confidence:
+            return True
+        return or_(Proposal.confidence.is_(None), Proposal.confidence >= min_confidence)
+
+    async def ranked(
+        self, task_id: uuid.UUID, split: str, *, min_confidence: float | None, descending: bool
+    ) -> list[int]:
+        """The rows of a split that have an active proposal, by confidence (the ones that do not say it last)."""
+        order = Proposal.confidence.desc() if descending else Proposal.confidence.asc()
+        result = await self._db.execute(
+            select(Proposal.row_index)
+            .where(
+                Proposal.task_id == task_id,
+                Proposal.split == split,
+                Proposal.status == ACTIVE,
+                self._sure(min_confidence),
+            )
+            .order_by(order.nulls_last(), Proposal.row_index)
+        )
+        return list(result.scalars())
+
+    async def left(self, task_id: uuid.UUID, annotator: str, split: str, min_confidence: float | None) -> int:
+        """The active proposals of a split that a person has neither decided on nor answered the row of."""
+        result = await self._db.execute(
+            select(func.count())
+            .select_from(Proposal)
+            .where(
+                Proposal.task_id == task_id,
+                Proposal.split == split,
+                Proposal.status == ACTIVE,
+                self._sure(min_confidence),
+                ~exists().where(
+                    and_(ProposalDecision.proposal_id == Proposal.id, ProposalDecision.annotator == annotator)
+                ),
+                ~exists().where(
+                    and_(
+                        Annotation.task_id == Proposal.task_id,
+                        Annotation.annotator == annotator,
+                        Annotation.split == Proposal.split,
+                        Annotation.row_index == Proposal.row_index,
+                    )
+                ),
+            )
+        )
+        return int(result.scalar_one())
+
+    async def active_for(
+        self, task_id: uuid.UUID, annotator: str, split: str, rows: list[int], min_confidence: float | None = None
+    ) -> dict[int, Proposal]:
+        """The proposals to show to a person in these rows: the active ones that the person has not decided on (and
+        that are not less sure than `min_confidence`)."""
         if not rows:
             return {}
         result = await self._db.execute(
@@ -287,6 +355,7 @@ class PreannotationRepository(Repository):
                 Proposal.split == split,
                 Proposal.status == ACTIVE,
                 Proposal.row_index.in_(rows),
+                self._sure(min_confidence),
             )
             .where(
                 ~exists().where(
@@ -308,6 +377,29 @@ class PreannotationRepository(Repository):
 
     def add_decision(self, decision: ProposalDecision) -> None:
         self._db.add(decision)
+
+    async def bands(self, task_id: uuid.UUID, annotator: str | None) -> list[BandCounts]:
+        """What was decided, by version of a model and by band of confidence. A decision whose proposal did not say
+        how sure it was is in no band."""
+        d = ProposalDecision
+        band = func.least(func.floor(d.confidence * BANDS), BANDS - 1).label("band")
+        query = (
+            select(
+                d.model,
+                d.version,
+                band,
+                func.count(),
+                func.count().filter(d.outcome == "accepted"),
+                func.count().filter(d.outcome == "edited"),
+                func.count().filter(d.outcome == "rejected"),
+            )
+            .where(d.task_id == task_id, d.confidence.is_not(None))
+            .group_by(d.model, d.version, band)
+            .order_by(d.model, d.version, band)
+        )
+        if annotator is not None:
+            query = query.where(d.annotator == annotator)
+        return [BandCounts(m, v, int(b), n, a, e, r) for m, v, b, n, a, e, r in (await self._db.execute(query)).all()]
 
     async def stats(self, task_id: uuid.UUID, annotator: str | None) -> list[ModelCounts]:
         """What was decided, by version of a model. `annotator` keeps only one person's decisions."""

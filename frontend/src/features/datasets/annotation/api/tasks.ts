@@ -107,7 +107,9 @@ export function useDeleteLabel(task: ApiTask) {
 export const ROWS_PER_PAGE = 20
 
 /** What a table is asked for besides its window: the rows I answered or not yet, and a column to sort by. */
-export interface TableView { filter: 'all' | 'todo' | 'done' | 'flagged'; sort: string | null; descending: boolean }
+export type ReviewOrder = 'confidence_asc' | 'confidence_desc'
+/** How the rows are asked for. `minConfidence` hides the proposals less sure than that; `order` makes a review of the rows that have one. */
+export interface TableView { filter: 'all' | 'todo' | 'done' | 'flagged'; sort: string | null; descending: boolean; minConfidence?: number | null; order?: ReviewOrder | null }
 export const plainView: TableView = { filter: 'all', sort: null, descending: false }
 
 /** A page of the rows of a task, each with my answer. `split` empty: the one the server picks. */
@@ -119,6 +121,8 @@ export function useTaskRows(id: string, split: string | null, offset: number, vi
       if (split) params.set('split', split)
       if (view.filter !== 'all') params.set('filter', view.filter)
       if (view.sort) { params.set('sort', view.sort); if (view.descending) params.set('descending', 'true') }
+      if (view.minConfidence) params.set('min_confidence', String(view.minConfidence))
+      if (view.order) params.set('order', view.order)
       return toRows(await api<WireRows>(`${one(id)}/rows?${params}`))
     },
     placeholderData: (previous) => previous,
