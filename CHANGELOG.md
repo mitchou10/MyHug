@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.48.0](https://github.com/mitchou10/MyHug/compare/v0.47.0...v0.48.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** privacy, limits and trust of a preannotator ([3ececb3](https://github.com/mitchou10/MyHug/commit/3ececb3169b784ace038984578af5415e0da9655))
+
 ## [0.47.0](https://github.com/mitchou10/MyHug/compare/v0.46.0...v0.47.0) (2026-12-08)
 
 
