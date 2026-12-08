@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.64.0](https://github.com/mitchou10/MyHug/compare/v0.63.0...v0.64.0) (2026-12-08)
+
+
+### Features
+
+* **deploy:** deploy each stable release by default ([75df704](https://github.com/mitchou10/MyHug/commit/75df7041b416e91bebf20fb13522cb56fad6bbb4))
+
+
+### Bug Fixes
+
+* regenerate openapi.json, the frontend types and the SDK models ([aaaa1b7](https://github.com/mitchou10/MyHug/commit/aaaa1b702d10e4b9b3f6c30c907320dd91487c2a))
+
 ## [0.63.0](https://github.com/mitchou10/MyHug/compare/v0.62.0...v0.63.0) (2026-12-08)
 
 
