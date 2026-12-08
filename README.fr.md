@@ -4,7 +4,7 @@
 données, gardez des modèles avec les preuves de leur comportement, et annotez avec l'aide de modèles, depuis une
 application web ou depuis Python.
 
-[English](README.md) · [SDK](sdk/README.md) · [Référence de développement](docs/development.md) (en anglais)
+[English](README.md) · [SDK](sdk/README.md) · [Documentation](docs/README.md)
 
 ## Ce que fait MyHug
 
@@ -112,13 +112,19 @@ Keycloak les connexions. Le backend est le seul à décider : le worker n'a ni b
 
 | | |
 |---|---|
-| [docs/development.md](docs/development.md) | Lancer, configurer, tester et publier le backend, le frontend, le worker et MLflow (en anglais) |
-| [docs/backend-datasets.md](docs/backend-datasets.md) | Datasets, versions, envois, le worker |
+| [docs/README.md](docs/README.md) | L'index de la documentation |
+| [docs/getting-started.md](docs/getting-started.md) | L'organisation du dépôt, le lancement en local (en anglais) |
+| [docs/backend.md](docs/backend.md) | Le backend : configuration, base de données, tests, schéma OpenAPI (en anglais) |
+| [docs/frontend.md](docs/frontend.md) | Le frontend : structure, routage, traductions (en anglais) |
+| [docs/authentication.md](docs/authentication.md) | Connexion et jetons d'accès (en anglais) |
+| [docs/worker.md](docs/worker.md) | Le worker (en anglais) |
+| [docs/mlflow.md](docs/mlflow.md) | Comment MLflow est utilisé |
+| [docs/releases.md](docs/releases.md) | Commits, versions, images (en anglais) |
+| [docs/backend-datasets.md](docs/backend-datasets.md) | Datasets, versions, envois |
 | [docs/backend-models.md](docs/backend-models.md) | Modèles, versions, essai, évaluations |
 | [docs/backend-tabular-annotation.md](docs/backend-tabular-annotation.md) | Annotation de textes et de tableaux |
 | [docs/backend-timed-media.md](docs/backend-timed-media.md) | Sons, vidéos, séries, accord, suivi |
 | [docs/backend-preannotation.md](docs/backend-preannotation.md) | Propositions, préannotateurs, la file, la confiance |
-| [docs/mlflow.md](docs/mlflow.md) | Comment MLflow est utilisé |
 | [sdk/README.md](sdk/README.md) | Le SDK Python (en anglais) |
 | [helm/README.md](helm/README.md) | Le chart et ses valeurs |
 
