@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.1](https://github.com/mitchou10/MyHug/compare/sdk-v0.33.0...sdk-v0.33.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* regenerate openapi.json, the frontend types and the SDK models ([aaaa1b7](https://github.com/mitchou10/MyHug/commit/aaaa1b702d10e4b9b3f6c30c907320dd91487c2a))
+
 ## [0.33.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.32.1...sdk-v0.33.0) (2026-12-08)
 
 
