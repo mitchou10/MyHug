@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.25.0...sdk-v0.26.0) (2026-12-08)
+
+
+### Features
+
+* **sdk:** adapters to call a model by family for each kind of task ([8b6e1b2](https://github.com/mitchou10/MyHug/commit/8b6e1b2fdfeb601bd4d9d23ab18960208cc59fdc)), closes [#170](https://github.com/mitchou10/MyHug/issues/170)
+
 ## [0.25.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.24.0...sdk-v0.25.0) (2026-12-08)
 
 
