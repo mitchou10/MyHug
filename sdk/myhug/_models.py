@@ -2568,13 +2568,13 @@ class Type1(StrEnum):
     timeseries_segments = "timeseries_segments"
 
 
-class Tracks1Item(RootModel[str]):
+class Tracks2Item(RootModel[str]):
     root: Annotated[str, Field(max_length=100, min_length=1)]
 
 
-class Tracks1(RootModel[list[Tracks1Item]]):
+class Tracks2(RootModel[list[Tracks2Item]]):
     root: Annotated[
-        list[Tracks1Item],
+        list[Tracks2Item],
         Field(
             description="A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)",
             max_length=16,
@@ -2620,7 +2620,7 @@ class TaskIn(BaseModel):
         ),
     ]
     tracks: Annotated[
-        Tracks1 | None,
+        Tracks2 | None,
         Field(
             description="A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)",
             title="Tracks",
@@ -2687,13 +2687,13 @@ class Status4(StrEnum):
     closed = "closed"
 
 
-class Tracks2Item(RootModel[str]):
+class Tracks3Item(RootModel[str]):
     root: Annotated[str, Field(max_length=100, min_length=1)]
 
 
-class Tracks2(RootModel[list[Tracks2Item]]):
+class Tracks3(RootModel[list[Tracks3Item]]):
     root: Annotated[
-        list[Tracks2Item],
+        list[Tracks3Item],
         Field(
             description="Replaces the tracks of a task of regions. The regions of a removed track go to the first one.",
             max_length=16,
@@ -2713,7 +2713,7 @@ class TaskPatch(BaseModel):
         Field(description="Changes the scale of a regression: the values given stay"),
     ] = None
     tracks: Annotated[
-        Tracks2 | None,
+        Tracks3 | None,
         Field(
             description="Replaces the tracks of a task of regions. The regions of a removed track go to the first one.",
             title="Tracks",
@@ -3284,6 +3284,17 @@ class Regions1(RootModel[list[RegionIn]]):
     ]
 
 
+class Tracks1(RootModel[list[TrackIn]]):
+    root: Annotated[
+        list[TrackIn],
+        Field(
+            description="The objects followed through a video (`video_tracking`): each with its label and the keyframes of its box, in seconds and as fractions of the frame",
+            max_length=500,
+            title="Tracks",
+        ),
+    ]
+
+
 class ProposalPayload(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3333,6 +3344,13 @@ class ProposalPayload(BaseModel):
         Field(
             description="The stretches of a sound or a video, in seconds (`audio_segments`, `audio_transcription`, `video_segments`): a label for a segment, a text (and perhaps a label) for a transcription",
             title="Regions",
+        ),
+    ] = None
+    tracks: Annotated[
+        Tracks1 | None,
+        Field(
+            description="The objects followed through a video (`video_tracking`): each with its label and the keyframes of its box, in seconds and as fractions of the frame",
+            title="Tracks",
         ),
     ] = None
 

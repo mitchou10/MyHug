@@ -146,3 +146,37 @@ def test_the_click_outliner() -> None:
     assert answer_of(got) == {"points": [[0.4, 0.4], [0.6, 0.4], [0.6, 0.6], [0.4, 0.6]]}
     assert answer_of(mod.outline(task, image, Prompt(box=(0.1, 0.1, 0.5, 0.5))))["points"][0] == [0.1, 0.1]
     assert answer_of(mod.outline(task, image, Prompt()))["error"] == "Click on the object"
+
+
+def test_the_tracking() -> None:
+    import pytest
+
+    from myhug import InvalidResult, Media, Preannotator
+
+    marker = load("mark_sounds").Marker()
+    clip = Media("https://x/a.mp4", "a.mp4", duration_s=4.0)
+    got = marker.dry_run(marker.task("video_tracking", ["car"]), [clip])[0].payload["tracks"]
+    assert got[0]["keyframes"][1] == {"t": 2.0, "box": [0.5, 0.5, 0.9, 0.9], "outside": False}
+
+    def tracker(make):
+        class Tracker(Preannotator):
+            name = "ada/tracker"
+            task_types = ("video_tracking",)
+
+            def predict(self, task, items):
+                return [make(task) for _ in items]
+
+        return Tracker()
+
+    for make, why in (
+        (lambda t: t.tracks([("car", [(9, (0.1, 0.1, 0.4, 0.4))])]), "after the end"),
+        (lambda t: t.tracks([("car", [(0, (0.5, 0.5, 0.2, 0.2))])]), "first corner before"),
+        (
+            lambda t: t.tracks([("car", [(0, (0.1, 0.1, 0.4, 0.4)), (0, (0.2, 0.2, 0.5, 0.5))])]),
+            "one keyframe at a time",
+        ),
+        (lambda t: t.tracks([("car", [(0, (0.1, 0.1, 0.4, 0.4), True)])]), "where the object is seen"),
+    ):
+        model = tracker(make)
+        with pytest.raises(InvalidResult, match=why):
+            model.dry_run(model.task("video_tracking", ["car"]), [clip])

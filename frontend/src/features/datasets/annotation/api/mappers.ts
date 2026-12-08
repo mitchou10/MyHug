@@ -84,7 +84,7 @@ export const toProposal = (wire: WireProposal): ApiProposal => {
       objects: (p.objects ?? []).map((o) => ({ labelId: o.label_id, points: o.points.map(([x, y]) => [x, y] as [number, number]), reason: o.reason ?? null })),
       keypoints: (p.keypoints ?? []).map((k) => ({ instance: k.instance, labelId: k.label_id, x: k.x, y: k.y, occluded: k.occluded ?? false })),
       regions: (p.regions ?? []).map((r) => ({ start: r.start, end: r.end, track: r.track ?? 0, labelIds: r.label_ids ?? [], text: r.text ?? null, reason: r.reason ?? null })),
-      tracks: [],
+      tracks: (p.tracks ?? []).map((x) => ({ labelId: x.label_id, keyframes: x.keyframes.map((k) => ({ t: k.t, box: k.box as [number, number, number, number], outside: k.outside ?? false })), reason: x.reason ?? null })),
     },
   }
 }

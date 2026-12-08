@@ -16,7 +16,7 @@ from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.preannotations import PreannotationRepository
 from app.services.actor import Actor
-from app.services.annotations import COLUMNAR, IMAGES, REGIONAL, TABULAR, AnnotationService, ColumnSample
+from app.services.annotations import COLUMNAR, IMAGES, REGIONAL, TABULAR, TRACKING, AnnotationService, ColumnSample
 from app.services.dataset_access import EDITORS
 from app.services.errors import (
     ExternalPreannotatorRefused,
@@ -44,6 +44,7 @@ MEDIA = (
     "audio_caption",
     "video_classification",
     "video_caption",
+    *TRACKING,
     *(t for t in REGIONAL if t != "timeseries_segments"),
 )
 

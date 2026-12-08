@@ -667,6 +667,25 @@ polygone en quelques secondes (SAM et ses semblables). Ce n'est ni un lot ni une
   `label`, `pixels(image)`), qui rend `[(x, y), ...]` en fractions ou `Failed("pourquoi")`. `serve` et `aserve` répondent
   aux appels dans un autre fil, pendant que `predict` travaille. Exemple : `sdk/examples/outline_from_click.py`.
 
+## 12quindecies. Le suivi d'objets dans une vidéo (issue 186, épopée 125)
+
+Suite de la 174 : `video_tracking`. Une proposition suit des objets à travers la vidéo.
+
+- **La proposition** porte `tracks = [{label_id, keyframes: [{t, box, outside}], reason}]` : `t` en secondes, `box` =
+  `[x1, y1, x2, y2]` en fractions de l'image (le premier coin avant le second), `outside` quand l'objet est caché à partir
+  de cet instant. Le serveur applique les règles d'une réponse (label de la tâche, boîte dans l'image, un seul point clé
+  par instant, au moins un où l'objet est vu), sauf la durée de la vidéo, lue à la validation. Une proposition sans piste
+  est refusée, pour sa ligne seulement.
+- **La file** donne `media` (adresse signée, durée, fps, taille) comme pour les autres vidéos.
+- **L'effort** est `1 - F` : une piste du modèle est gardée quand une piste de la personne, du même label, la recouvre pour
+  moitié ou plus. Le recouvrement de deux pistes est la moyenne des recouvrements de leurs boîtes aux instants des points
+  clés des deux (boîte tenue puis déplacée en ligne droite entre deux points clés, absente après `outside` ; un objet vu par
+  l'un et caché pour l'autre ne compte pour rien).
+- **L'écran** : le formulaire des pistes part de la proposition (`TracksForm`) et le bouton de pré-annotation est offert.
+- **Le SDK** : `task.tracks([("voiture", [(0, (x1, y1, x2, y2)), (2.5, box, True)])])`, vérifié par `dry_run` (instants dans
+  la vidéo, boîtes dans l'image, un point clé par instant). Un modèle de suivi (SAM 2 avec ByteTrack) rend ses boîtes image
+  par image ; il lui revient de n'envoyer que les points clés utiles.
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le

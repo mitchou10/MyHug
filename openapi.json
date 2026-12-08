@@ -14723,6 +14723,22 @@
             ],
             "title": "Regions",
             "description": "The stretches of a sound or a video, in seconds (`audio_segments`, `audio_transcription`, `video_segments`): a label for a segment, a text (and perhaps a label) for a transcription"
+          },
+          "tracks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TrackIn"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracks",
+            "description": "The objects followed through a video (`video_tracking`): each with its label and the keyframes of its box, in seconds and as fractions of the frame"
           }
         },
         "additionalProperties": false,

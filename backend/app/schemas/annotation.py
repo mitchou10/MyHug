@@ -424,6 +424,12 @@ class ProposalPayload(BaseModel):
         description="The stretches of a sound or a video, in seconds (`audio_segments`, `audio_transcription`, "
         "`video_segments`): a label for a segment, a text (and perhaps a label) for a transcription",
     )
+    tracks: list[TrackIn] | None = Field(
+        None,
+        max_length=500,
+        description="The objects followed through a video (`video_tracking`): each with its label and the keyframes of "
+        "its box, in seconds and as fractions of the frame",
+    )
 
     @classmethod
     def of(cls, payload: dict[str, Any]) -> "ProposalPayload":
@@ -455,6 +461,7 @@ class ProposalPayload(BaseModel):
             keypoints=payload.get("keypoints"),
             column=payload.get("column"),
             regions=payload.get("regions"),
+            tracks=payload.get("tracks"),
         )
 
 

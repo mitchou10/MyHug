@@ -30,7 +30,7 @@ const trackValid = (x: TrackDraft) =>
 export function TracksForm(props: RowFormProps) {
   const { t } = useTranslation()
   const { task, row } = props
-  const [drafts, setDrafts] = useState<TrackDraft[]>(row.mine?.tracks.map(trackOf) ?? [])
+  const [drafts, setDrafts] = useState<TrackDraft[]>((row.mine ?? row.proposal?.answer)?.tracks.map(trackOf) ?? [])
   const ready = drafts.every(trackValid)
   const answer = useAnswer(props, ready, () => ({
     tracks: drafts.map((x) => ({

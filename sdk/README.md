@@ -219,6 +219,7 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
   | `audio_caption`, `video_caption` | `task.describe(["a dog barks"])` |
   | `audio_segments`, `video_segments` | `task.segments([(0.5, 1.5, "bird")])` (start and end in seconds, label) |
   | `audio_transcription` | `task.transcript([(0, 2.4, "hello there")])` (a dict adds `label`, `track`, `reason`) |
+  | `video_tracking` | `task.tracks([("car", [(0, (0.1, 0.1, 0.4, 0.4)), (2.5, (0.5, 0.5, 0.9, 0.9), True)])])` (label, keyframes: time, box, hidden from then on) |
 
   An item that cannot be done is `Failed("why")`. `predict` may also be `async def` (with `aserve`, a plain function is
   run in a thread). `task.params` holds the parameters of the run, defaults filled in; `task.type`, `task.labels`

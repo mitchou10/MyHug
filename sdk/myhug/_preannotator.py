@@ -35,6 +35,7 @@ TASK_TYPES = (
     "video_classification",
     "video_caption",
     "video_segments",
+    "video_tracking",
 )
 INTERACTIVE_TYPES = ("image_detection", "image_segmentation")  # what a click can outline
 CHOOSING = ("image_classification", "audio_classification", "video_classification")
@@ -56,6 +57,7 @@ PAYLOAD_KEYS = {
     "keypoints",
     "column",
     "regions",
+    "tracks",
 }
 MAX_ERROR = 2000
 MAX_CAPTIONS = 10
@@ -406,6 +408,24 @@ class PredictTask:
             out.append(_region(start, end, track, self._id(name) if name else None, str(text), reason))
         return Result({"regions": out}, confidence)
 
+    def tracks(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
+        """`video_tracking`: the objects followed through a video, each `("label", [keyframes])` or a dict with
+        `label`, `keyframes` and `reason`. A keyframe is `(t, (x1, y1, x2, y2))` or `(t, box, outside)`, or a dict with
+        `t`, `box` and `outside`: `t` in seconds, the box in fractions of the frame, `outside` when the object is hidden
+        from then on. The box is held, or moved in a straight line to the next one."""
+        out = []
+        for one in found:
+            if isinstance(one, dict):
+                name, frames, reason = one["label"], one["keyframes"], one.get("reason")
+            else:
+                name, frames = one
+                reason = None
+            made: dict[str, Any] = {"label_id": self._id(name), "keyframes": [_keyframe(f) for f in frames]}
+            if reason:
+                made["reason"] = reason
+            out.append(made)
+        return Result({"tracks": out}, confidence)
+
     def keypoints(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
         """`image_keypoints`: the points of the instances (one person, one sign...), as fractions of the image:
         `(instance, "label", x, y)` or `(instance, "label", x, y, occluded)`, or a dict with those names. An instance
@@ -518,6 +538,15 @@ def _shape(label_id: str, points: Iterable[Sequence[float]], reason: str | None)
     return made
 
 
+def _keyframe(one: Sequence[Any] | dict[str, Any]) -> dict[str, Any]:
+    if isinstance(one, dict):
+        t, box, outside = one["t"], one["box"], bool(one.get("outside", False))
+    else:
+        t, box, *rest = one
+        outside = bool(rest[0]) if rest else False
+    return {"t": t, "box": list(box), "outside": outside}
+
+
 def _region(
     start: float, end: float, track: int, label_id: str | None, text: str | None, reason: str | None
 ) -> dict[str, Any]:
@@ -591,6 +620,8 @@ def check(task: PredictTask, item: Item, result: Result) -> str | None:
             return "Questions with their answers are needed: use task.answers([...])"
         if any(p.get("answer_span") or p.get("sources") for p in pairs):
             return "An image has no passages: the answer is a text"
+    elif task.type == "video_tracking":
+        return _check_tracks(task, payload, known, item)
     elif task.type in REGIONAL:
         return _check_regions(task, payload, known, item)
     elif task.type == "column_schema":
@@ -666,6 +697,36 @@ def _check_keypoints(payload: dict[str, Any], known: set[str]) -> str | None:
 
 
 MIN_REGION = 0.05
+
+
+def _check_tracks(task: PredictTask, payload: dict[str, Any], known: set[str], item: Item) -> str | None:
+    tracks = payload.get("tracks")
+    if not isinstance(tracks, list) or not tracks:
+        return "Objects followed are needed: use task.tracks([...])"
+    if len(tracks) > 500:
+        return "A video has at most 500 tracks"
+    for one in tracks:
+        if one.get("label_id") not in known:
+            return "The label of a track is a label of the task"
+        frames = one.get("keyframes")
+        if not isinstance(frames, list) or not frames or len(frames) > 5000:
+            return "A track has 1 to 5000 keyframes"
+        seen: set[float] = set()
+        for f in frames:
+            t, box = f.get("t"), f.get("box")
+            if not (isinstance(t, int | float) and not isinstance(t, bool) and math.isfinite(t) and t >= 0):
+                return "A keyframe is at a time in seconds, 0 or after"
+            if item.media is not None and item.media.duration_s and t > item.media.duration_s:
+                return f"The keyframe at {t} s is after the end of the video, which lasts {item.media.duration_s} s"
+            if t in seen:
+                return "A track has one keyframe at a time"
+            seen.add(t)
+            ok = isinstance(box, list | tuple) and len(box) == 4 and all(_inside(v, v) for v in box)
+            if not ok or not (box[0] < box[2] and box[1] < box[3]):  # type: ignore[index]
+                return "A box is (x1, y1, x2, y2), fractions of the frame, the first corner before the second"
+        if all(f.get("outside") for f in frames):
+            return "A track has a keyframe where the object is seen"
+    return None
 
 
 def _check_regions(task: PredictTask, payload: dict[str, Any], known: set[str], item: Item) -> str | None:
