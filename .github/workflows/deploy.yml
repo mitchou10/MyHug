@@ -1,0 +1,94 @@
+name: Deploy
+
+# Puts a version of MyHug on the server (docs/deployment.md): copies deploy/ there and runs deploy.sh, which pulls the
+# images from ghcr.io, starts them, waits until they are healthy and goes back to the previous version when they are not.
+#
+# Called by the release (a new stable version), or run by hand to deploy or go back to a published version.
+# The secrets are those of the environment `production` (Settings > Environments):
+#   VPS_HOST        the address of the server
+#   VPS_USER        the user that runs docker there (not root if you can)
+#   VPS_SSH_KEY     its private key (a key made for this alone)
+#   VPS_HOST_KEY    the line of the server in known_hosts: `ssh-keyscan -t ed25519 <host>`; checked, never trusted blindly
+#   VPS_PORT        optional, 22 by default
+#   VPS_PATH        optional, where deploy/ lives there: `myhug` (in the home of the user) by default
+
+on:
+  workflow_call:
+    inputs:
+      VERSION:
+        description: The version to deploy, for example 1.2.3
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      VERSION:
+        description: The published version to deploy (or to go back to), for example 1.2.3
+        type: string
+        required: true
+
+# One deployment at a time, and a second one waits for the first.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.VERSION }}
+        run: |
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "not a version: $VERSION"; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          # The files of the version that is deployed, not those of the branch.
+          ref: v${{ inputs.VERSION }}
+          persist-credentials: false
+
+      - name: Connect
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id
+          chmod 600 ~/.ssh/id
+          # The host key is the one in the secret: a server that is not it is refused.
+          echo "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<CONFIG
+          Host vps
+            HostName $VPS_HOST
+            Port ${VPS_PORT:-22}
+            User $VPS_USER
+            IdentityFile ~/.ssh/id
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          CONFIG
+
+      - name: Copy the files of the server
+        env:
+          VPS_PATH: ${{ secrets.VPS_PATH }}
+        run: |
+          dir="${VPS_PATH:-myhug}"
+          # The Keycloak theme lives with the Keycloak files of the repository.
+          mkdir -p deploy/keycloak/themes
+          cp -r docker/keycloak/themes/app deploy/keycloak/themes/app
+          tar -C deploy -czf bundle.tgz --exclude=.env --exclude=.version.env .
+          ssh vps "mkdir -p '$dir'"
+          # `.env` and `.version.env` are the server's own: the archive carries neither.
+          ssh vps "tar -xzf - -C '$dir'" < bundle.tgz
+
+      - name: Deploy
+        env:
+          VPS_PATH: ${{ secrets.VPS_PATH }}
+          VERSION: ${{ inputs.VERSION }}
+        run: ssh vps "cd '${VPS_PATH:-myhug}' && ./deploy.sh '$VERSION'"
