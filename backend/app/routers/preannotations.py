@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Response, status
 
-from app.routers.deps import ActorDep, PreannotationServiceDep
+from app.routers.deps import ActorDep, PreannotationQueueDep, PreannotationServiceDep
 from app.schemas.annotation import AnswerOut
 from app.schemas.preannotation import (
     BatchIn,
@@ -20,7 +20,7 @@ from app.services.annotations import AnswerBody
 router = APIRouter(tags=["preannotation"])
 
 
-def _body(data) -> AnswerBody:  # noqa: ANN001
+def proposal_body(data) -> AnswerBody:  # noqa: ANN001
     p = data.payload
     return AnswerBody(
         label_id=p.label_id,
@@ -35,11 +35,25 @@ def _body(data) -> AnswerBody:  # noqa: ANN001
 @router.post(
     "/api/tasks/{task_id}/preannotations",
     status_code=status.HTTP_201_CREATED,
-    summary="Open a run: a model is about to send its proposals for the rows of this task",
-    description="Only the people who can edit the task's dataset. The platform runs no model: whoever does sends what "
-    "it predicted to `/api/preannotations/{id}/proposals`, in batches.",
+    summary="Open a run: a model sends its proposals, or a preannotator is given the rows of this task",
+    description="Only the people who can edit the task's dataset. The platform runs no model. With `model`, whoever "
+    "runs one sends what it predicted to `/api/preannotations/{id}/proposals`, in batches. With `preannotator` (one "
+    "that is there and answers this kind of task) the platform chooses the rows, once, and the preannotator takes "
+    "them by batches (`/api/preannotators/{owner}/{name}/claim`) and sends its results.",
 )
-async def start_run(task_id: uuid.UUID, data: RunIn, actor: ActorDep, service: PreannotationServiceDep) -> RunOut:
+async def start_run(
+    task_id: uuid.UUID,
+    data: RunIn,
+    actor: ActorDep,
+    service: PreannotationServiceDep,
+    queue: PreannotationQueueDep,
+) -> RunOut:
+    if data.preannotator is not None:
+        view = await queue.start(
+            actor, task_id, preannotator=data.preannotator, params=data.params, selection=data.to_selection()
+        )
+        return RunOut.of(view)
+    assert data.model is not None
     view = await service.start(
         actor, task_id, model=data.model, version=data.version, expected=data.expected, params=data.params
     )
@@ -91,7 +105,7 @@ async def delete_run(run_id: uuid.UUID, actor: ActorDep, service: PreannotationS
 async def send_proposals(
     run_id: uuid.UUID, data: BatchIn, actor: ActorDep, service: PreannotationServiceDep
 ) -> BatchOut:
-    items = [item.to_item(_body(item)) for item in data.items]
+    items = [item.to_item(proposal_body(item)) for item in data.items]
     return BatchOut.of(await service.send(actor, run_id, items))
 
 

@@ -1213,8 +1213,8 @@ export interface paths {
         get: operations["list_runs_api_tasks__task_id__preannotations_get"];
         put?: never;
         /**
-         * Open a run: a model is about to send its proposals for the rows of this task
-         * @description Only the people who can edit the task's dataset. The platform runs no model: whoever does sends what it predicted to `/api/preannotations/{id}/proposals`, in batches.
+         * Open a run: a model sends its proposals, or a preannotator is given the rows of this task
+         * @description Only the people who can edit the task's dataset. The platform runs no model. With `model`, whoever runs one sends what it predicted to `/api/preannotations/{id}/proposals`, in batches. With `preannotator` (one that is there and answers this kind of task) the platform chooses the rows, once, and the preannotator takes them by batches (`/api/preannotators/{owner}/{name}/claim`) and sends its results.
          */
         post: operations["start_run_api_tasks__task_id__preannotations_post"];
         delete?: never;
@@ -1378,6 +1378,46 @@ export interface paths {
          * @description To send every half minute or so: after a few missed ones the preannotator is offline. Refused (409) for one that left: register it again.
          */
         post: operations["heartbeat_api_preannotators__owner___name__heartbeat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/preannotators/{owner}/{name}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the next batch of rows to do
+         * @description Only for its owner; asking is a sign of life. Gives rows from the oldest run given to this preannotator that has some left, under a **lease**: send the results before `expires_at`, or the rows may go to another try (a row has a few). Each row carries its text, or its columns and cells, and the answer carries the labels of the task and the parameters of the run. Without work, `lease` is null and `items` is empty: ask again a little later.
+         */
+        post: operations["claim_api_preannotators__owner___name__claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/preannotators/{owner}/{name}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send what it made of a batch
+         * @description The proposals (checked like any others: one that is not valid is told in `rejected` and its row failed) and the rows it could not do. A row of the lease that is in neither stays under its lease and is given again when it ends. The same call twice changes nothing. 409 when the lease ended and its rows went elsewhere, or when the run was stopped.
+         */
+        post: operations["results_api_preannotators__owner___name__results_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1921,6 +1961,58 @@ export interface components {
              * @constant
              */
             code: "format_mismatch";
+        };
+        /** ClaimIn */
+        ClaimIn: {
+            /**
+             * Limit
+             * @description At most this many rows (and its `max_batch`)
+             */
+            limit?: number | null;
+        };
+        /** ClaimItemOut */
+        ClaimItemOut: {
+            /** Split */
+            split: string;
+            /** Row Index */
+            row_index: number;
+            /**
+             * Ref
+             * @description `split:row_index`
+             */
+            ref: string;
+            /**
+             * Text
+             * @description A task on text: the text of the row
+             */
+            text: string | null;
+            /**
+             * Columns
+             * @description A task on a table: the names of its columns
+             */
+            columns: string[] | null;
+            /**
+             * Values
+             * @description A task on a table: the cells of the row, in the order of `columns`
+             */
+            values: unknown[] | null;
+        };
+        /** ClaimTaskOut */
+        ClaimTaskOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Type */
+            type: string;
+            /**
+             * Config
+             * @description The scale of a regression, for one
+             */
+            config: {
+                [key: string]: unknown;
+            };
         };
         /**
          * CodeIn
@@ -3983,6 +4075,23 @@ export interface components {
             cells?: components["schemas"]["CellIn"][] | null;
         };
         /**
+         * QueueOut
+         * @description The rows of a run given to a preannotator, by where they are.
+         */
+        QueueOut: {
+            /** Todo */
+            todo: number;
+            /**
+             * Leased
+             * @description Taken by the preannotator, and not answered yet
+             */
+            leased: number;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number;
+        };
+        /**
          * Range
          * @description A passage of the text, in **characters**: the first one, and the one after the last (the end is excluded).
          */
@@ -4061,6 +4170,46 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** ResultsIn */
+        ResultsIn: {
+            /**
+             * Lease
+             * Format: uuid
+             */
+            lease: string;
+            /** Proposals */
+            proposals?: components["schemas"]["ProposalIn"][];
+            /** Failures */
+            failures?: components["schemas"]["app__schemas__preannotation__FailureIn"][];
+        };
+        /** ResultsOut */
+        ResultsOut: {
+            /**
+             * Kept
+             * @description Proposals kept (new, or replacing the ones of the run)
+             */
+            kept: number;
+            /**
+             * Skipped
+             * @description Rows somebody already decided on: they no longer change
+             */
+            skipped: number;
+            /**
+             * Rejected
+             * @description Proposals that are not valid, by their place in `proposals`
+             */
+            rejected: components["schemas"]["RejectedItem"][];
+            /**
+             * Failed
+             * @description Rows it said it could not do
+             */
+            failed: number;
+            /**
+             * Run Status
+             * @enum {string}
+             */
+            run_status: "queued" | "running" | "stopped" | "done" | "failed" | "deleted";
+        };
         /** ReviewedOut */
         ReviewedOut: {
             /** Annotator */
@@ -4081,13 +4230,17 @@ export interface components {
             media?: components["schemas"]["MediaOut"] | null;
             series?: components["schemas"]["SeriesOut"] | null;
         };
-        /** RunIn */
+        /**
+         * RunIn
+         * @description Opens a run. Either a model that sends its proposals itself (`model`), or a preannotator that is given the work
+         *     (`preannotator`, with the `selection` of rows and its `params`).
+         */
         RunIn: {
             /**
              * Model
              * @description The model that made the proposals
              */
-            model: string;
+            model?: string | null;
             /**
              * Version
              * @description Its version: the statistics are told by version
@@ -4101,11 +4254,18 @@ export interface components {
             expected?: number | null;
             /**
              * Params
-             * @description How the model was run: kept, never read
+             * @description How the model was run: kept, never read. For a preannotator: the values of its parameters
              */
             params?: {
                 [key: string]: unknown;
             };
+            /**
+             * Preannotator
+             * @description `owner/name` of a preannotator that is there and answers this kind of task: the platform gives it the rows, it takes them by batches and sends its proposals. Then there is no `model`, `version` or `expected`
+             */
+            preannotator?: string | null;
+            /** @description With a preannotator: which rows it does */
+            selection?: components["schemas"]["SelectionIn"] | null;
         };
         /** RunOut */
         RunOut: {
@@ -4123,7 +4283,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "running" | "stopped" | "done" | "deleted";
+            status: "queued" | "running" | "stopped" | "done" | "failed" | "deleted";
             /** Model */
             model: string;
             /** Version */
@@ -4164,6 +4324,22 @@ export interface components {
             rejected: number;
             /** Can Edit */
             can_edit: boolean;
+            /**
+             * Preannotator
+             * @description `owner/name`, when the run was given to a preannotator
+             */
+            preannotator?: string | null;
+            /** Selection */
+            selection?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Error
+             * @description Why a run failed
+             */
+            error?: string | null;
+            /** @description The rows of a run given to a preannotator */
+            queue?: components["schemas"]["QueueOut"] | null;
         };
         /** RunPatch */
         RunPatch: {
@@ -4278,6 +4454,23 @@ export interface components {
             null_tokens: string[];
             /** Can Edit */
             can_edit: boolean;
+        };
+        /** SelectionIn */
+        SelectionIn: {
+            /**
+             * Mode
+             * @description `unannotated`: the rows nobody answered yet. `all`: every row. `sample`: `size` of the rows nobody answered, drawn with `seed` (the same seed gives the same rows)
+             * @default unannotated
+             * @enum {string}
+             */
+            mode: "unannotated" | "all" | "sample";
+            /**
+             * Size
+             * @description With `sample`, and only then
+             */
+            size?: number | null;
+            /** Seed */
+            seed?: number | null;
         };
         /**
          * SeriesOut
@@ -4764,6 +4957,42 @@ export interface components {
              * @description The numbers of the parts, from 1
              */
             numbers: number[];
+        };
+        /**
+         * ClaimOut
+         * @description A batch of rows for a preannotator. Without work, `lease` is null and `items` is empty.
+         */
+        app__schemas__preannotation__ClaimOut: {
+            /** Lease */
+            lease: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /**
+             * Expires At
+             * @description Send the results before: after it, the rows may go to another try
+             */
+            expires_at: string | null;
+            task: components["schemas"]["ClaimTaskOut"] | null;
+            /** Labels */
+            labels: components["schemas"]["LabelOut"][];
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Items */
+            items: components["schemas"]["ClaimItemOut"][];
+        };
+        /** FailureIn */
+        app__schemas__preannotation__FailureIn: {
+            /** Split */
+            split: string;
+            /** Row Index */
+            row_index: number;
+            /**
+             * Message
+             * @description Why this row could not be done
+             */
+            message: string;
         };
     };
     responses: never;
@@ -8283,6 +8512,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreannotatorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_api_preannotators__owner___name__claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__schemas__preannotation__ClaimOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    results_api_preannotators__owner___name__results_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsOut"];
                 };
             };
             /** @description Validation Error */

@@ -55,6 +55,7 @@ from app.services.factory import (
     build_model_uploads,
     build_model_versions,
     build_models,
+    build_preannotation_queue,
     build_preannotations,
     build_preannotators,
     build_storage_garbage,
@@ -72,6 +73,7 @@ from app.services.model_uploads import ModelUploadService
 from app.services.model_versions import ModelVersionService
 from app.services.models import ModelService
 from app.services.notifications import NotificationService
+from app.services.preannotation_queue import PreannotationQueue
 from app.services.preannotations import PreannotationService
 from app.services.preannotators import PreannotatorService
 from app.services.profile import ProfileService
@@ -260,6 +262,13 @@ def get_annotation_agreement_service(db: DB, store: Store) -> AnnotationAgreemen
 
 
 AnnotationAgreementServiceDep = Annotated[AnnotationAgreementService, Depends(get_annotation_agreement_service)]
+
+
+def get_preannotation_queue(db: DB, store: Store) -> PreannotationQueue:
+    return build_preannotation_queue(db, store)
+
+
+PreannotationQueueDep = Annotated[PreannotationQueue, Depends(get_preannotation_queue)]
 
 
 def get_preannotator_service(db: DB) -> PreannotatorService:

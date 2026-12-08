@@ -20,9 +20,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
-# A run takes proposals while it is `running`; `stopped` and `done` do not, and a `deleted` one is only a memory.
-RUNNING, STOPPED, DONE, DELETED = "running", "stopped", "done", "deleted"
-RUN_STATUSES = (RUNNING, STOPPED, DONE, DELETED)
+# A run takes proposals while it is `running`; `stopped` and `done` do not, and a `deleted` one is only a memory. A run
+# given to a preannotator is `queued` until it takes its first batch, and `failed` when nobody could do it.
+QUEUED, RUNNING, STOPPED, DONE, FAILED, DELETED = "queued", "running", "stopped", "done", "failed", "deleted"
+RUN_STATUSES = (QUEUED, RUNNING, STOPPED, DONE, FAILED, DELETED)
+# What a row of a run given to a preannotator is: to do, taken (under a lease that ends), done, or failed.
+TODO, LEASED, ITEM_DONE, ITEM_FAILED = "todo", "leased", "done", "failed"
+ITEM_STATUSES = (TODO, LEASED, ITEM_DONE, ITEM_FAILED)
 # A proposal is `active` until another run proposes the same row (`superseded`). Deleting a run deletes its proposals.
 ACTIVE, SUPERSEDED = "active", "superseded"
 PROPOSAL_STATUSES = (ACTIVE, SUPERSEDED)
@@ -93,10 +97,40 @@ class PreannotationRun(Base):
     params: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
     started_by: Mapped[str] = mapped_column(String(255))
     started_by_username: Mapped[str] = mapped_column(String(255))
+    # Given to a preannotator, which takes the rows by batches (they are in `preannotation_items`). It stays when the
+    # preannotator is gone, so that the run can be read, but points to nothing.
+    preannotator_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("preannotators.id", ondelete="SET NULL"))
+    # How the rows were chosen (`unannotated`, `all`, `sample`) and why a run failed.
+    selection: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    error: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class PreannotationItem(Base):
+    """A row that a run given to a preannotator has to do. Chosen once, when the run starts. A preannotator takes some
+    under a lease (`lease_token`, until `lease_until`): if it does not answer in time, they go back to be taken again,
+    up to a number of tries."""
+
+    __tablename__ = "preannotation_items"
+    __table_args__ = (
+        CheckConstraint(f"status IN ({_in(ITEM_STATUSES)})", name="status"),
+        CheckConstraint("row_index >= 0", name="row_index"),
+        UniqueConstraint("run_id", "split", "row_index", name="uq_preannotation_items_row"),
+        Index("ix_preannotation_items_run_id_status", "run_id", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("preannotation_runs.id", ondelete="CASCADE"))
+    split: Mapped[str] = mapped_column(String(50))
+    row_index: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default=TODO, server_default=TODO)
+    tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(String(500))
 
 
 class Proposal(Base):

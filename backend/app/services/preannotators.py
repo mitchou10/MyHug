@@ -116,6 +116,40 @@ def _param(item: ParamInput) -> dict[str, Any]:
     }
 
 
+def is_online(p: Preannotator) -> bool:
+    return _is_online(p, datetime.now(UTC))
+
+
+def resolve_params(schema: list[dict[str, Any]], given: dict[str, Any]) -> dict[str, Any]:
+    """The parameters of a run: what a person gave, checked against what the preannotator accepts, with the defaults
+    of the ones they left out. A parameter it does not know, or a value that does not fit, is refused."""
+    known = {p["name"]: p for p in schema}
+    unknown = [k for k in given if k not in known]
+    if unknown:
+        raise InvalidPreannotator(f"This preannotator has no parameter {', '.join(sorted(unknown))}")
+    out: dict[str, Any] = {}
+    for name, spec in known.items():
+        value = given.get(name, spec["default"])
+        if value is None:
+            continue
+        kind = spec["type"]
+        ok = (
+            (kind == "string" and isinstance(value, str) and len(value) <= 5000)
+            or (kind == "integer" and _number(value) and float(value).is_integer())
+            or (kind == "number" and _number(value))
+            or (kind == "boolean" and isinstance(value, bool))
+            or (kind == "choice" and value in spec["choices"])
+        )
+        if not ok:
+            raise InvalidPreannotator(f"The value of {name} is not a {kind}")
+        if kind in ("integer", "number") and (
+            (spec["min"] is not None and value < spec["min"]) or (spec["max"] is not None and value > spec["max"])
+        ):
+            raise InvalidPreannotator(f"The value of {name} is outside of its bounds")
+        out[name] = int(value) if kind == "integer" else value
+    return out
+
+
 class PreannotatorService:
     def __init__(self, preannotators: PreannotatorRepository, access: DatasetAccess) -> None:
         self._preannotators = preannotators
@@ -162,12 +196,23 @@ class PreannotatorService:
         if owner.lower() != actor.username.lower():
             raise NotAllowed
 
-    async def _mine(self, actor: Actor, owner: str, name: str) -> Preannotator:
+    async def own(self, actor: Actor, owner: str, name: str) -> Preannotator:
         """One of the actor's own, or PreannotatorNotFound (for someone else's it looks like it does not exist)."""
         found = await self._preannotators.get(owner.lower(), name)
         if found is None or found.owner_id != actor.user_id:
             raise PreannotatorNotFound
         return found
+
+    async def usable(self, actor: Actor, owner: str, name: str) -> Preannotator:
+        """A preannotator the actor may give work to: their own, or one that is shared. For anybody else it does not
+        exist."""
+        found = await self._preannotators.get(owner.lower(), name)
+        if found is None or (found.owner_id != actor.user_id and not found.shared):
+            raise PreannotatorNotFound
+        return found
+
+    async def touch(self, found: Preannotator) -> None:
+        await self._preannotators.touch(found)
 
     @staticmethod
     def _view(p: Preannotator) -> PreannotatorView:
@@ -196,7 +241,7 @@ class PreannotatorService:
         return self._view(found)
 
     async def heartbeat(self, actor: Actor, owner: str, name: str) -> PreannotatorView:
-        found = await self._mine(actor, owner, name)
+        found = await self.own(actor, owner, name)
         if found.left_at is not None:
             raise PreannotatorLeft
         await self._preannotators.touch(found)
@@ -205,13 +250,13 @@ class PreannotatorService:
 
     async def leave(self, actor: Actor, owner: str, name: str) -> None:
         """Says it goes away: it is offline now, and stays listed. Doing it again changes nothing."""
-        found = await self._mine(actor, owner, name)
+        found = await self.own(actor, owner, name)
         if found.left_at is None:
             found.left_at = datetime.now(UTC)
             await self._preannotators.commit()
 
     async def get(self, actor: Actor, owner: str, name: str) -> PreannotatorView:
-        return self._view(await self._mine(actor, owner, name))
+        return self._view(await self.own(actor, owner, name))
 
     async def list(
         self,

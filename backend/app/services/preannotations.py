@@ -5,7 +5,7 @@ from typing import Any
 
 from app.models import AnnotationLabel, AnnotationTask, PreannotationRun, Proposal, ProposalDecision
 from app.models.annotation import OPEN, SUBMITTED
-from app.models.preannotation import DELETED, DONE, RUNNING, STOPPED
+from app.models.preannotation import DELETED, DONE, QUEUED, RUNNING, STOPPED
 from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.preannotations import ModelCounts, PreannotationRepository
@@ -28,6 +28,7 @@ from app.services.errors import (
     NotAllowed,
     ProposalDecided,
     ProposalNotFound,
+    RunInProgress,
     RunNotFound,
     RunNotRunning,
     TaskClosed,
@@ -40,7 +41,9 @@ PROPOSABLE = ("classification", "ner", "qa", "row_label", "regression", "cell_re
 MAX_BATCH = 2000
 MAX_PARAMS_BYTES = 10_000
 # What a person may do to a run that is not deleted.
-MOVES = {RUNNING: (STOPPED, DONE), STOPPED: (RUNNING, DONE), DONE: (RUNNING,)}
+MOVES = {QUEUED: (STOPPED,), RUNNING: (STOPPED, DONE), STOPPED: (RUNNING, DONE), DONE: (RUNNING,)}
+# A run given to a preannotator is done when its rows are: nobody says so, and it cannot be opened again.
+QUEUE_MOVES = {QUEUED: (STOPPED,), RUNNING: (STOPPED,), STOPPED: (RUNNING,)}
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,9 @@ class RunView:
     active: int
     decisions: dict[str, int]
     can_edit: bool
+    # A run given to a preannotator: who, and how its rows are (`todo`, `leased`, `done`, `failed`).
+    preannotator: str | None = None
+    queue: dict[str, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -193,7 +199,25 @@ class PreannotationService:
         ids = [r.id for r in runs]
         proposals = await self._proposals.proposal_counts(ids)
         decisions = await self._proposals.decision_counts(ids)
-        return [RunView(r, *proposals.get(r.id, (0, 0)), decisions.get(r.id, {}), can_edit) for r in runs]
+        items = await self._proposals.item_counts([r.id for r in runs if r.preannotator_id is not None])
+        who = await self._proposals.preannotators([r.preannotator_id for r in runs if r.preannotator_id is not None])
+        views = []
+        for r in runs:
+            given = who.get(r.preannotator_id) if r.preannotator_id is not None else None
+            counts = items.get(r.id, {})
+            views.append(
+                RunView(
+                    r,
+                    *proposals.get(r.id, (0, 0)),
+                    decisions.get(r.id, {}),
+                    can_edit,
+                    f"{given.owner}/{given.name}" if given is not None else None,
+                    {s: counts.get(s, 0) for s in ("todo", "leased", "done", "failed")}
+                    if r.preannotator_id is not None
+                    else None,
+                )
+            )
+        return views
 
     # ---- runs
 
@@ -227,6 +251,9 @@ class PreannotationService:
         await self._proposals.commit()
         return await self._view(run, True)
 
+    async def views_of(self, runs: list[PreannotationRun], can_edit: bool) -> list[RunView]:
+        return await self._views(runs, can_edit)
+
     async def runs(self, actor: Actor, task_id: uuid.UUID) -> list[RunView]:
         _, _, role = await self._task(actor, task_id, edit=False)
         return await self._views(await self._proposals.runs_of(task_id), role in EDITORS)
@@ -240,8 +267,12 @@ class PreannotationService:
         """Stops a run, resumes it, or says it is done."""
         run, _ = await self._run(actor, run_id, edit=True)
         if status != run.status:
-            if status not in MOVES.get(run.status, ()):
+            moves = QUEUE_MOVES if run.preannotator_id is not None else MOVES
+            if status not in moves.get(run.status, ()):
                 raise InvalidRun(f"A run that is {run.status} cannot become {status}")
+            if run.preannotator_id is not None and status == RUNNING:
+                if await self._proposals.busy_run(run.task_id, run.id) is not None:
+                    raise RunInProgress
             run.status = status
             await self._proposals.commit()
             await self._proposals.refresh(run)
@@ -262,9 +293,17 @@ class PreannotationService:
         run, task = await self._run(actor, run_id, edit=True)
         if run.status != RUNNING:
             raise RunNotRunning
+        if run.preannotator_id is not None:
+            raise InvalidRun("The proposals of this run come from its preannotator")
+        _, dataset, _ = await self._annotations.load(actor, task.id)
+        return await self.store(run, task, dataset, items)
+
+    async def store(
+        self, run: PreannotationRun, task: AnnotationTask, dataset: Any, items: list[ProposalItem]
+    ) -> BatchResult:
+        """Checks and keeps the proposals of a batch: what `send` and the results of a preannotator share."""
         if not items or len(items) > MAX_BATCH:
             raise InvalidRun(f"A batch has between 1 and {MAX_BATCH} proposals")
-        _, dataset, _ = await self._annotations.load(actor, task.id)
         version = await self._versions.latest(dataset.id)
         sizes = {s.name: s.rows for s in splits_of(await self._versions.files(version.id))} if version else {}
         labels = {label.id: label for label in await self._labels.labels(task.id)}

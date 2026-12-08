@@ -406,7 +406,38 @@ au lieu que la plateforme l'appelle: rien n'a à atteindre sa machine.
 - **Écart avec l'issue** : l'adresse porte le propriétaire (`{owner}/{name}`, comme un dataset) et non le seul nom: deux
   personnes peuvent nommer le leur pareil. L'enregistrement se fait avec le jeton d'accès de son propriétaire (portée
   écriture); un jeton limité à ce seul usage vient avec l'issue 143.
-- Pas encore : la file de travail (140), le SDK (141), l'interface (142), la politique de confidentialité (143).
+- Pas encore : le SDK (141), l'interface (142), la politique de confidentialité (143).
+
+## 12quater. La file de travail (issue 140, épopée 144)
+
+Deux modes de run coexistent. En **push**, un script ouvre un run (`model`) et envoie ses lots lui-même. En **file**,
+on donne la tâche à un préannotateur enregistré (`preannotator: "owner/name"`) et c'est lui qui vient prendre les lignes.
+
+| Ce qui est dans le code | Où |
+|---|---|
+| `POST /api/tasks/{id}/preannotations` avec `preannotator`, `params`, `selection` (au lieu de `model`) | `routers/preannotations.py` |
+| `POST /api/preannotators/{owner}/{name}/claim` et `/results` (propriétaire seul) | `routers/preannotators.py` |
+| Table `preannotation_items` (une ligne du run: `todo`, `leased`, `done`, `failed`, bail, essais) | `models/preannotation.py` |
+| Les règles | `services/preannotation_queue.py` |
+| Le balayage (`POST /api/internal/dataset-uploads/expire`, déjà appelé par le worker) | `routers/internal.py` |
+
+- **Lancer** : refusé si le préannotateur ne fait pas ce type de tâche ou cette modalité, s'il est hors ligne ou parti,
+  si un run en file est déjà en cours sur la tâche (409), si les paramètres ne respectent pas son schéma (les défauts
+  sont complétés), ou s'il n'y a rien à faire. Les lignes sont choisies **au lancement** et gardées : `unannotated`
+  (défaut: sans réponse soumise), `all`, ou `sample` (`size` lignes, tirage reproductible avec `seed`).
+- **Prendre** : `claim` donne un lot sous un **bail** (`PREANNOTATION_LEASE_SECONDS`, 300 s) : texte de la ligne, ou
+  colonnes et cellules pour un tableau, avec les étiquettes de la tâche et les paramètres. Les lignes sortent par split
+  puis par rang. Sans travail : `lease` nul. Demander est un signe de vie. Deux demandes ne reçoivent jamais la même
+  ligne (`FOR UPDATE SKIP LOCKED`). Les lignes sont lues avec les droits de la personne qui a lancé le run.
+- **Rendre** : `results` envoie des propositions (vérifiées comme celles du push; une invalide fait échouer sa ligne,
+  les autres sont gardées) et les lignes qu'il n'a pas pu faire. Deux fois les mêmes résultats ne changent rien. 409 si
+  le bail est inconnu ou que ses lignes sont reparties ailleurs, ou si le run est arrêté.
+- **Bail expiré** : au prochain `claim`, les lignes reviennent (`todo`) jusqu'à `PREANNOTATION_MAX_TRIES` (3) essais,
+  puis échouent. Une ligne répondue à la main entre-temps est laissée de côté.
+- **État du run** : `queued` → `running` au premier lot; `done` quand plus rien n'est à faire; `failed` si aucune ligne
+  n'a pu être faite ou si le préannotateur est parti depuis `PREANNOTATION_ABANDON_AFTER_SECONDS` (1 h). `stopped` et
+  la reprise marchent comme pour le push. `queue` dans la réponse compte les lignes par état.
+- Un run en file refuse l'envoi direct de propositions. Les propositions restent des propositions: jamais des réponses.
 
 ## 13. Questions ouvertes
 

@@ -81,6 +81,12 @@ class Settings(BaseSettings):
     # Preannotators: how long after its last sign of life one is still online, and how many one person may register.
     PREANNOTATOR_ONLINE_AFTER_SECONDS: int = 90
     PREANNOTATORS_MAX: int = 50
+    # A run given to a preannotator: the most rows it holds, how long a batch is held before it is given to another
+    # try, how many tries a row has, and how long a preannotator may be gone before its runs are given up.
+    PREANNOTATION_MAX_ITEMS: int = 200_000
+    PREANNOTATION_LEASE_SECONDS: int = 300
+    PREANNOTATION_MAX_TRIES: int = 3
+    PREANNOTATION_ABANDON_AFTER_SECONDS: int = 3600
     TOKEN_RATE_PER_MINUTE: int = 600
     TOKENS_MAX_ACTIVE: int = 20
 

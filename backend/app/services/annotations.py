@@ -906,6 +906,18 @@ class AnnotationService:
             for i, a in mine.items()
         }
 
+    async def window(
+        self, actor: Actor, task: AnnotationTask, dataset: Dataset, split: str, offset: int, limit: int
+    ) -> tuple[list[str], list[list[Any]], int | None]:
+        """Rows of a split as the actor may read them: the names of the columns, the rows, and the index of the column
+        of text of the task (None for a table). For the services next to this one."""
+        page = await self._read(actor, dataset, split, offset, limit)
+        if page.split != split:
+            raise RowNotFound
+        names = [c.name for c in page.columns]
+        column = None if task.type in TABULAR else self._column_index(task, names)
+        return names, page.rows, column
+
     async def views_of(self, answers: list[Annotation]) -> list[AnswerView]:
         """The answers as they are read, in the order they were given (for the services next to this one)."""
         views = await self._views(dict(enumerate(answers)))
