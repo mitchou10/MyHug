@@ -31,3 +31,5 @@ Written in French, one file for each part of the product.
 | [Images](image-annotation-ideas.md) | Ideas and choices for the annotation of images |
 
 The [SDK](../sdk/README.md) and the [Helm chart](../helm/README.md) have their own README.
+
+To contribute, read [CONTRIBUTING.md](../CONTRIBUTING.md): the conventions of issues, commits and pull requests.

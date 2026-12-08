@@ -130,6 +130,8 @@ Keycloak les connexions. Le backend est le seul à décider : le worker n'a ni b
 
 ## Contribuer
 
+Les conventions des issues, des commits et des pull requests sont dans [CONTRIBUTING.fr.md](CONTRIBUTING.fr.md). Pour lancer les tests :
+
 ```bash
 cd backend && uv sync && uv run pytest     # il faut la base de test : docker compose -f docker-compose.test.yaml up -d --wait
 cd frontend && pnpm install && pnpm test

@@ -126,6 +126,8 @@ Keycloak the logins. The backend is the only one that decides: the worker has no
 
 ## Contributing
 
+The conventions of issues, commits and pull requests are in [CONTRIBUTING.md](CONTRIBUTING.md). To run the tests:
+
 ```bash
 cd backend && uv sync && uv run pytest     # needs the test database: docker compose -f docker-compose.test.yaml up -d --wait
 cd frontend && pnpm install && pnpm test
