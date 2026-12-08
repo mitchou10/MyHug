@@ -4,7 +4,8 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response, status
 
-from app.routers.deps import ActorDep, AnnotationExportServiceDep, AnnotationServiceDep
+from app.routers.deps import ActorDep, AnnotationAgreementServiceDep, AnnotationExportServiceDep, AnnotationServiceDep
+from app.schemas.agreement import AgreementOut, DisagreementsOut
 from app.schemas.annotation import (
     AnswerIn,
     AnswerOut,
@@ -194,15 +195,64 @@ async def get_progress(task_id: uuid.UUID, actor: ActorDep, service: AnnotationS
     return ProgressOut.of(await service.progress(actor, task_id))
 
 
+IOU = Annotated[
+    float,
+    Query(
+        gt=0,
+        le=1,
+        description="Stretches (of a sound, a video, a series or a text): how much two of them must overlap, as the "
+        "intersection over the union, to be the same one",
+    ),
+]
+
+
+@router.get(
+    "/api/tasks/{task_id}/agreement",
+    summary="How much the annotators agree",
+    description="Only the people who can edit the dataset. Krippendorff's alpha for labels (one or several) and "
+    "numbers, the F-measure of paired stretches for segments and entities, and for transcriptions the F-measure "
+    "counted with what is left of each text after the word error rate. Counted over the rows that more than one "
+    "annotator answered, on the answers submitted. Nothing is guessed: `value` is null when nothing can be compared.",
+)
+async def get_agreement(
+    task_id: uuid.UUID, actor: ActorDep, service: AnnotationAgreementServiceDep, iou: IOU = 0.5
+) -> AgreementOut:
+    return AgreementOut.of(await service.report(actor, task_id, iou))
+
+
+@router.get(
+    "/api/tasks/{task_id}/disagreements",
+    summary="The rows the annotators disagree on, with what they said and what it adds up to",
+    description="Only the people who can edit the dataset. The most divided rows first. `consensus` is the vote of the "
+    "annotators (ties go to the label listed first in the task), the mean, median and standard deviation of their "
+    "numbers, or the stretches that more than half of them marked, with the medians of their bounds.",
+)
+async def list_disagreements(
+    task_id: uuid.UUID,
+    actor: ActorDep,
+    service: AnnotationAgreementServiceDep,
+    iou: IOU = 0.5,
+    split: Annotated[str | None, Query(max_length=50)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> DisagreementsOut:
+    found = await service.disagreements(actor, task_id, threshold=iou, split=split, offset=offset, limit=limit)
+    return DisagreementsOut.of(found)
+
+
 @router.get(
     "/api/tasks/{task_id}/export",
-    summary="Export the answers on the images of a task",
+    summary="Export the answers on the images, sounds, videos and series of a task",
     description="Only the people who can edit the dataset. The server makes the file from the answers it holds: one "
     "answer for each image (the first one given, or the one of `annotator`), only the ones submitted on the image as "
     "it is now. Coordinates are in pixels where the format asks for it. Formats by task: image_classification "
     "`parquet` or `jsonl`; image_caption and image_vqa `jsonl`; image_detection `coco`, `yolo` or `voc`; "
     "image_segmentation `coco` or `masks` (PNG, 0 is the background); image_polyline `geojson`; image_keypoints "
-    "`coco`. The first one is the default. A format of several files comes as a zip.",
+    "`coco`. Stretches of a sound, a video or a series: audio_segments `csv`, `rttm` or `json`; audio_transcription "
+    "`vtt`, `srt`, `rttm`, `csv` or `json`; video_segments and timeseries_segments `csv` or `json`. They come in "
+    "seconds (in places for a series); with `consensus` they are the stretches that more than half of the annotators "
+    "marked (`iou` says how much two must overlap to be the same one). The first format is the default. A format of "
+    "several files comes as a zip.",
     response_class=Response,
     responses={200: {"content": {"application/octet-stream": {}}, "description": "The file"}},
 )
@@ -212,8 +262,10 @@ async def export_task(
     service: AnnotationExportServiceDep,
     format: Annotated[str | None, Query(max_length=20)] = None,
     annotator: Annotated[str | None, Query(max_length=255, description="Only the answers of this person")] = None,
+    consensus: Annotated[bool, Query(description="Stretches only: what most of the annotators marked")] = False,
+    iou: IOU = 0.5,
 ) -> Response:
-    made = await service.export(actor, task_id, format, annotator)
+    made = await service.export(actor, task_id, format, annotator, consensus=consensus, threshold=iou)
     return Response(
         made.data,
         media_type=made.content_type,

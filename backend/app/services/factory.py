@@ -18,6 +18,7 @@ from app.repositories.model_versions import ModelVersionRepository
 from app.repositories.models import ModelRepository
 from app.repositories.preannotations import PreannotationRepository
 from app.repositories.storage_references import StorageReferenceRepository
+from app.services.annotation_agreement import AnnotationAgreementService
 from app.services.annotation_export import AnnotationExportService
 from app.services.annotations import AnnotationService
 from app.services.column_annotations import ColumnAnnotationService
@@ -94,9 +95,18 @@ def build_annotations(db: AsyncSession, store: ObjectStore) -> AnnotationService
 
 
 def build_annotation_exports(db: AsyncSession, store: ObjectStore) -> AnnotationExportService:
+    versions = DatasetVersionRepository(db)
     return AnnotationExportService(
-        build_annotations(db, store), AnnotationRepository(db), ImageFiles(DatasetVersionRepository(db), store)
+        build_annotations(db, store),
+        AnnotationRepository(db),
+        ImageFiles(versions, store),
+        TimedFiles(versions, build_dataset_versions(db, store, NoJobs())),
+        build_annotation_agreement(db, store),
     )
+
+
+def build_annotation_agreement(db: AsyncSession, store: ObjectStore) -> AnnotationAgreementService:
+    return AnnotationAgreementService(build_annotations(db, store), AnnotationRepository(db))
 
 
 def build_column_annotations(db: AsyncSession, store: ObjectStore) -> ColumnAnnotationService:

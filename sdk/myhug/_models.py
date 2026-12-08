@@ -55,6 +55,24 @@ class AccessTokenOut(BaseModel):
     revoked_at: Annotated[AwareDatetime | None, Field(title="Revoked At")]
 
 
+class Measure(StrEnum):
+    krippendorff_alpha = "krippendorff_alpha"
+    region_f1 = "region_f1"
+    transcription_f1 = "transcription_f1"
+
+
+class AgreementOut(BaseModel):
+    measure: Annotated[Measure, Field(title="Measure")]
+    value: Annotated[float | None, Field(title="Value")]
+    rows_answered: Annotated[int, Field(title="Rows Answered")]
+    rows_compared: Annotated[int, Field(title="Rows Compared")]
+    rows_disagreeing: Annotated[int, Field(title="Rows Disagreeing")]
+    annotators: Annotated[int, Field(title="Annotators")]
+    mean_row_agreement: Annotated[float | None, Field(title="Mean Row Agreement")]
+    wer: Annotated[float | None, Field(title="Wer")]
+    threshold: Annotated[float | None, Field(title="Threshold")]
+
+
 class Reason(RootModel[str]):
     root: Annotated[str, Field(max_length=2000, title="Reason")]
 
@@ -1072,6 +1090,15 @@ class MemberOut(BaseModel):
     role: Annotated[Role2, Field(title="Role")]
     added_by: Annotated[str, Field(title="Added By")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
+
+
+class MergedOut(BaseModel):
+    start: Annotated[float, Field(title="Start")]
+    end: Annotated[float, Field(title="End")]
+    label_id: Annotated[UUID | None, Field(title="Label Id")]
+    track: Annotated[int, Field(title="Track")]
+    text: Annotated[str | None, Field(title="Text")]
+    votes: Annotated[int, Field(title="Votes")]
 
 
 class Kind4(StrEnum):
@@ -2129,6 +2156,11 @@ class VersionOut(BaseModel):
     columns: Annotated[list[ColumnOut], Field(title="Columns")]
 
 
+class VoteOut(BaseModel):
+    label_id: Annotated[UUID, Field(title="Label Id")]
+    count: Annotated[int, Field(title="Count")]
+
+
 class WarningOut(BaseModel):
     label_id: Annotated[UUID, Field(title="Label Id")]
     start: Annotated[int, Field(title="Start")]
@@ -2239,6 +2271,17 @@ class ColumnSummaryOut(BaseModel):
             title="Disagreements",
         ),
     ]
+
+
+class ConsensusOut(BaseModel):
+    answers: Annotated[int, Field(title="Answers")]
+    votes: Annotated[list[VoteOut], Field(title="Votes")]
+    label_id: Annotated[UUID | None, Field(title="Label Id")]
+    labels: Annotated[list[UUID], Field(title="Labels")]
+    mean: Annotated[float | None, Field(title="Mean")]
+    median: Annotated[float | None, Field(title="Median")]
+    std: Annotated[float | None, Field(title="Std")]
+    items: Annotated[list[MergedOut], Field(title="Items")]
 
 
 class DatasetOut(BaseModel):
@@ -2573,6 +2616,11 @@ class ProposalOut(BaseModel):
     payload: ProposalPayload
 
 
+class ReviewedOut(BaseModel):
+    annotator: Annotated[str, Field(title="Annotator")]
+    answer: AnswerOut
+
+
 class RowOut(BaseModel):
     row_index: Annotated[int, Field(title="Row Index")]
     text: Annotated[str, Field(title="Text")]
@@ -2601,3 +2649,16 @@ class BatchIn(BaseModel):
     items: Annotated[
         list[ProposalIn], Field(max_length=2000, min_length=1, title="Items")
     ]
+
+
+class DisagreementOut(BaseModel):
+    split: Annotated[str, Field(title="Split")]
+    row_index: Annotated[int, Field(title="Row Index")]
+    agreement: Annotated[float, Field(title="Agreement")]
+    consensus: ConsensusOut
+    answers: Annotated[list[ReviewedOut], Field(title="Answers")]
+
+
+class DisagreementsOut(BaseModel):
+    total: Annotated[int, Field(title="Total")]
+    items: Annotated[list[DisagreementOut], Field(title="Items")]
