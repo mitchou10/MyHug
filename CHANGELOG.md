@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.55.0](https://github.com/mitchou10/MyHug/compare/v0.54.0...v0.55.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** interactive proposals of a shape from a click or a box ([4f0956a](https://github.com/mitchou10/MyHug/commit/4f0956a815158179fdad688080474ab5a66e422d)), closes [#171](https://github.com/mitchou10/MyHug/issues/171)
+
 ## [0.54.0](https://github.com/mitchou10/MyHug/compare/v0.53.0...v0.54.0) (2026-12-08)
 
 
