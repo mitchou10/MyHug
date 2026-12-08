@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.38.0...frontend-v0.39.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** proposals for the tracking of objects in a video ([f37c8a7](https://github.com/mitchou10/MyHug/commit/f37c8a7745cf3c6a6b360397643ce38f1c1be502)), closes [#186](https://github.com/mitchou10/MyHug/issues/186)
+
 ## [0.38.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.37.0...frontend-v0.38.0) (2026-12-08)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.56.0](https://github.com/mitchou10/MyHug/compare/v0.55.0...v0.56.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** proposals for the tracking of objects in a video ([f37c8a7](https://github.com/mitchou10/MyHug/commit/f37c8a7745cf3c6a6b360397643ce38f1c1be502)), closes [#186](https://github.com/mitchou10/MyHug/issues/186)
+
 ## [0.55.0](https://github.com/mitchou10/MyHug/compare/v0.54.0...v0.55.0) (2026-12-08)
 
 
