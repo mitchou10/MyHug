@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.60.0](https://github.com/mitchou10/MyHug/compare/v0.59.2...v0.60.0) (2026-12-08)
+
+
+### Features
+
+* **frontend:** a bear for the favicon and MyHug as the title of the tab ([8296aeb](https://github.com/mitchou10/MyHug/commit/8296aeb3612534fb6fbc7f1cedf8bd375395b497))
+* show the version of the backend and of the frontend in the profile ([dd25b3f](https://github.com/mitchou10/MyHug/commit/dd25b3fcbabb22d27eb5a2d4e990ccbef6a6e414))
+
 ## [0.59.2](https://github.com/mitchou10/MyHug/compare/v0.59.1...v0.59.2) (2026-12-08)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.45.0](https://github.com/mitchou10/MyHug/compare/backend-v0.44.2...backend-v0.45.0) (2026-12-08)
+
+
+### Features
+
+* show the version of the backend and of the frontend in the profile ([dd25b3f](https://github.com/mitchou10/MyHug/commit/dd25b3fcbabb22d27eb5a2d4e990ccbef6a6e414))
+
 ## [0.44.2](https://github.com/mitchou10/MyHug/compare/backend-v0.44.1...backend-v0.44.2) (2026-12-08)
 
 
