@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.41.1](https://github.com/mitchou10/MyHug/compare/frontend-v0.41.0...frontend-v0.41.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **collections:** read the datasets from the API, not from the mock data ([c03c893](https://github.com/mitchou10/MyHug/commit/c03c8932c4d048863a7117ac70cc2592cdb11dff))
+
 ## [0.41.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.40.0...frontend-v0.41.0) (2026-12-08)
 
 

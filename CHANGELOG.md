@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.59.1](https://github.com/mitchou10/MyHug/compare/v0.59.0...v0.59.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **collections:** read the datasets from the API, not from the mock data ([c03c893](https://github.com/mitchou10/MyHug/commit/c03c8932c4d048863a7117ac70cc2592cdb11dff))
+
 ## [0.59.0](https://github.com/mitchou10/MyHug/compare/v0.58.0...v0.59.0) (2026-12-08)
 
 
