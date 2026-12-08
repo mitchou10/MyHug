@@ -19,7 +19,7 @@ export function RegionsForm(props: RowFormProps) {
   const { task, row } = props
   const series = task.type.startsWith('timeseries')
   const transcribing = task.type === 'audio_transcription'
-  const [drafts, setDrafts] = useState<Draft[]>(row.mine?.regions.map(draftOf) ?? [])
+  const [drafts, setDrafts] = useState<Draft[]>((row.mine ?? row.proposal?.answer)?.regions.map(draftOf) ?? [])
   const valid = (d: Draft) => d.start.trim() !== '' && d.end.trim() !== '' && Number(d.end) > Number(d.start) && Number(d.start) >= 0
   const useful = (d: Draft) => (transcribing ? d.text.trim() !== '' || d.labelId !== '' : d.labelId !== '')
   const ready = drafts.every((d) => valid(d) && useful(d))

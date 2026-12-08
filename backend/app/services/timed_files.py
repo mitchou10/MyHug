@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -7,6 +8,7 @@ from app.models import Dataset, DatasetFile, DatasetSeries, DatasetVersion
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.services import tables
 from app.services.dataset_versions import DatasetVersionService
+from app.storage import ObjectStore
 
 AUDIO, VIDEO = "audio/", "video/"
 ORDER = ("train", "validation", "test")
@@ -60,14 +62,44 @@ def _sorted(found: dict[str, list[Element]]) -> dict[str, list[Element]]:
     return dict(sorted(found.items(), key=lambda kv: (ORDER.index(kv[0]) if kv[0] in ORDER else 3, kv[0])))
 
 
+@dataclass(frozen=True)
+class SignedMedia:
+    """A sound or a video as a preannotator reads it: a signed address of the storage that stops working after a while
+    (it opens this file and no other), the path in the dataset, and what is known of it."""
+
+    path: str
+    url: str
+    content_type: str
+    duration_s: float
+    sample_rate: int | None
+    channels: int | None
+    fps: float | None
+    width: int | None
+    height: int | None
+
+
 class TimedFiles:
     """The sounds, the videos and the series of a dataset as the rows of an annotation task: one row per element of the
     latest version, in the order of their path, in the split their path says (`train` when it says none). As with the
     images, the row of an element is its place in that list."""
 
-    def __init__(self, versions: DatasetVersionRepository, files: DatasetVersionService) -> None:
+    def __init__(self, versions: DatasetVersionRepository, files: DatasetVersionService, store: ObjectStore) -> None:
         self._versions = versions
         self._files = files
+        self._store = store
+
+    async def signed(self, elements: list[Element], expires_in: int) -> list[SignedMedia]:
+        """The sounds or the videos, each with an address that opens it for `expires_in` seconds."""
+        files = [e.file for e in elements]
+        urls = await asyncio.gather(
+            *(self._store.presign_get(f.storage_key, expires_in, f.path.rsplit("/", 1)[-1]) for f in files)
+        )
+        return [
+            SignedMedia(
+                f.path, url, f.content_type, f.duration_s or 0.0, f.sample_rate, f.channels, f.fps, f.width, f.height
+            )
+            for f, url in zip(files, urls, strict=True)
+        ]
 
     async def latest(self, dataset: Dataset, kind: str) -> tuple[DatasetVersion | None, dict[str, list[Element]]]:
         """`kind` is `audio`, `video` or `timeseries`. Only the sounds and videos that were looked into count."""

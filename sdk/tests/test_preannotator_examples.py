@@ -90,3 +90,46 @@ def test_the_adapters_of_each_family(monkeypatch) -> None:
     mood = mod.Mood()
     mood.setup()
     assert mood.dry_run(mood.task("classification", ["pos", "neg"]), ["fine"])[0].payload["label_id"] == "label:pos"
+
+
+def test_the_sounds_and_the_videos() -> None:
+    from myhug import Media
+
+    marker = load("mark_sounds").Marker()
+    sound = Media("https://x/a.wav", "a.wav", duration_s=4.0)
+    segments = marker.task("audio_segments", ["bird"])
+    assert marker.dry_run(segments, [sound])[0].payload["regions"] == [
+        {"start": 0, "end": 2.0, "track": 0, "label_ids": ["label:bird"]}
+    ]
+    text = marker.dry_run(marker.task("audio_transcription"), [sound])[0].payload["regions"][0]
+    assert text["text"] == "..." and text["label_ids"] == []
+    assert marker.dry_run(marker.task("video_caption"), [sound])[0].payload["captions"] == ["A file of 4.0 seconds"]
+    assert marker.dry_run(marker.task("video_classification", ["clip"]), [sound])[0].payload["label_id"] == "label:clip"
+    assert marker.dry_run(segments, [Media("https://x/b.wav", duration_s=0.04)])[0].error == "The file is too short"
+    assert marker.dry_run(marker.task("audio_segments"), [sound])[0].error == "The task has no label"
+
+
+def test_a_stretch_is_checked_against_the_file() -> None:
+    import pytest
+
+    from myhug import InvalidResult, Media, Preannotator
+
+    def ears(make):
+        class Ears(Preannotator):
+            name = "ada/ears"
+            task_types = ("audio_segments", "audio_transcription")
+
+            def predict(self, task, items):
+                return [make(task) for _ in items]
+
+        return Ears()
+
+    sound = Media("https://x/a.wav", duration_s=2.5)
+    for make, kind, why in (
+        (lambda t: t.segments([(0, 9, "bird")]), "audio_segments", "ends after the file"),
+        (lambda t: t.segments([(1, 1.01, "bird")]), "audio_segments", "0.05 s"),
+        (lambda t: t.transcript([(0, 1, "")]), "audio_transcription", "text or a label"),
+    ):
+        model = ears(make)
+        with pytest.raises(InvalidResult, match=why):
+            model.dry_run(model.task(kind, ["bird"]), [sound])

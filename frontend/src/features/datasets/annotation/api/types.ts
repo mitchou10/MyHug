@@ -26,6 +26,8 @@ export const isCaptioning = (type: ApiTaskType) => type.endsWith('_caption')
 /** The tasks whose rows are images, sounds, videos or series, not rows of a table. */
 /** The tasks on images a model can propose an answer for: a label, a text, questions, shapes or points. */
 export const isProposableImage = (type: ApiTaskType) => type === 'image_classification' || type === 'image_caption' || type === 'image_vqa' || type === 'image_detection' || type === 'image_segmentation' || type === 'image_polyline' || type === 'image_keypoints'
+/** The tasks on sounds and videos a model can propose an answer for: a label, a text, or stretches of time. */
+export const isProposableTimed = (type: ApiTaskType) => ['audio_classification', 'audio_caption', 'audio_segments', 'audio_transcription', 'video_classification', 'video_caption', 'video_segments'].includes(type)
 export const isElement = (type: ApiTaskType) => isImage(type) || isTimed(type)
 /** The tasks where shapes are drawn on the image: boxes and polygons (detection), regions (segmentation), lines. */
 export const isShapes = (type: ApiTaskType) => type === 'image_detection' || type === 'image_segmentation' || type === 'image_polyline'

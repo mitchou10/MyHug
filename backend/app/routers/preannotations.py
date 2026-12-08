@@ -34,6 +34,7 @@ def proposal_body(data) -> AnswerBody:  # noqa: ANN001
         captions=p.captions,
         objects=AnswerOut.object_inputs(p.objects),
         keypoints=AnswerOut.keypoint_inputs(p.keypoints),
+        regions=AnswerOut.region_inputs(p.regions),
         column=None
         if p.column is None
         else ColumnInput(

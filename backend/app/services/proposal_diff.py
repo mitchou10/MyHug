@@ -32,6 +32,18 @@ def payload_of(body: Any) -> dict[str, Any]:
             {"instance": k.instance, "label_id": str(k.label_id), "x": k.x, "y": k.y, "occluded": k.occluded}
             for k in body.keypoints
         ]
+    if body.regions is not None:
+        out["regions"] = [
+            {
+                "start": str(r.start),
+                "end": str(r.end),
+                "track": r.track,
+                "label_ids": [str(i) for i in r.label_ids],
+                "text": r.text,
+                "reason": r.reason,
+            }
+            for r in body.regions
+        ]
     if body.column is not None:
         c = body.column
         out["column"] = {
@@ -97,6 +109,16 @@ def _keypoint(item: dict[str, Any]) -> tuple[int, str, float, float, bool]:
     return item["instance"], item["label_id"], round(item["x"], 6), round(item["y"], 6), bool(item.get("occluded"))
 
 
+def _region(item: dict[str, Any]) -> tuple[int, float, float, tuple[str, ...], str]:
+    return (
+        item.get("track") or 0,
+        round(float(item["start"]), 4),
+        round(float(item["end"]), 4),
+        tuple(sorted(item.get("label_ids") or [])),
+        " ".join((item.get("text") or "").split()),
+    )
+
+
 COLUMN_FIELDS = ("role_label_id", "value_type", "formats", "unit", "description")
 
 
@@ -127,6 +149,7 @@ def canonical(payload: dict[str, Any]) -> dict[str, Any]:
         "objects": sorted(_object(o) for o in payload.get("objects") or []),
         "keypoints": sorted(_keypoint(k) for k in payload.get("keypoints") or []),
         "column": _column(payload.get("column")),
+        "regions": sorted(_region(r) for r in payload.get("regions") or []),
     }
 
 
@@ -134,7 +157,7 @@ def same(proposal: dict[str, Any], answer: dict[str, Any]) -> bool:
     return canonical(proposal) == canonical(answer)
 
 
-def _iou(a: tuple[int, int], b: tuple[int, int]) -> float:
+def _iou(a: tuple[float, float], b: tuple[float, float]) -> float:
     inter = max(0, min(a[1], b[1]) - max(a[0], b[0]))
     union = (a[1] - a[0]) + (b[1] - b[0]) - inter
     return inter / union if union else 0.0
@@ -315,6 +338,33 @@ def _column_effort(proposed: dict[str, Any] | None, given: dict[str, Any] | None
     return sum(1 for a, b in zip(before[1:], after[1:], strict=True) if a != b) / len(COLUMN_FIELDS)
 
 
+def _regions_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]], text: bool) -> float:
+    """1 - F-measure of the stretches. A stretch of the model is kept when one of the person overlaps it by half or more
+    in time (and has the same label, unless it is a transcription). In a transcription a kept stretch counts as much as
+    its text is like the one it became."""
+    if not proposed and not given:
+        return 0.0
+    free = list(given)
+    hits = 0.0
+    for p in proposed:
+        span = (float(p["start"]), float(p["end"]))
+        best, best_overlap = None, 0.5 - 1e-9
+        for g in free:
+            if not text and set(g.get("label_ids") or []) != set(p.get("label_ids") or []):
+                continue
+            overlap = _iou(span, (float(g["start"]), float(g["end"])))
+            if overlap > best_overlap:
+                best, best_overlap = g, overlap
+        if best is not None:
+            free.remove(best)
+            same = SequenceMatcher(None, (p.get("text") or "").strip(), (best.get("text") or "").strip()).ratio()
+            hits += same if text else 1.0
+    if hits == 0:
+        return 1.0
+    precision, recall = hits / len(proposed), hits / len(given)
+    return 1 - 2 * precision * recall / (precision + recall)
+
+
 def _cells_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]]) -> float:
     """The part of the flagged cells that differ (a column flagged by one side only, or flagged otherwise)."""
     before, after = {c["column"]: _cell(c) for c in proposed}, {c["column"]: _cell(c) for c in given}
@@ -347,11 +397,15 @@ def effort(
         )
     elif task_type == "image_keypoints":
         score = _keypoints_effort(proposal.get("keypoints") or [], answer.get("keypoints") or [])
+    elif task_type in ("audio_segments", "audio_transcription", "video_segments"):
+        score = _regions_effort(
+            proposal.get("regions") or [], answer.get("regions") or [], task_type == "audio_transcription"
+        )
     elif task_type == "column_schema":
         score = _column_effort(proposal.get("column"), answer.get("column"))
-    elif task_type == "image_caption":
+    elif task_type.endswith("_caption"):
         score = _captions_effort(proposal.get("captions") or [], answer.get("captions") or [])
-    elif task_type == "image_classification" and (proposal.get("labels") or answer.get("labels")):
+    elif task_type.endswith("_classification") and (proposal.get("labels") or answer.get("labels")):
         score = _labels_effort(proposal.get("labels") or [], answer.get("labels") or [])
     else:
         score = 1.0  # a label: it is the same or it is not

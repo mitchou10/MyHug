@@ -32,6 +32,7 @@ from app.services.annotations import (
     KeypointInput,
     ObjectInput,
     PairInput,
+    RegionInput,
     SpanInput,
     modality_of,
 )
@@ -68,6 +69,13 @@ PROPOSABLE = (
     "image_polyline",
     "image_keypoints",
     "column_schema",
+    "audio_classification",
+    "audio_caption",
+    "audio_segments",
+    "audio_transcription",
+    "video_classification",
+    "video_caption",
+    "video_segments",
 )
 MAX_BATCH = 2000
 MAX_PARAMS_BYTES = 10_000
@@ -162,6 +170,7 @@ def body_of(payload: dict[str, Any]) -> AnswerBody:
     objects = payload.get("objects")
     keypoints = payload.get("keypoints")
     column = payload.get("column")
+    regions = payload.get("regions")
     return AnswerBody(
         label_id=uuid.UUID(payload["label_id"]) if payload.get("label_id") else None,
         reason=payload.get("reason"),
@@ -211,6 +220,19 @@ def body_of(payload: dict[str, Any]) -> AnswerBody:
         else [
             KeypointInput(k["instance"], uuid.UUID(k["label_id"]), k["x"], k["y"], bool(k.get("occluded")))
             for k in keypoints
+        ],
+        regions=None
+        if regions is None
+        else [
+            RegionInput(
+                Decimal(r["start"]),
+                Decimal(r["end"]),
+                r.get("track") or 0,
+                [uuid.UUID(i) for i in r.get("label_ids") or []],
+                r.get("text"),
+                r.get("reason"),
+            )
+            for r in regions
         ],
     )
 
@@ -464,6 +486,7 @@ class PreannotationService:
             "objects": body.objects is not None,
             "keypoints": body.keypoints is not None,
             "column": body.column is not None,
+            "regions": body.regions is not None,
         }
         wanted = {
             "classification": "label_id",
@@ -480,6 +503,13 @@ class PreannotationService:
             "image_polyline": "objects",
             "image_keypoints": "keypoints",
             "column_schema": "column",
+            "audio_classification": "labels" if task.config.get("multiple") else "label_id",
+            "audio_caption": "captions",
+            "audio_segments": "regions",
+            "audio_transcription": "regions",
+            "video_classification": "labels" if task.config.get("multiple") else "label_id",
+            "video_caption": "captions",
+            "video_segments": "regions",
         }[task.type]
         if [k for k, v in used.items() if v] != [wanted]:
             raise InvalidRun(f"A proposal for this task holds {wanted} and nothing else")
@@ -512,6 +542,14 @@ class PreannotationService:
                 AnnotationService._objects(task, body.objects, labels)  # noqa: SLF001 - what an answer is held to
             if body.keypoints is not None:
                 AnnotationService._keypoints(body.keypoints, labels)  # noqa: SLF001
+            if body.regions is not None:
+                # The length of the element is read when a person validates it: here, the rest of the rules.
+                if not body.regions or len(AnnotationService._regions(task, body.regions, labels, None)) != len(
+                    body.regions
+                ):  # noqa: SLF001
+                    raise InvalidRun(
+                        "A proposal holds regions that say something: a label, or a text for a transcription"
+                    )
         except (InvalidTask, LabelNotFound) as error:
             raise InvalidRun(str(error)) from error
         if body.column is not None:

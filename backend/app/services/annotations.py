@@ -49,7 +49,7 @@ from app.services.errors import (
     TaskNotFound,
 )
 from app.services.image_files import ImageFiles, ImageRef, SignedImage
-from app.services.timed_files import Element, MediaRef, SeriesRef, TimedFiles
+from app.services.timed_files import Element, MediaRef, SeriesRef, SignedMedia, TimedFiles
 from app.services.value_formats import matches
 
 # The kinds of task that can be made today: the others are known (the list of the interface) but come later.
@@ -138,7 +138,11 @@ ANNOTATORS = (*EDITORS, ANNOTATOR)
 
 def modality_of(task_type: str) -> str:
     """The kind of data a task reads, as the statistics of the models tell it."""
-    return "image" if task_type in IMAGES else "table" if task_type in (*TABULAR, *COLUMNAR) else "text"
+    if task_type in IMAGES:
+        return "image"
+    if task_type in (*TABULAR, *COLUMNAR):
+        return "table"
+    return "audio" if task_type.startswith("audio") else "video" if task_type.startswith("video") else "text"
 
 
 MAX_LABELS = 200
@@ -1078,6 +1082,13 @@ class AnnotationService:
         `expires_in` seconds. For the services next to this one: who may read them is for the caller to have checked."""
         _, found = await self._files(task, dataset)
         return await self._images.signed(found.get(split, [])[offset : offset + limit], expires_in)
+
+    async def signed_media(
+        self, task: AnnotationTask, dataset: Dataset, split: str, offset: int, limit: int, expires_in: int
+    ) -> list[SignedMedia]:
+        """The sounds or the videos of rows `offset` to `offset + limit` of a split, each with a signed address."""
+        _, found = await self._files(task, dataset)
+        return await self._timed.signed(found.get(split, [])[offset : offset + limit], expires_in)
 
     async def views_of(self, answers: list[Annotation]) -> list[AnswerView]:
         """The answers as they are read, in the order they were given (for the services next to this one)."""

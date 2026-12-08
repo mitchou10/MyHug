@@ -2109,8 +2109,49 @@ export interface components {
             values: unknown[] | null;
             /** @description A task on images: the image of the row */
             image?: components["schemas"]["ClaimImageOut"] | null;
+            /** @description A task on a sound or a video: the file of the row */
+            media?: components["schemas"]["ClaimMediaOut"] | null;
             /** @description A task that describes the columns: the column at this place, and a few of its values */
             column?: components["schemas"]["ClaimColumnOut"] | null;
+        };
+        /** ClaimMediaOut */
+        ClaimMediaOut: {
+            /**
+             * Path
+             * @description Where the sound or the video is in the dataset
+             */
+            path: string;
+            /**
+             * Url
+             * @description A signed address of the storage that opens this file, and no other, until a little after the lease ends. Fetch it with a plain GET: it needs no token (and must not be sent one)
+             */
+            url: string;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Duration S
+             * @description In seconds
+             */
+            duration_s: number;
+            /**
+             * Sample Rate
+             * @description A sound or the sound of a video, in Hz
+             */
+            sample_rate: number | null;
+            /** Channels */
+            channels: number | null;
+            /**
+             * Fps
+             * @description A video: frames in a second
+             */
+            fps: number | null;
+            /**
+             * Width
+             * @description A video: in pixels
+             */
+            width: number | null;
+            /** Height */
+            height: number | null;
         };
         /** ClaimTaskOut */
         ClaimTaskOut: {
@@ -4282,6 +4323,11 @@ export interface components {
             keypoints?: components["schemas"]["KeypointIn"][] | null;
             /** @description What one column of the table is (`column_schema`: a row is a column, by its place) */
             column?: components["schemas"]["ColumnProposalIn"] | null;
+            /**
+             * Regions
+             * @description The stretches of a sound or a video, in seconds (`audio_segments`, `audio_transcription`, `video_segments`): a label for a segment, a text (and perhaps a label) for a transcription
+             */
+            regions?: components["schemas"]["RegionIn"][] | null;
         };
         /**
          * QueueOut

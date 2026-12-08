@@ -92,7 +92,7 @@ def build_annotations(db: AsyncSession, store: ObjectStore) -> AnnotationService
         build_dataset_versions(db, store, NoJobs()),
         PreannotationRepository(db),
         ImageFiles(versions, store),
-        TimedFiles(versions, build_dataset_versions(db, store, NoJobs())),
+        TimedFiles(versions, build_dataset_versions(db, store, NoJobs()), store),
         max_tasks=settings.ANNOTATION_TASKS_MAX,
     )
 
@@ -103,7 +103,7 @@ def build_annotation_exports(db: AsyncSession, store: ObjectStore) -> Annotation
         build_annotations(db, store),
         AnnotationRepository(db),
         ImageFiles(versions, store),
-        TimedFiles(versions, build_dataset_versions(db, store, NoJobs())),
+        TimedFiles(versions, build_dataset_versions(db, store, NoJobs()), store),
         build_annotation_agreement(db, store),
     )
 
