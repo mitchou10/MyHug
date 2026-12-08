@@ -1,5 +1,4 @@
 import { Play } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import type { Dataset } from '../../mockData'
 import { Files, fileUrl } from './files'
@@ -7,28 +6,24 @@ import { hue } from './seed'
 
 const mmss = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`
 
-const SHOWN = 8
+const PAGE = 6
 
 /** The real videos of a dataset of the API: the first ones, each with the player of the browser. The light copy the system made
  *  is played when there is one, else the file itself; nothing is loaded before the person presses play. */
 function ApiVideos({ dataset: d }: { dataset: Dataset }) {
-  const { t } = useTranslation()
   return (
-    <Files dataset={d} kind="video">
+    <Files dataset={d} kind="video" pageSize={PAGE}>
       {(videos) => (
-        <div className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {videos.slice(0, SHOWN).map((f) => (
-              <figure key={f.path} className="overflow-hidden rounded-lg border">
-                <video controls preload="metadata" src={fileUrl(d, f.path, f.prepared ? 'proxy' : 'stream')} aria-label={f.path} className="aspect-video w-full bg-black" />
-                <figcaption className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                  <span className="truncate text-muted-foreground">{f.path}</span>
-                  {f.duration_s != null && <Badge variant="secondary">{mmss(f.duration_s)}</Badge>}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-          {videos.length > SHOWN && <p className="text-center text-sm text-muted-foreground">{t('datasets.videos.more', { count: videos.length - SHOWN })}</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {videos.map((f) => (
+            <figure key={f.path} className="overflow-hidden rounded-lg border">
+              <video controls preload="metadata" src={fileUrl(d, f.path, f.prepared ? 'proxy' : 'stream')} aria-label={f.path} className="aspect-video w-full bg-black" />
+              <figcaption className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                <span className="truncate text-muted-foreground">{f.path}</span>
+                {f.duration_s != null && <Badge variant="secondary">{mmss(f.duration_s)}</Badge>}
+              </figcaption>
+            </figure>
+          ))}
         </div>
       )}
     </Files>

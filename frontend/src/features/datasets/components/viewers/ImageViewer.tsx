@@ -1,27 +1,22 @@
-import { useTranslation } from 'react-i18next'
 import type { Dataset } from '../../mockData'
 import { Files, fileUrl } from './files'
 import { hue, seeded } from './seed'
 
-const SHOWN = 24
+const PAGE = 12
 
 /** The real images of a dataset of the API: the first ones as thumbnails, each one opened from the storage. The boxes are not
  *  here: they belong to a task, and the annotation space draws them on the image. */
 function ApiImages({ dataset: d }: { dataset: Dataset }) {
-  const { t } = useTranslation()
   return (
-    <Files dataset={d} kind="image">
+    <Files dataset={d} kind="image" pageSize={PAGE}>
       {(images) => (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {images.slice(0, SHOWN).map((f) => (
-              <figure key={f.path} className="overflow-hidden rounded-lg border">
-                <img src={fileUrl(d, f.path)} alt={f.path} loading="lazy" className="aspect-video w-full bg-muted object-cover" />
-                <figcaption className="truncate px-2 py-1.5 text-xs text-muted-foreground">{f.path}</figcaption>
-              </figure>
-            ))}
-          </div>
-          {images.length > SHOWN && <p className="text-center text-sm text-muted-foreground">{t('datasets.images.more', { count: images.length - SHOWN })}</p>}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {images.map((f) => (
+            <figure key={f.path} className="overflow-hidden rounded-lg border">
+              <img src={fileUrl(d, f.path)} alt={f.path} loading="lazy" className="aspect-video w-full bg-muted object-cover" />
+              <figcaption className="truncate px-2 py-1.5 text-xs text-muted-foreground">{f.path}</figcaption>
+            </figure>
+          ))}
         </div>
       )}
     </Files>

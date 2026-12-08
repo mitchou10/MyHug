@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import type { Dataset } from '../../mockData'
@@ -21,4 +22,19 @@ it('shows the real images of a dataset of the API, from the storage, and not the
 it('says so when the dataset holds no image', async () => {
   show([file('annotations.json', 'application/json')])
   expect(await screen.findByText(/no image in this dataset|aucune image/i)).toBeTruthy()
+})
+
+it('turns the pages of a dataset of many images', async () => {
+  const user = userEvent.setup()
+  show(Array.from({ length: 30 }, (_, i) => file(`train/${String(i).padStart(3, '0')}.jpg`)))
+  expect(await screen.findAllByRole('img')).toHaveLength(12)
+  expect(screen.getByText('1–12 of 30')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(await screen.findByText('13–24 of 30')).toBeTruthy()
+  expect(screen.getAllByRole('img')[0].getAttribute('src')).toBe('/api/datasets/ada/coco/files/train/012.jpg')
+  await user.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(await screen.findByText('25–30 of 30')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Previous page' }))
+  expect(screen.getByText('13–24 of 30')).toBeTruthy()
 })
