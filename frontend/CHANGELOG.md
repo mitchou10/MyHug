@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.35.0...frontend-v0.36.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** proposals for the description of the columns of a table ([b8a5d06](https://github.com/mitchou10/MyHug/commit/b8a5d0676311b03d4ecde4bfe7e9b8ffd49b54b6)), closes [#173](https://github.com/mitchou10/MyHug/issues/173)
+
 ## [0.35.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.34.0...frontend-v0.35.0) (2026-12-08)
 
 
