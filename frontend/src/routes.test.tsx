@@ -6,7 +6,7 @@ import { ada, renderApp, stubBackend } from '@/test/render'
 it('shows the landing page at /, with no navigation link in the header', async () => {
   stubBackend(null)
   renderApp('/')
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Build your next app on solid ground')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Datasets, models and annotation, on a platform you run yourself')
   expect(screen.queryByRole('link', { name: 'Features' })).not.toBeInTheDocument()
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
 })
@@ -25,7 +25,7 @@ it('shows a 404 page for an unknown address, with a way back', async () => {
   expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('link', { name: 'Back to home' }))
   expect(router.state.location.pathname).toBe('/')
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Build your next app')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Datasets, models and annotation')
 })
 
 it('scrolls to the section named in the address', async () => {
@@ -78,6 +78,6 @@ it('is translated when the language changes', async () => {
   renderApp('/')
   await userEvent.click(screen.getByRole('combobox', { name: 'Language' }))
   await userEvent.click(await screen.findByRole('option', { name: 'Français' }))
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Construisez votre prochaine application')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Jeux de données, modèles et annotation')
   expect(await screen.findByRole('button', { name: 'Se connecter' })).toBeInTheDocument()
 })
