@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.0](https://github.com/mitchou10/MyHug/compare/v0.51.0...v0.52.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** a threshold of confidence and the review ordered by confidence ([d019bc4](https://github.com/mitchou10/MyHug/commit/d019bc44de6a2d001264de1097f9e6ab678cfa8f)), closes [#172](https://github.com/mitchou10/MyHug/issues/172)
+
 ## [0.51.0](https://github.com/mitchou10/MyHug/compare/v0.50.0...v0.51.0) (2026-12-08)
 
 
