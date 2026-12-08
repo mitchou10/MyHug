@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/mitchou10/MyHug/compare/backend-v0.31.0...backend-v0.32.0) (2026-12-08)
+
+
+### Features
+
+* **annotation:** object tracking in video ([e0a1119](https://github.com/mitchou10/MyHug/commit/e0a1119c07b1e565d4c336934709516a844154c0))
+
 ## [0.31.0](https://github.com/mitchou10/MyHug/compare/backend-v0.30.0...backend-v0.31.0) (2026-12-08)
 
 
