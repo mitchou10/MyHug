@@ -169,26 +169,28 @@ your machine. The SDK gives only the contract; you write the model.
 ```python
 from myhug import Failed, Param, Preannotator, serve
 
+
 class Mood(Preannotator):
-    name = "ada/mood"                      # `owner/name`: the owner is the person who runs it
+    name = "ada/mood"  # `owner/name`: the owner is the person who runs it
     version = "1.0"
-    task_types = ("classification",)       # classification, ner, qa, row_label, regression, cell_review
-    max_batch = 50                         # the most items it takes at once
+    task_types = ("classification",)  # classification, ner, qa, row_label, regression, cell_review
+    max_batch = 50  # the most items it takes at once
     params = (Param("margin", "number", default=0.0, min=0, max=1),)  # what a person may set
 
-    def setup(self) -> None:               # once, before it registers: load the model here
+    def setup(self) -> None:  # once, before it registers: load the model here
         self.model = load_model()
 
-    def predict(self, task, items):        # one result for each item, in the same order
+    def predict(self, task, items):  # one result for each item, in the same order
         out = []
-        for item in items:                 # item.ref, item.text, or item.row (the cells by column name)
+        for item in items:  # item.ref, item.text, or item.row (the cells by column name)
             if not item.text:
-                out.append(Failed("The text is empty"))   # this item only: the others are kept
+                out.append(Failed("The text is empty"))  # this item only: the others are kept
             else:
                 out.append(task.label(self.model(item.text), confidence=0.9))
         return out
 
-serve(Mood())   # or: await aserve(Mood(), AsyncClient())
+
+serve(Mood())  # or: await aserve(Mood(), AsyncClient())
 ```
 
 - **What `serve` does**: registers (what it says replaces what it said), sends a heartbeat every 30 s even while
