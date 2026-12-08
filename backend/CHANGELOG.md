@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.0](https://github.com/mitchou10/MyHug/compare/backend-v0.34.0...backend-v0.35.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** choose a preannotator and follow its run in the annotation space ([7accb18](https://github.com/mitchou10/MyHug/commit/7accb18c2a98edc218a7f46a4e7c222fad42207b))
+
 ## [0.34.0](https://github.com/mitchou10/MyHug/compare/backend-v0.33.1...backend-v0.34.0) (2026-12-08)
 
 
