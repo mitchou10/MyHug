@@ -851,6 +851,18 @@
         "add": "Add a region",
         "tracks": "Tracks",
         "tracksPlaceholder": "Track 1 (separate names with commas)"
+      },
+      "tracking": {
+        "hint": "Follow each object: a keyframe gives its box (corners as fractions of the frame, 0 to 1) at a time in seconds. The box between two keyframes is worked out. Tick “Left the frame” when the object leaves.",
+        "none": "No object followed in this video yet.",
+        "label": "Label of track",
+        "noLabel": "Choose a label",
+        "time": "Time (s)",
+        "outside": "Left the frame",
+        "addKeyframe": "Add a keyframe",
+        "addTrack": "Add an object",
+        "removeTrack": "Remove track",
+        "removeKeyframe": "Remove keyframe"
       }
     },
     "loading": "Loading…",

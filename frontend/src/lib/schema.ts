@@ -1599,6 +1599,11 @@ export interface components {
              */
             regions?: components["schemas"]["RegionIn"][] | null;
             /**
+             * Tracks
+             * @description Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server.
+             */
+            tracks?: components["schemas"]["TrackIn"][] | null;
+            /**
              * Status
              * @default submitted
              * @enum {string}
@@ -1665,6 +1670,8 @@ export interface components {
             keypoints: components["schemas"]["KeypointOut"][];
             /** Regions */
             regions: components["schemas"]["RegionOut"][];
+            /** Tracks */
+            tracks: components["schemas"]["TrackOut"][];
         };
         /**
          * ApiIn
@@ -2884,6 +2891,34 @@ export interface components {
              * @enum {string}
              */
             origin: "declared" | "measured";
+        };
+        /** KeyframeIn */
+        KeyframeIn: {
+            /**
+             * T
+             * @description Seconds from the start of the video
+             */
+            t: number;
+            /**
+             * Box
+             * @description `[x1, y1, x2, y2]`: fractions of the frame, the first corner before the second
+             */
+            box: number[];
+            /**
+             * Outside
+             * @description The object left the frame: it is hidden from this time on
+             * @default false
+             */
+            outside: boolean;
+        };
+        /** KeyframeOut */
+        KeyframeOut: {
+            /** T */
+            t: number;
+            /** Box */
+            box: number[];
+            /** Outside */
+            outside: boolean;
         };
         /** KeypointIn */
         KeypointIn: {
@@ -4189,7 +4224,7 @@ export interface components {
              * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. Others will come.
              * @enum {string}
              */
-            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints" | "audio_classification" | "audio_caption" | "video_classification" | "video_caption" | "timeseries_classification" | "timeseries_caption" | "audio_segments" | "audio_transcription" | "video_segments" | "timeseries_segments";
+            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints" | "audio_classification" | "audio_caption" | "video_classification" | "video_caption" | "timeseries_classification" | "timeseries_caption" | "audio_segments" | "audio_transcription" | "video_segments" | "video_tracking" | "timeseries_segments";
             /**
              * Tracks
              * @description A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)
@@ -4277,6 +4312,33 @@ export interface components {
              * @description Replaces the tracks of a task of regions. The regions of a removed track go to the first one.
              */
             tracks?: string[] | null;
+        };
+        /** TrackIn */
+        TrackIn: {
+            /**
+             * Label Id
+             * Format: uuid
+             */
+            label_id: string;
+            /**
+             * Keyframes
+             * @description At least one where the object is seen
+             */
+            keyframes: components["schemas"]["KeyframeIn"][];
+            /** Reason */
+            reason?: string | null;
+        };
+        /** TrackOut */
+        TrackOut: {
+            /**
+             * Label Id
+             * Format: uuid
+             */
+            label_id: string;
+            /** Keyframes */
+            keyframes: components["schemas"]["KeyframeOut"][];
+            /** Reason */
+            reason: string | null;
         };
         /** UnreadCountOut */
         UnreadCountOut: {

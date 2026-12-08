@@ -1,0 +1,40 @@
+{
+  "description": "The box of a track at a time, from its keyframes. Shared by the interface (src/lib/tracking.test.ts) and the server (backend/tests/services/test_tracking.py): both must give the same answers.",
+  "tracks": {
+    "single": [{ "t": 2, "box": [0.1, 0.1, 0.3, 0.3], "outside": false }],
+    "two": [
+      { "t": 0, "box": [0.0, 0.0, 0.2, 0.2], "outside": false },
+      { "t": 4, "box": [0.4, 0.2, 0.8, 0.6], "outside": false }
+    ],
+    "left": [
+      { "t": 1, "box": [0.1, 0.1, 0.3, 0.3], "outside": false },
+      { "t": 3, "box": [0.1, 0.1, 0.3, 0.3], "outside": true },
+      { "t": 6, "box": [0.5, 0.5, 0.7, 0.7], "outside": false }
+    ],
+    "unsorted": [
+      { "t": 4, "box": [0.4, 0.2, 0.8, 0.6], "outside": false },
+      { "t": 0, "box": [0.0, 0.0, 0.2, 0.2], "outside": false }
+    ],
+    "empty": []
+  },
+  "cases": [
+    { "track": "empty", "t": 1, "box": null },
+    { "track": "single", "t": 1.9, "box": null },
+    { "track": "single", "t": 2, "box": [0.1, 0.1, 0.3, 0.3] },
+    { "track": "single", "t": 10, "box": [0.1, 0.1, 0.3, 0.3] },
+    { "track": "two", "t": 0, "box": [0.0, 0.0, 0.2, 0.2] },
+    { "track": "two", "t": 1, "box": [0.1, 0.05, 0.35, 0.3] },
+    { "track": "two", "t": 2, "box": [0.2, 0.1, 0.5, 0.4] },
+    { "track": "two", "t": 4, "box": [0.4, 0.2, 0.8, 0.6] },
+    { "track": "two", "t": 9, "box": [0.4, 0.2, 0.8, 0.6] },
+    { "track": "unsorted", "t": 2, "box": [0.2, 0.1, 0.5, 0.4] },
+    { "track": "left", "t": 0.5, "box": null },
+    { "track": "left", "t": 1, "box": [0.1, 0.1, 0.3, 0.3] },
+    { "track": "left", "t": 2, "box": [0.1, 0.1, 0.3, 0.3] },
+    { "track": "left", "t": 2.999, "box": [0.1, 0.1, 0.3, 0.3] },
+    { "track": "left", "t": 3, "box": null },
+    { "track": "left", "t": 5, "box": null },
+    { "track": "left", "t": 6, "box": [0.5, 0.5, 0.7, 0.7] },
+    { "track": "left", "t": 8, "box": [0.5, 0.5, 0.7, 0.7] }
+  ]
+}

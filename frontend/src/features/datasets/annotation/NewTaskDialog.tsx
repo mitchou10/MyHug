@@ -32,10 +32,10 @@ export function NewTaskDialog({ dataset, columns, tabular = false, media, open, 
   const [maxPoints, setMaxPoints] = useState('')
   const [tracks, setTracks] = useState('')
   const [scale, setScale] = useState(emptyScale)
-  const types = media && !image ? ([`${media}_classification`, `${media}_caption`, `${media}_segments`, ...(media === 'audio' ? ['audio_transcription'] : [])] as ApiTaskType[]) : image ? IMAGE_TYPES : tabular ? [...TABLE_TYPES, ...TEXT_TYPES] : TEXT_TYPES
+  const types = media && !image ? ([`${media}_classification`, `${media}_caption`, `${media}_segments`, ...(media === 'audio' ? ['audio_transcription'] : []), ...(media === 'video' ? ['video_tracking'] : [])] as ApiTaskType[]) : image ? IMAGE_TYPES : tabular ? [...TABLE_TYPES, ...TEXT_TYPES] : TEXT_TYPES
   const needsLabels = !['qa', 'regression', 'image_vqa', 'audio_transcription'].includes(type) && !isCaptioning(type)
   /** Two labels to choose from; one when they are what to look for (entities, problems, roles). */
-  const minLabels = ['ner', 'cell_review', 'column_schema', 'image_detection', 'image_segmentation', 'image_polyline', 'image_keypoints', 'audio_segments', 'video_segments', 'timeseries_segments', 'audio_transcription'].includes(type) ? 1 : 2
+  const minLabels = ['ner', 'cell_review', 'column_schema', 'image_detection', 'image_segmentation', 'image_polyline', 'image_keypoints', 'audio_segments', 'video_segments', 'video_tracking', 'timeseries_segments', 'audio_transcription'].includes(type) ? 1 : 2
   const textColumn = column || (columns.includes('text') ? 'text' : (columns[0] ?? ''))
   const shapes = isShapes(type)
   const limit = Number(maxPoints)

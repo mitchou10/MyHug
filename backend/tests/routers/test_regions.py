@@ -139,3 +139,10 @@ async def test_the_labels_used_by_regions_are_counted_and_taking_back_removes_th
     assert {x["label_id"]: x["answers"] for x in usage} == {bird: 1, noise: 1}
     assert (await client.delete(answer_url(task))).status_code == 204
     assert await db.scalar(select(func.count()).select_from(AnnotationRegion)) == 1
+
+
+async def test_a_task_goes_with_the_regions_of_its_answers(client, sounds, db: AsyncSession) -> None:
+    task = await make(client, sounds, "audio_segments")
+    await put(client, task, [region(task["labels"][0]["id"], 0, 1)])
+    assert (await client.delete(f"/api/tasks/{task['id']}")).status_code == 204
+    assert await db.scalar(select(func.count()).select_from(AnnotationRegion)) == 0

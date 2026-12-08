@@ -8,21 +8,23 @@ from dataclasses import dataclass
 
 from app.models import Annotation, AnnotationTask, Dataset
 from app.repositories.annotations import AnnotationRepository
-from app.services import agreement, image_exports, timed_exports
+from app.services import agreement, image_exports, timed_exports, tracking_exports
 from app.services.actor import Actor
 from app.services.annotation_agreement import AnnotationAgreementService
-from app.services.annotations import IMAGES, REGIONAL, AnnotationService, fingerprint
+from app.services.annotations import IMAGES, REGIONAL, TRACKING, AnnotationService, fingerprint
 from app.services.dataset_access import EDITORS
 from app.services.errors import InvalidTask, NotAllowed
 from app.services.image_exports import FORMATS, PIXELS, Landmark, Shape, Shot
 from app.services.image_files import ImageFiles
 from app.services.timed_files import TimedFiles
+from app.services.tracking import Keyframe
 
 CONTENT_TYPES = {
     "coco": ("json", "application/json"),
     "csv": ("csv", "text/csv"),
     "json": ("json", "application/json"),
     "rttm": ("rttm", "text/plain"),
+    "mot": ("txt", "text/plain"),
     "geojson": ("geojson", "application/geo+json"),
     "jsonl": ("jsonl", "application/x-ndjson"),
     "parquet": ("parquet", "application/vnd.apache.parquet"),
@@ -61,7 +63,11 @@ class AnnotationExportService:
 
     @staticmethod
     def formats(task_type: str) -> tuple[str, ...]:
-        return FORMATS.get(task_type) or timed_exports.FORMATS.get(task_type, ())
+        return (
+            FORMATS.get(task_type)
+            or timed_exports.FORMATS.get(task_type)
+            or tracking_exports.FORMATS.get(task_type, ())
+        )
 
     async def export(
         self,
@@ -80,6 +86,8 @@ class AnnotationExportService:
             raise InvalidTask("The consensus is for the stretches of a sound, a video or a series, and of everybody")
         if task.type in REGIONAL:
             return await self._regions(task, dataset, fmt, annotator, consensus, threshold)
+        if task.type in TRACKING:
+            return await self._tracking(task, dataset, fmt, annotator)
         if task.type not in IMAGES:
             raise InvalidTask("Only the tasks on images, sounds, videos and series can be exported for now")
         allowed = self.formats(task.type)
@@ -204,6 +212,58 @@ class AnnotationExportService:
         files = timed_exports.build(task.type, fmt, clips)
         base = _slug(task.name)
         if len(files) == 1 and fmt not in timed_exports.PER_ELEMENT:
+            ext, content_type = CONTENT_TYPES[fmt]
+            return Export(f"{base}.{ext}", content_type, files[0][1])
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+            for path, data in files:
+                archive.writestr(f"{base}/{path}", data)
+        return Export(f"{base}-{fmt}.zip", "application/zip", out.getvalue())
+
+    async def _tracking(self, task: AnnotationTask, dataset: Dataset, fmt: str | None, annotator: str | None) -> Export:
+        """The objects followed in the videos: the answer of one annotator for each video (the first one given, or the
+        one of `annotator`), for the video as it is now."""
+        allowed = self.formats(task.type)
+        fmt = fmt or allowed[0]
+        if fmt not in allowed:
+            raise InvalidTask(f"This task is exported as {', '.join(allowed)}")
+        _, found = await self._timed.latest(dataset, "video")
+        kept = [
+            a
+            for a in await self._annotations.submitted_of(task.id)
+            if 0 <= a.row_index < len(found.get(a.split, []))
+            and a.text_sha256 == fingerprint(found[a.split][a.row_index].fingerprint)
+        ]
+        chosen = sorted(self._one_per_image(kept, annotator), key=lambda a: (a.split, a.row_index))
+        tracks = await self._annotations.object_tracks_of([a.id for a in chosen])
+        labels = await self._annotations.labels(task.id, with_deleted=True)
+        classes = {label.id: i for i, label in enumerate(labels, start=1)}
+        names = {
+            label.id: f"{label.name} (deleted)" if label.deleted_at is not None else label.name for label in labels
+        }
+        videos = []
+        for a in chosen:
+            file = found[a.split][a.row_index].file
+            if fmt in tracking_exports.SAMPLED and not (file.fps and file.width and file.height):
+                raise InvalidTask(
+                    f"The frame rate or the size of {file.path} is not known: its images cannot be counted"
+                )
+            traces = [
+                tracking_exports.Trace(
+                    names[t.label_id],
+                    classes[t.label_id],
+                    [Keyframe(float(k.t), (k.x1, k.y1, k.x2, k.y2), k.outside) for k in frames],
+                )
+                for t, frames in tracks.get(a.id, [])
+            ]
+            videos.append(
+                tracking_exports.Footage(
+                    a.split, a.row_index, file.path, file.duration_s or 0.0, file.fps, file.width, file.height, traces
+                )
+            )
+        files = tracking_exports.build(fmt, videos, [label.name for label in labels])
+        base = _slug(task.name)
+        if len(files) == 1:
             ext, content_type = CONTENT_TYPES[fmt]
             return Export(f"{base}.{ext}", content_type, files[0][1])
         out = io.BytesIO()

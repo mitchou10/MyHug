@@ -6,7 +6,7 @@ import type { Scale } from '../store'
  * table, a label per row or a number per row. On images: labels, descriptions or questions about each image.
  */
 export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints'
-  | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'timeseries_segments'
+  | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'video_tracking' | 'timeseries_segments'
 
 /** The tasks that read a whole row of a table, not one column of text. */
 export const isTabular = (type: ApiTaskType) => type === 'row_label' || type === 'regression' || type === 'cell_review'
@@ -18,6 +18,8 @@ export const isImage = (type: ApiTaskType) => type.startsWith('image_')
 export const isTimed = (type: ApiTaskType) => type.startsWith('audio_') || type.startsWith('video_') || type.startsWith('timeseries_')
 /** The tasks that mark stretches of a sound, a video or a series, on the tracks of the task. */
 export const isRegional = (type: ApiTaskType) => type.endsWith('_segments') || type === 'audio_transcription'
+/** The task that follows objects through a video: a track for each object, a box at each of its keyframes. */
+export const isTracking = (type: ApiTaskType) => type === 'video_tracking'
 /** The tasks that choose one label (or several) for the element, and the ones that describe it. */
 export const isChoosing = (type: ApiTaskType) => type.endsWith('_classification')
 export const isCaptioning = (type: ApiTaskType) => type.endsWith('_caption')
@@ -83,6 +85,9 @@ export interface ApiShape { labelId: string; points: [number, number][]; reason:
 /** A named point of an instance (one person, one sign…) on an image. */
 /** A stretch of a sound or a video (seconds), or of a series (the place of its points), on one track. */
 export interface ApiRegion { start: number; end: number; track: number; labelIds: string[]; text: string | null; reason: string | null }
+/** An object followed through a video: its label and the keyframes of its box (times in seconds, corners as fractions of the frame). */
+export interface ApiKeyframe { t: number; box: [number, number, number, number]; outside: boolean }
+export interface ApiTrack { labelId: string; keyframes: ApiKeyframe[]; reason: string | null }
 export interface ApiKeypoint { instance: number; labelId: string; x: number; y: number; occluded: boolean }
 
 /** A cell I flagged in a row: what is wrong, what it should be. `originalValue` is the copy the server made of it. */
@@ -120,6 +125,8 @@ export interface ApiAnswer {
   keypoints: ApiKeypoint[]
   /** A sound, a video or a series: its stretches. */
   regions: ApiRegion[]
+  /** A video: the objects followed through it. */
+  tracks: ApiTrack[]
 }
 
 /**

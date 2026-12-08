@@ -59,6 +59,7 @@ export const toAnswer = (wire: WireAnswer): ApiAnswer => ({
   objects: wire.objects.map((o) => ({ labelId: o.label_id, points: o.points.map(([x, y]) => [x, y] as [number, number]), reason: o.reason })),
   keypoints: wire.keypoints.map((k) => ({ instance: k.instance, labelId: k.label_id, x: k.x, y: k.y, occluded: k.occluded })),
   regions: wire.regions.map((r) => ({ start: r.start, end: r.end, track: r.track, labelIds: r.label_ids, text: r.text, reason: r.reason })),
+  tracks: wire.tracks.map((x) => ({ labelId: x.label_id, keyframes: x.keyframes.map((k) => ({ t: k.t, box: k.box as [number, number, number, number], outside: k.outside })), reason: x.reason })),
 })
 
 /** A proposal as an answer to start a form from: the passages have no copy of their text here, the form does not need it. */
@@ -83,6 +84,7 @@ export const toProposal = (wire: WireProposal): ApiProposal => {
       objects: [],
       keypoints: [],
       regions: [],
+      tracks: [],
     },
   }
 }
