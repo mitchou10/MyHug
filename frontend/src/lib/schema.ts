@@ -1144,6 +1144,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/columns/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What models proposed for the columns, that I have not decided on yet
+         * @description Nothing counts until you describe the column yourself (`PUT` with the `proposal_id`) or reject it (`POST /api/proposals/{id}/reject`).
+         */
+        get: operations["proposals_api_tasks__task_id__columns_proposals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}/columns/summary": {
         parameters: {
             query?: never;
@@ -2006,6 +2026,31 @@ export interface components {
              */
             code: "format_mismatch";
         };
+        /** ClaimColumnOut */
+        ClaimColumnOut: {
+            /** Name */
+            name: string;
+            /**
+             * Dtype
+             * @description What the files hold: string, int, float...
+             */
+            dtype: string;
+            /**
+             * Value Type
+             * @description What the dataset says its values are, if somebody said it
+             */
+            value_type: string;
+            /**
+             * Description
+             * @description What the dataset says of the column, if somebody said it
+             */
+            description: string;
+            /**
+             * Values
+             * @description A few different values, read from the first rows (never the whole table)
+             */
+            values: string[];
+        };
         /** ClaimImageOut */
         ClaimImageOut: {
             /**
@@ -2064,6 +2109,8 @@ export interface components {
             values: unknown[] | null;
             /** @description A task on images: the image of the row */
             image?: components["schemas"]["ClaimImageOut"] | null;
+            /** @description A task that describes the columns: the column at this place, and a few of its values */
+            column?: components["schemas"]["ClaimColumnOut"] | null;
         };
         /** ClaimTaskOut */
         ClaimTaskOut: {
@@ -2172,6 +2219,16 @@ export interface components {
              * @default
              */
             description: string;
+            /**
+             * Proposal Id
+             * @description This description is about that proposal of a model. The server compares the two, says whether you kept or corrected it, and records your decision (once).
+             */
+            proposal_id?: string | null;
+            /**
+             * Decision Ms
+             * @description How long you took on the column
+             */
+            decision_ms?: number | null;
         };
         /** ColumnDescriptionOut */
         ColumnDescriptionOut: {
@@ -2203,6 +2260,34 @@ export interface components {
             name: string;
             /** Dtype */
             dtype: string;
+        };
+        /**
+         * ColumnProposalIn
+         * @description What a model says a column of the table is (`column_schema`): the same fields as a description of a column.
+         */
+        ColumnProposalIn: {
+            /**
+             * Name
+             * @description The column: the one at the place of the row
+             */
+            name: string;
+            /** Role Label Id */
+            role_label_id?: string | null;
+            /**
+             * Value Type
+             * @default text
+             * @enum {string}
+             */
+            value_type: "text" | "date" | "number" | "identifier" | "amount";
+            /** Formats */
+            formats?: string[];
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
         };
         /** ColumnSummaryOut */
         ColumnSummaryOut: {
@@ -4195,6 +4280,8 @@ export interface components {
              * @description The points of the instances of an image (`image_keypoints`)
              */
             keypoints?: components["schemas"]["KeypointIn"][] | null;
+            /** @description What one column of the table is (`column_schema`: a row is a column, by its place) */
+            column?: components["schemas"]["ColumnProposalIn"] | null;
         };
         /**
          * QueueOut
@@ -8054,6 +8141,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ColumnDescriptionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proposals_api_tasks__task_id__columns_proposals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"][];
                 };
             };
             /** @description Validation Error */

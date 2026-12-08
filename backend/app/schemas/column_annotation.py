@@ -22,6 +22,12 @@ class ColumnDescriptionIn(BaseModel):
     formats: list[ShortText] = Field(default_factory=list, max_length=20)
     unit: str | None = Field(None, max_length=50)
     description: str = Field("", max_length=1000)
+    proposal_id: uuid.UUID | None = Field(
+        None,
+        description="This description is about that proposal of a model. The server compares the two, says whether you "
+        "kept or corrected it, and records your decision (once).",
+    )
+    decision_ms: int | None = Field(None, ge=0, le=3_600_000, description="How long you took on the column")
 
     def to_body(self) -> ColumnBody:
         return ColumnBody(self.role_label_id, self.value_type, tuple(self.formats), self.unit, self.description)

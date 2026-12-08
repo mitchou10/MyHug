@@ -257,6 +257,14 @@ class ClaimImageOut(BaseModel):
     height: int | None
 
 
+class ClaimColumnOut(BaseModel):
+    name: str
+    dtype: str = Field(description="What the files hold: string, int, float...")
+    value_type: str = Field(description="What the dataset says its values are, if somebody said it")
+    description: str = Field(description="What the dataset says of the column, if somebody said it")
+    values: list[str] = Field(description="A few different values, read from the first rows (never the whole table)")
+
+
 class ClaimItemOut(BaseModel):
     split: str
     row_index: int
@@ -265,6 +273,9 @@ class ClaimItemOut(BaseModel):
     columns: list[str] | None = Field(description="A task on a table: the names of its columns")
     values: list[Any] | None = Field(description="A task on a table: the cells of the row, in the order of `columns`")
     image: ClaimImageOut | None = Field(None, description="A task on images: the image of the row")
+    column: ClaimColumnOut | None = Field(
+        None, description="A task that describes the columns: the column at this place, and a few of its values"
+    )
 
 
 class ClaimTaskOut(BaseModel):
@@ -304,6 +315,7 @@ class ClaimOut(BaseModel):
                     columns=i.columns,
                     values=i.values,
                     image=ClaimImageOut(**i.image.__dict__) if i.image is not None else None,
+                    column=ClaimColumnOut(**i.column.__dict__) if i.column is not None else None,
                 )
                 for i in claim.items
             ],

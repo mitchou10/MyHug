@@ -858,7 +858,10 @@
             "formats": "formats",
             "unit": "unité",
             "description": "description"
-          }
+          },
+          "suggested": "Un modèle a décrit cette colonne",
+          "keepOf": "Garder la proposition pour {{column}}",
+          "rejectOf": "Rejeter la proposition pour {{column}}"
         }
       },
       "labelsHintOne": "1 label minimum, chacun avec un nom différent.",

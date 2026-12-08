@@ -188,6 +188,8 @@ export interface ApiColumnDescription {
   description: string
   updatedAt: string
 }
+/** What a model proposed for a column: nothing counts until the person describes the column (or rejects it). */
+export interface ApiColumnSuggestion { id: string; runId: string; confidence: number | null; column: string; roleLabelId: string | null; valueType: ValueType; formats: string[]; unit: string | null; description: string }
 export interface ApiColumnSummary { column: ApiSchemaColumn; proposals: ApiColumnDescription[]; disagreements: string[] }
 
 /** A run: one model, one version, the proposals it sent. The platform runs no model: the sender is a script (see the SDK). */

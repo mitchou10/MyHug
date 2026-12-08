@@ -1,7 +1,7 @@
 """The SDK of the platform: datasets, models and the proposals of models for annotation, from code."""
 
 from myhug import errors
-from myhug._preannotator import Failed, Image, InvalidResult, Item, Param, PredictTask, Result, Served
+from myhug._preannotator import Column, Failed, Image, InvalidResult, Item, Param, PredictTask, Result, Served
 from myhug.aclient import AsyncClient
 from myhug.adapters import LLM, ClassMap, Detector, Grounding, Segmenter, ZeroShot
 from myhug.adatasets import AsyncDataset, AsyncVersionBuilder
@@ -23,6 +23,7 @@ __all__ = [
     "AsyncTask",
     "AsyncVersionBuilder",
     "Client",
+    "Column",
     "ClassMap",
     "Dataset",
     "Detector",

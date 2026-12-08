@@ -27,11 +27,24 @@ TASK_TYPES = (
     "image_segmentation",
     "image_polyline",
     "image_keypoints",
+    "column_schema",
 )
 SHAPES = ("image_detection", "image_segmentation", "image_polyline")
 MAX_INSTANCES = 100
 PARAM_TYPES = ("string", "integer", "number", "boolean", "choice")
-PAYLOAD_KEYS = {"label_id", "reason", "value", "spans", "pairs", "cells", "labels", "captions", "objects", "keypoints"}
+PAYLOAD_KEYS = {
+    "label_id",
+    "reason",
+    "value",
+    "spans",
+    "pairs",
+    "cells",
+    "labels",
+    "captions",
+    "objects",
+    "keypoints",
+    "column",
+}
 MAX_ERROR = 2000
 MAX_CAPTIONS = 10
 READ_TIMEOUT = 60.0
@@ -80,6 +93,18 @@ class Image:
 
 
 @dataclass(frozen=True)
+class Column:
+    """A column of a table, for a task that describes the columns: its name, what the files hold (`dtype`), what the
+    dataset already says of it, and a few different values (never the whole table)."""
+
+    name: str
+    dtype: str = ""
+    value_type: str = "text"
+    description: str = ""
+    values: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Item:
     """A row to do. A task on text gives `text`; a task on a table gives `columns` and `values`, and `row` is both. A
     task on images gives `image`."""
@@ -91,6 +116,7 @@ class Item:
     split: str = ""
     row_index: int = 0
     image: Image | None = None
+    column: Column | None = None
 
     @property
     def row(self) -> dict[str, Any]:
@@ -115,15 +141,26 @@ class Item:
             )
             if claimed.image is not None
             else None,
+            column=Column(
+                claimed.column.name,
+                claimed.column.dtype,
+                claimed.column.value_type,
+                claimed.column.description,
+                tuple(claimed.column.values),
+            )
+            if claimed.column is not None
+            else None,
         )
 
     @classmethod
-    def sample(cls, what: "str | Path | Image | dict[str, Any] | Item", place: int = 0) -> "Item":
-        """An item for a trial: a text, a file of an image (a `Path`), an `Image`, a row (`{"column": value}`), or an
-        item as it is."""
+    def sample(cls, what: "str | Path | Image | Column | dict[str, Any] | Item", place: int = 0) -> "Item":
+        """An item for a trial: a text, a file of an image (a `Path`), an `Image`, a `Column`, a row
+        (`{"column": value}`), or an item as it is."""
         if isinstance(what, Item):
             return what
         ref = f"trial:{place}"
+        if isinstance(what, Column):
+            return cls(ref=ref, split="trial", row_index=place, column=what)
         if isinstance(what, Path | Image):
             image = what if isinstance(what, Image) else Image.of_file(what)
             return cls(ref=ref, split="trial", row_index=place, image=image)
@@ -251,6 +288,35 @@ class PredictTask:
             reason = None
         return _shape(self._id(name), points, reason)
 
+    def column(
+        self,
+        item: Item,
+        *,
+        type: str = "text",
+        role: str | None = None,
+        formats: Iterable[str] = (),
+        unit: str | None = None,
+        description: str = "",
+        confidence: float | None = None,
+    ) -> Result:
+        """`column_schema`: what the column of the item is. `type` is one of `text`, `date`, `number`, `identifier`,
+        `amount`; `role` is a label of the task (by name); `formats` are the forms its values take (a date format, a
+        pattern, an example)."""
+        if item.column is None:
+            raise ValueError(
+                "This item is not a column: task.column(item) describes the column of a column_schema item"
+            )
+        body: dict[str, Any] = {
+            "name": item.column.name,
+            "value_type": type,
+            "formats": [str(f) for f in formats],
+            "unit": unit,
+            "description": description,
+        }
+        if role is not None:
+            body["role_label_id"] = self._id(role)
+        return Result({"column": body}, confidence)
+
     def value(self, number: float, *, confidence: float | None = None) -> Result:
         """`regression`: the number."""
         return Result({"value": number}, confidence)
@@ -373,6 +439,8 @@ def check(task: PredictTask, item: Item, result: Result) -> str | None:
             return "Questions with their answers are needed: use task.answers([...])"
         if any(p.get("answer_span") or p.get("sources") for p in pairs):
             return "An image has no passages: the answer is a text"
+    elif task.type == "column_schema":
+        return _check_column(payload, known, item)
     elif task.type in SHAPES:
         return _check_shapes(task, payload, known)
     elif task.type == "image_keypoints":
@@ -440,6 +508,29 @@ def _check_keypoints(payload: dict[str, Any], known: set[str]) -> str | None:
         if (instance, one["label_id"]) in seen:
             return "An instance has each of its points once"
         seen.add((instance, one["label_id"]))
+    return None
+
+
+VALUE_TYPES = ("text", "date", "number", "identifier", "amount")
+
+
+def _check_column(payload: dict[str, Any], known: set[str], item: Item) -> str | None:
+    column = payload.get("column")
+    if not isinstance(column, dict):
+        return "A description of the column is needed: use task.column(item, ...)"
+    if item.column is not None and column.get("name") != item.column.name:
+        return f"The description is of the column {item.column.name!r}"
+    if column.get("role_label_id") is not None and column["role_label_id"] not in known:
+        return "The role of a column is a label of the task"
+    if column.get("value_type") not in VALUE_TYPES:
+        return f"The type of a column is one of: {', '.join(VALUE_TYPES)}"
+    formats = column.get("formats") or []
+    if len(formats) > 20 or any(not isinstance(f, str) or not f.strip() or len(f) > 500 for f in formats):
+        return "A column has at most 20 formats, each a text of at most 500 characters"
+    if len(column.get("unit") or "") > 50:
+        return "A unit has at most 50 characters"
+    if len(column.get("description") or "") > 1000:
+        return "A description has at most 1000 characters"
     return None
 
 

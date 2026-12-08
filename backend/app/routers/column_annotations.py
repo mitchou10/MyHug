@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, Response, status
 
 from app.routers.deps import ActorDep, ColumnAnnotationServiceDep
+from app.schemas.annotation import ProposalOut
 from app.schemas.column_annotation import ApplyIn, ColumnDescriptionIn, ColumnDescriptionOut, ColumnSummaryOut
 from app.schemas.dataset_schema import SchemaColumnOut
 
@@ -14,6 +15,16 @@ async def my_columns(
     task_id: uuid.UUID, actor: ActorDep, service: ColumnAnnotationServiceDep
 ) -> list[ColumnDescriptionOut]:
     return [ColumnDescriptionOut.of(c) for c in await service.mine(actor, task_id)]
+
+
+@router.get(
+    "/api/tasks/{task_id}/columns/proposals",
+    summary="What models proposed for the columns, that I have not decided on yet",
+    description="Nothing counts until you describe the column yourself (`PUT` with the `proposal_id`) or reject it "
+    "(`POST /api/proposals/{id}/reject`).",
+)
+async def proposals(task_id: uuid.UUID, actor: ActorDep, service: ColumnAnnotationServiceDep) -> list[ProposalOut]:
+    return [ProposalOut.of(p) for p in await service.suggestions(actor, task_id)]
 
 
 @router.get(
@@ -36,7 +47,10 @@ async def put_column(
     actor: ActorDep,
     service: ColumnAnnotationServiceDep,
 ) -> ColumnDescriptionOut:
-    return ColumnDescriptionOut.of(await service.put(actor, task_id, column_name, data.to_body()))
+    saved = await service.put(
+        actor, task_id, column_name, data.to_body(), proposal_id=data.proposal_id, decision_ms=data.decision_ms
+    )
+    return ColumnDescriptionOut.of(saved)
 
 
 @router.delete(

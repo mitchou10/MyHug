@@ -424,6 +424,10 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
     if (columnRoute) {
       if (task.wire.type !== 'column_schema') return fail(422, 'Only a task that describes the columns has columns to describe')
       const schema = dataset.wire.columns!.map((c, position) => schemaColumn(dataset, c.name, c.dtype, position))
+      if (columnRoute[2] === 'proposals' && method === 'GET') {
+        const described = new Set([...task.columns.values()].filter((c) => c.annotator === user.username).map((c) => c.column))
+        return new Reply(200, task.proposals.filter((p) => p.split === 'columns' && p.status === 'active' && !decidedBy(task, p) && !described.has(p.payload.column?.name ?? '')).map(asProposal))
+      }
       if (!columnRoute[1] && !columnRoute[2]) return new Reply(200, [...task.columns.values()].filter((c) => c.annotator === user.username))
       if (columnRoute[1]) {
         if (!canEdit(dataset)) return fail(403, 'You cannot see what everybody said')
@@ -453,6 +457,13 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         unit: data.unit ?? null, description: data.description ?? '', updated_at: `2026-11-02T09:00:${String(task.columns.size).padStart(2, '0')}Z`,
       }
       task.columns.set(`${user.username}/${column}`, description)
+      const proposal = data.proposal_id ? task.proposals.find((p) => p.id === data.proposal_id) : undefined
+      if (proposal) {
+        if (decidedBy(task, proposal)) return fail(409, 'You already decided on this proposal: a decision does not change')
+        const said = proposal.payload.column
+        const differs = [said?.role_label_id ?? null, said?.value_type ?? 'text', JSON.stringify([...(said?.formats ?? [])].sort()), said?.unit ?? null, said?.description ?? ''].map((v, i) => v !== [description.role_label_id, description.value_type, JSON.stringify([...description.formats].sort()), description.unit, description.description][i]).filter(Boolean).length
+        decide(task, proposal, differs ? 'edited' : 'accepted', differs / 5, data.decision_ms ?? null)
+      }
       return new Reply(200, description)
     }
 

@@ -14,9 +14,10 @@ it is there, takes batches of rows, calls `predict`, sends what it made, and lea
 
 `predict(task, items)` gives one result for each item, in the same order: `task.label(...)`, `task.entities(...)`,
 `task.value(...)`, `task.answers(...)`, `task.cells(...)`, `task.multilabel(...)`, `task.describe(...)`,
-`task.boxes(...)`, `task.polygons(...)`, `task.lines(...)`, `task.keypoints(...)`, or `Failed("why")` for an item that
-cannot be done (the rest of the batch is kept). It may be a coroutine function. A task on images gives `item.image`:
-`item.image.read()` is the file. `dry_run` tries it without a server."""
+`task.boxes(...)`, `task.polygons(...)`, `task.lines(...)`, `task.keypoints(...)`, `task.column(item, ...)`, or
+`Failed("why")` for an item that cannot be done (the rest of the batch is kept). It may be a coroutine function. A task
+on images gives `item.image`: `item.image.read()` is the file. A task that describes the columns gives `item.column`
+(its name and a few values). `dry_run` tries it without a server."""
 
 import asyncio
 import inspect
@@ -31,6 +32,7 @@ from myhug import errors
 from myhug._preannotator import (
     TASK_TYPES,
     Batch,
+    Column,
     Failed,
     Image,
     InvalidResult,
@@ -49,6 +51,7 @@ from myhug.client import Client
 log = logging.getLogger("myhug.preannotator")
 
 __all__ = [
+    "Column",
     "Failed",
     "Image",
     "InvalidResult",
@@ -125,7 +128,9 @@ class Preannotator:
         defaults = {p.name: p.default for p in self.params if p.default is not None}
         return PredictTask(type, labels, params={**defaults, **params})
 
-    def dry_run(self, task: PredictTask, items: Iterable[str | Path | Image | dict[str, Any] | Item]) -> list[Result]:
+    def dry_run(
+        self, task: PredictTask, items: Iterable[str | Path | Image | Column | dict[str, Any] | Item]
+    ) -> list[Result]:
         """Calls `predict` on the items (texts, files of images, rows `{"column": value}`, or `Item`s) and checks that
         what it gives is of the right shape for the task, as the platform will. Raises `InvalidResult` telling every
         problem; gives the results otherwise. Nothing is sent anywhere."""
