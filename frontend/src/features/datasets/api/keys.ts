@@ -12,6 +12,7 @@ export const keys = {
   lists: ['datasets', 'list'] as const,
   list: (filters: DatasetFilters) => ['datasets', 'list', filters] as const,
   one: (owner: string, name: string) => ['datasets', 'one', owner, name] as const,
+  files: (owner: string, name: string) => ['datasets', 'files', owner, name] as const,
   rows: (owner: string, name: string, split: string | null) => ['datasets', 'rows', owner, name, split] as const,
 }
 

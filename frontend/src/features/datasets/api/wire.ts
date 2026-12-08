@@ -13,3 +13,4 @@ export interface WirePage<T> {
 export type WireDatasetSummary = S['DatasetSummaryOut']
 export type WireDataset = S['DatasetOut']
 export type WireDatasetRows = S['app__schemas__dataset__RowsOut']
+export type WireDatasetFile = S['FileOut']
