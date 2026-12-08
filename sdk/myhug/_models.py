@@ -1984,7 +1984,7 @@ class PredictOut(BaseModel):
 
 class ProfileOut(BaseModel):
     avatar_version: Annotated[int | None, Field(title="Avatar Version")]
-    backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.44.2"
+    backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.45.0"
 
 
 class ProgressOut(BaseModel):
