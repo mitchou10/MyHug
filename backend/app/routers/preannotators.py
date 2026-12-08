@@ -2,7 +2,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
-from app.routers.deps import ActorDep, PreannotatorServiceDep
+from app.routers.deps import ActorDep, PreannotationQueueDep, PreannotatorServiceDep
+from app.routers.preannotations import proposal_body
+from app.schemas.preannotation import ClaimIn, ClaimOut, ResultsIn, ResultsOut
 from app.schemas.preannotator import PreannotatorIn, PreannotatorOut
 
 router = APIRouter(prefix="/api/preannotators", tags=["preannotation"])
@@ -63,3 +65,36 @@ async def heartbeat(owner: str, name: str, actor: ActorDep, service: Preannotato
 async def leave(owner: str, name: str, actor: ActorDep, service: PreannotatorServiceDep) -> Response:
     await service.leave(actor, owner, name)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{owner}/{name}/claim",
+    summary="Take the next batch of rows to do",
+    description="Only for its owner; asking is a sign of life. Gives rows from the oldest run given to this "
+    "preannotator that has some left, under a **lease**: send the results before `expires_at`, or the rows may go to "
+    "another try (a row has a few). Each row carries its text, or its columns and cells, and the answer carries the "
+    "labels of the task and the parameters of the run. Without work, `lease` is null and `items` is empty: ask again "
+    "a little later.",
+)
+async def claim(owner: str, name: str, data: ClaimIn, actor: ActorDep, queue: PreannotationQueueDep) -> ClaimOut:
+    return ClaimOut.of(await queue.claim(actor, owner, name, data.limit))
+
+
+@router.post(
+    "/{owner}/{name}/results",
+    summary="Send what it made of a batch",
+    description="The proposals (checked like any others: one that is not valid is told in `rejected` and its row "
+    "failed) and the rows it could not do. A row of the lease that is in neither stays under its lease and is given "
+    "again when it ends. The same call twice changes nothing. 409 when the lease ended and its rows went elsewhere, "
+    "or when the run was stopped.",
+)
+async def results(owner: str, name: str, data: ResultsIn, actor: ActorDep, queue: PreannotationQueueDep) -> ResultsOut:
+    done = await queue.results(
+        actor,
+        owner,
+        name,
+        data.lease,
+        [p.to_item(proposal_body(p)) for p in data.proposals],
+        [f.to_failure() for f in data.failures],
+    )
+    return ResultsOut.of(done)

@@ -257,6 +257,62 @@ class CellWarningOut(BaseModel):
     code: Annotated[Literal["format_mismatch"], Field(title="Code")] = "format_mismatch"
 
 
+class Limit(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="At most this many rows (and its `max_batch`)",
+            ge=1,
+            le=2000,
+            title="Limit",
+        ),
+    ]
+
+
+class ClaimIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    limit: Annotated[
+        Limit | None,
+        Field(
+            description="At most this many rows (and its `max_batch`)", title="Limit"
+        ),
+    ] = None
+
+
+class ClaimItemOut(BaseModel):
+    split: Annotated[str, Field(title="Split")]
+    row_index: Annotated[int, Field(title="Row Index")]
+    ref: Annotated[str, Field(description="`split:row_index`", title="Ref")]
+    text: Annotated[
+        str | None,
+        Field(description="A task on text: the text of the row", title="Text"),
+    ]
+    columns: Annotated[
+        list[str] | None,
+        Field(
+            description="A task on a table: the names of its columns", title="Columns"
+        ),
+    ]
+    values: Annotated[
+        list[Any] | None,
+        Field(
+            description="A task on a table: the cells of the row, in the order of `columns`",
+            title="Values",
+        ),
+    ]
+
+
+class ClaimTaskOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    type: Annotated[str, Field(title="Type")]
+    config: Annotated[
+        dict[str, Any],
+        Field(description="The scale of a regression, for one", title="Config"),
+    ]
+
+
 class Ref(RootModel[str]):
     root: Annotated[
         str,
@@ -1655,6 +1711,19 @@ class Cells1(RootModel[list[CellIn]]):
     root: Annotated[list[CellIn], Field(max_length=1000, title="Cells")]
 
 
+class QueueOut(BaseModel):
+    todo: Annotated[int, Field(title="Todo")]
+    leased: Annotated[
+        int,
+        Field(
+            description="Taken by the preannotator, and not answered yet",
+            title="Leased",
+        ),
+    ]
+    done: Annotated[int, Field(title="Done")]
+    failed: Annotated[int, Field(title="Failed")]
+
+
 class Range(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1721,6 +1790,55 @@ class RejectedItem(BaseModel):
     message: Annotated[str, Field(title="Message")]
 
 
+class RunStatus(StrEnum):
+    queued = "queued"
+    running = "running"
+    stopped = "stopped"
+    done = "done"
+    failed = "failed"
+    deleted = "deleted"
+
+
+class ResultsOut(BaseModel):
+    kept: Annotated[
+        int,
+        Field(
+            description="Proposals kept (new, or replacing the ones of the run)",
+            title="Kept",
+        ),
+    ]
+    skipped: Annotated[
+        int,
+        Field(
+            description="Rows somebody already decided on: they no longer change",
+            title="Skipped",
+        ),
+    ]
+    rejected: Annotated[
+        list[RejectedItem],
+        Field(
+            description="Proposals that are not valid, by their place in `proposals`",
+            title="Rejected",
+        ),
+    ]
+    failed: Annotated[
+        int, Field(description="Rows it said it could not do", title="Failed")
+    ]
+    run_status: Annotated[RunStatus, Field(title="Run Status")]
+
+
+class Model(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The model that made the proposals",
+            max_length=255,
+            min_length=1,
+            title="Model",
+        ),
+    ]
+
+
 class Expected(RootModel[int]):
     root: Annotated[
         int,
@@ -1732,44 +1850,24 @@ class Expected(RootModel[int]):
     ]
 
 
-class RunIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    model: Annotated[
+class Preannotator(RootModel[str]):
+    root: Annotated[
         str,
         Field(
-            description="The model that made the proposals",
-            max_length=255,
-            min_length=1,
-            title="Model",
+            description="`owner/name` of a preannotator that is there and answers this kind of task: the platform gives it the rows, it takes them by batches and sends its proposals. Then there is no `model`, `version` or `expected`",
+            max_length=300,
+            pattern="^[^/]+/[^/]+$",
+            title="Preannotator",
         ),
     ]
-    version: Annotated[
-        str | None,
-        Field(
-            description="Its version: the statistics are told by version",
-            max_length=100,
-            title="Version",
-        ),
-    ] = ""
-    expected: Annotated[
-        Expected | None,
-        Field(
-            description="How many proposals are planned, to show how far it is",
-            title="Expected",
-        ),
-    ] = None
-    params: Annotated[
-        dict[str, Any] | None,
-        Field(description="How the model was run: kept, never read", title="Params"),
-    ] = None
 
 
 class Status2(StrEnum):
+    queued = "queued"
     running = "running"
     stopped = "stopped"
     done = "done"
+    failed = "failed"
     deleted = "deleted"
 
 
@@ -1798,6 +1896,20 @@ class RunOut(BaseModel):
     edited: Annotated[int, Field(title="Edited")]
     rejected: Annotated[int, Field(title="Rejected")]
     can_edit: Annotated[bool, Field(title="Can Edit")]
+    preannotator: Annotated[
+        str | None,
+        Field(
+            description="`owner/name`, when the run was given to a preannotator",
+            title="Preannotator",
+        ),
+    ] = None
+    selection: Annotated[dict[str, Any] | None, Field(title="Selection")] = None
+    error: Annotated[
+        str | None, Field(description="Why a run failed", title="Error")
+    ] = None
+    queue: Annotated[
+        QueueOut | None, Field(description="The rows of a run given to a preannotator")
+    ] = None
 
 
 class Status3(StrEnum):
@@ -1926,6 +2038,42 @@ class SchemaOut(BaseModel):
     columns: Annotated[list[SchemaColumnOut], Field(title="Columns")]
     null_tokens: Annotated[list[str], Field(title="Null Tokens")]
     can_edit: Annotated[bool, Field(title="Can Edit")]
+
+
+class Mode(StrEnum):
+    unannotated = "unannotated"
+    all = "all"
+    sample = "sample"
+
+
+class Size(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="With `sample`, and only then", ge=1, le=1000000, title="Size"
+        ),
+    ]
+
+
+class Seed(RootModel[int]):
+    root: Annotated[int, Field(ge=0, le=2147483647, title="Seed")]
+
+
+class SelectionIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    mode: Annotated[
+        Mode | None,
+        Field(
+            description="`unannotated`: the rows nobody answered yet. `all`: every row. `sample`: `size` of the rows nobody answered, drawn with `seed` (the same seed gives the same rows)",
+            title="Mode",
+        ),
+    ] = Mode.unannotated
+    size: Annotated[
+        Size | None, Field(description="With `sample`, and only then", title="Size")
+    ] = None
+    seed: Annotated[Seed | None, Field(title="Seed")] = None
 
 
 class SeriesOut(BaseModel):
@@ -2371,6 +2519,38 @@ class AppSchemasEvaluationPartsRequest(BaseModel):
     ]
 
 
+class AppSchemasPreannotationClaimOut(BaseModel):
+    lease: Annotated[UUID | None, Field(title="Lease")]
+    run_id: Annotated[UUID | None, Field(title="Run Id")]
+    expires_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="Send the results before: after it, the rows may go to another try",
+            title="Expires At",
+        ),
+    ]
+    task: ClaimTaskOut | None
+    labels: Annotated[list[LabelOut], Field(title="Labels")]
+    params: Annotated[dict[str, Any], Field(title="Params")]
+    items: Annotated[list[ClaimItemOut], Field(title="Items")]
+
+
+class AppSchemasPreannotationFailureIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    split: Annotated[str, Field(max_length=50, min_length=1, title="Split")]
+    row_index: Annotated[int, Field(ge=0, title="Row Index")]
+    message: Annotated[
+        str,
+        Field(
+            description="Why this row could not be done",
+            max_length=2000,
+            title="Message",
+        ),
+    ]
+
+
 class Spans(RootModel[list[SpanIn]]):
     root: Annotated[list[SpanIn], Field(max_length=500, title="Spans")]
 
@@ -2708,6 +2888,48 @@ class ProposalPayload(BaseModel):
     cells: Annotated[Cells1 | None, Field(title="Cells")] = None
 
 
+class RunIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    model: Annotated[
+        Model | None,
+        Field(description="The model that made the proposals", title="Model"),
+    ] = None
+    version: Annotated[
+        str | None,
+        Field(
+            description="Its version: the statistics are told by version",
+            max_length=100,
+            title="Version",
+        ),
+    ] = ""
+    expected: Annotated[
+        Expected | None,
+        Field(
+            description="How many proposals are planned, to show how far it is",
+            title="Expected",
+        ),
+    ] = None
+    params: Annotated[
+        dict[str, Any] | None,
+        Field(
+            description="How the model was run: kept, never read. For a preannotator: the values of its parameters",
+            title="Params",
+        ),
+    ] = None
+    preannotator: Annotated[
+        Preannotator | None,
+        Field(
+            description="`owner/name` of a preannotator that is there and answers this kind of task: the platform gives it the rows, it takes them by batches and sends its proposals. Then there is no `model`, `version` or `expected`",
+            title="Preannotator",
+        ),
+    ] = None
+    selection: Annotated[
+        SelectionIn | None, Field(description="With a preannotator: which rows it does")
+    ] = None
+
+
 class AnswerIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -2813,6 +3035,20 @@ class ProposalOut(BaseModel):
     run_id: Annotated[UUID, Field(title="Run Id")]
     confidence: Annotated[float | None, Field(title="Confidence")]
     payload: ProposalPayload
+
+
+class ResultsIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    lease: Annotated[UUID, Field(title="Lease")]
+    proposals: Annotated[
+        list[ProposalIn] | None, Field(max_length=2000, title="Proposals")
+    ] = None
+    failures: Annotated[
+        list[AppSchemasPreannotationFailureIn] | None,
+        Field(max_length=2000, title="Failures"),
+    ] = None
 
 
 class ReviewedOut(BaseModel):

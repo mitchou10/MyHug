@@ -382,6 +382,18 @@ class PreannotatorLeft(ServiceError):
     message = "This preannotator left: register it again"
 
 
+class PreannotatorOffline(ServiceError):
+    message = "This preannotator is not there: start it, and try again"
+
+
+class RunInProgress(ServiceError):
+    message = "A run given to a preannotator is already going on for this task"
+
+
+class LeaseNotFound(ServiceError):
+    message = "This lease ended, or is not yours: claim again"
+
+
 class TooManyPreannotators(ServiceError):
     message = "Too many preannotators"
 

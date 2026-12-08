@@ -42,6 +42,7 @@ from app.services.model_serving import ModelServingService
 from app.services.model_uploads import ModelUploadService
 from app.services.model_versions import ModelVersionService
 from app.services.models import ModelService
+from app.services.preannotation_queue import PreannotationQueue
 from app.services.preannotations import PreannotationService
 from app.services.preannotators import PreannotatorService
 from app.services.storage_garbage import StorageGarbage
@@ -285,6 +286,17 @@ def build_model_serving(db: AsyncSession, client: ServingClient, limiter: RateLi
 
 def build_preannotators(db: AsyncSession) -> PreannotatorService:
     return PreannotatorService(PreannotatorRepository(db), DatasetAccess(DatasetRepository(db)))
+
+
+def build_preannotation_queue(db: AsyncSession, store: ObjectStore) -> PreannotationQueue:
+    return PreannotationQueue(
+        build_annotations(db, store),
+        AnnotationRepository(db),
+        build_preannotations(db, store),
+        PreannotationRepository(db),
+        build_preannotators(db),
+        DatasetVersionRepository(db),
+    )
 
 
 def build_preannotations(db: AsyncSession, store: ObjectStore) -> PreannotationService:

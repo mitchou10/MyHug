@@ -19,6 +19,7 @@ from app.routers.deps import (
     ModelCodeDep,
     ModelProcessingDep,
     ModelUploadExpiryDep,
+    PreannotationQueueDep,
     StorageGarbageDep,
     UploadExpiryDep,
 )
@@ -329,10 +330,17 @@ class ExpiredOut(BaseModel):
 
 @router.post("/dataset-uploads/expire", summary="Give up the uploads that took too long and free their parts")
 async def expire_uploads(
-    _: Worker, datasets: UploadExpiryDep, models: ModelUploadExpiryDep, evaluations: EvaluationExpiryDep
+    _: Worker,
+    datasets: UploadExpiryDep,
+    models: ModelUploadExpiryDep,
+    evaluations: EvaluationExpiryDep,
+    queue: PreannotationQueueDep,
 ) -> ExpiredOut:
     return ExpiredOut(
-        expired=await datasets.expire_stale() + await models.expire_stale() + await evaluations.expire_stale()
+        expired=await datasets.expire_stale()
+        + await models.expire_stale()
+        + await evaluations.expire_stale()
+        + await queue.sweep()
     )
 
 

@@ -5236,8 +5236,8 @@
         "tags": [
           "preannotation"
         ],
-        "summary": "Open a run: a model is about to send its proposals for the rows of this task",
-        "description": "Only the people who can edit the task's dataset. The platform runs no model: whoever does sends what it predicted to `/api/preannotations/{id}/proposals`, in batches.",
+        "summary": "Open a run: a model sends its proposals, or a preannotator is given the rows of this task",
+        "description": "Only the people who can edit the task's dataset. The platform runs no model. With `model`, whoever runs one sends what it predicted to `/api/preannotations/{id}/proposals`, in batches. With `preannotator` (one that is there and answers this kind of task) the platform chooses the rows, once, and the preannotator takes them by batches (`/api/preannotators/{owner}/{name}/claim`) and sends its results.",
         "operationId": "start_run_api_tasks__task_id__preannotations_post",
         "parameters": [
           {
@@ -5943,6 +5943,130 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PreannotatorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/preannotators/{owner}/{name}/claim": {
+      "post": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "Take the next batch of rows to do",
+        "description": "Only for its owner; asking is a sign of life. Gives rows from the oldest run given to this preannotator that has some left, under a **lease**: send the results before `expires_at`, or the rows may go to another try (a row has a few). Each row carries its text, or its columns and cells, and the answer carries the labels of the task and the parameters of the run. Without work, `lease` is null and `items` is empty: ask again a little later.",
+        "operationId": "claim_api_preannotators__owner___name__claim_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__schemas__preannotation__ClaimOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/preannotators/{owner}/{name}/results": {
+      "post": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "Send what it made of a batch",
+        "description": "The proposals (checked like any others: one that is not valid is told in `rejected` and its row failed) and the rows it could not do. A row of the lease that is in neither stays under its lease and is given again when it ends. The same call twice changes nothing. 409 when the lease ended and its rows went elsewhere, or when the run was stopped.",
+        "operationId": "results_api_preannotators__owner___name__results_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsOut"
                 }
               }
             }
@@ -7717,6 +7841,120 @@
         ],
         "title": "CellWarningOut",
         "description": "A corrected value that does not follow the formats of its column: kept as written, and told."
+      },
+      "ClaimIn": {
+        "properties": {
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit",
+            "description": "At most this many rows (and its `max_batch`)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ClaimIn"
+      },
+      "ClaimItemOut": {
+        "properties": {
+          "split": {
+            "type": "string",
+            "title": "Split"
+          },
+          "row_index": {
+            "type": "integer",
+            "title": "Row Index"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref",
+            "description": "`split:row_index`"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "A task on text: the text of the row"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columns",
+            "description": "A task on a table: the names of its columns"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values",
+            "description": "A task on a table: the cells of the row, in the order of `columns`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "split",
+          "row_index",
+          "ref",
+          "text",
+          "columns",
+          "values"
+        ],
+        "title": "ClaimItemOut"
+      },
+      "ClaimTaskOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config",
+            "description": "The scale of a regression, for one"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "config"
+        ],
+        "title": "ClaimTaskOut"
       },
       "CodeIn": {
         "properties": {
@@ -13371,6 +13609,36 @@
         "title": "ProposalPayload",
         "description": "What a model says of a row: the same fields as an answer (which are used depends on the task)."
       },
+      "QueueOut": {
+        "properties": {
+          "todo": {
+            "type": "integer",
+            "title": "Todo"
+          },
+          "leased": {
+            "type": "integer",
+            "title": "Leased",
+            "description": "Taken by the preannotator, and not answered yet"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "todo",
+          "leased",
+          "done",
+          "failed"
+        ],
+        "title": "QueueOut",
+        "description": "The rows of a run given to a preannotator, by where they are."
+      },
       "Range": {
         "properties": {
           "start": {
@@ -13555,6 +13823,85 @@
         ],
         "title": "RejectedItem"
       },
+      "ResultsIn": {
+        "properties": {
+          "lease": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease"
+          },
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalIn"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "title": "Proposals"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/app__schemas__preannotation__FailureIn"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "title": "Failures"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lease"
+        ],
+        "title": "ResultsIn"
+      },
+      "ResultsOut": {
+        "properties": {
+          "kept": {
+            "type": "integer",
+            "title": "Kept",
+            "description": "Proposals kept (new, or replacing the ones of the run)"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped",
+            "description": "Rows somebody already decided on: they no longer change"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedItem"
+            },
+            "type": "array",
+            "title": "Rejected",
+            "description": "Proposals that are not valid, by their place in `proposals`"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed",
+            "description": "Rows it said it could not do"
+          },
+          "run_status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "stopped",
+              "done",
+              "failed",
+              "deleted"
+            ],
+            "title": "Run Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kept",
+          "skipped",
+          "rejected",
+          "failed",
+          "run_status"
+        ],
+        "title": "ResultsOut"
+      },
       "ReviewedOut": {
         "properties": {
           "annotator": {
@@ -13652,9 +13999,16 @@
       "RunIn": {
         "properties": {
           "model": {
-            "type": "string",
-            "maxLength": 255,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Model",
             "description": "The model that made the proposals"
           },
@@ -13682,15 +14036,38 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Params",
-            "description": "How the model was run: kept, never read"
+            "description": "How the model was run: kept, never read. For a preannotator: the values of its parameters"
+          },
+          "preannotator": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^[^/]+/[^/]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preannotator",
+            "description": "`owner/name` of a preannotator that is there and answers this kind of task: the platform gives it the rows, it takes them by batches and sends its proposals. Then there is no `model`, `version` or `expected`"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a preannotator: which rows it does"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "model"
-        ],
-        "title": "RunIn"
+        "title": "RunIn",
+        "description": "Opens a run. Either a model that sends its proposals itself (`model`), or a preannotator that is given the work\n(`preannotator`, with the `selection` of rows and its `params`)."
       },
       "RunOut": {
         "properties": {
@@ -13707,9 +14084,11 @@
           "status": {
             "type": "string",
             "enum": [
+              "queued",
               "running",
               "stopped",
               "done",
+              "failed",
               "deleted"
             ],
             "title": "Status"
@@ -13777,6 +14156,46 @@
           "can_edit": {
             "type": "boolean",
             "title": "Can Edit"
+          },
+          "preannotator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preannotator",
+            "description": "`owner/name`, when the run was given to a preannotator"
+          },
+          "selection": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Selection"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Why a run failed"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueueOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of a run given to a preannotator"
           }
         },
         "type": "object",
@@ -14097,6 +14516,51 @@
           "can_edit"
         ],
         "title": "SchemaOut"
+      },
+      "SelectionIn": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "unannotated",
+              "all",
+              "sample"
+            ],
+            "title": "Mode",
+            "description": "`unannotated`: the rows nobody answered yet. `all`: every row. `sample`: `size` of the rows nobody answered, drawn with `seed` (the same seed gives the same rows)",
+            "default": "unannotated"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size",
+            "description": "With `sample`, and only then"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SelectionIn"
       },
       "SeriesOut": {
         "properties": {
@@ -15385,6 +15849,117 @@
           "numbers"
         ],
         "title": "PartsRequest"
+      },
+      "app__schemas__preannotation__ClaimOut": {
+        "properties": {
+          "lease": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lease"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "Send the results before: after it, the rows may go to another try"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClaimTaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/LabelOut"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lease",
+          "run_id",
+          "expires_at",
+          "task",
+          "labels",
+          "params",
+          "items"
+        ],
+        "title": "ClaimOut",
+        "description": "A batch of rows for a preannotator. Without work, `lease` is null and `items` is empty."
+      },
+      "app__schemas__preannotation__FailureIn": {
+        "properties": {
+          "split": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Split"
+          },
+          "row_index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Row Index"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Message",
+            "description": "Why this row could not be done"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "split",
+          "row_index",
+          "message"
+        ],
+        "title": "FailureIn"
       }
     }
   }

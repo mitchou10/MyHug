@@ -1,12 +1,23 @@
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import and_, delete, exists, func, select, tuple_, update
+from sqlalchemy import and_, delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.models import PreannotationRun, Proposal, ProposalDecision
-from app.models.preannotation import ACTIVE, DELETED, SUPERSEDED
+from app.models import Annotation, PreannotationItem, PreannotationRun, Preannotator, Proposal, ProposalDecision
+from app.models.preannotation import (
+    ACTIVE,
+    DELETED,
+    ITEM_DONE,
+    ITEM_FAILED,
+    LEASED,
+    QUEUED,
+    RUNNING,
+    SUPERSEDED,
+    TODO,
+)
 from app.repositories.base import Repository
 
 
@@ -43,6 +54,132 @@ class PreannotationRepository(Repository):
             .order_by(PreannotationRun.created_at.desc(), PreannotationRun.id)
         )
         return list(result.scalars())
+
+    async def busy_run(self, task_id: uuid.UUID, except_id: uuid.UUID | None = None) -> PreannotationRun | None:
+        """A run given to a preannotator that is waiting or going on for this task (only one at a time)."""
+        query = select(PreannotationRun).where(
+            PreannotationRun.task_id == task_id,
+            PreannotationRun.preannotator_id.is_not(None),
+            PreannotationRun.status.in_((QUEUED, RUNNING)),
+        )
+        if except_id is not None:
+            query = query.where(PreannotationRun.id != except_id)
+        return (await self._db.execute(query.limit(1))).scalar_one_or_none()
+
+    async def runs_to_do(self, preannotator_id: uuid.UUID) -> list[PreannotationRun]:
+        """The runs a preannotator has to work on, the oldest first."""
+        result = await self._db.execute(
+            select(PreannotationRun)
+            .where(PreannotationRun.preannotator_id == preannotator_id, PreannotationRun.status.in_((QUEUED, RUNNING)))
+            .order_by(PreannotationRun.created_at, PreannotationRun.id)
+        )
+        return list(result.scalars())
+
+    async def open_runs(self) -> list[PreannotationRun]:
+        """Every run given to a preannotator that is waiting or going on."""
+        result = await self._db.execute(
+            select(PreannotationRun).where(
+                PreannotationRun.preannotator_id.is_not(None), PreannotationRun.status.in_((QUEUED, RUNNING))
+            )
+        )
+        return list(result.scalars())
+
+    async def preannotators(self, ids: list[uuid.UUID]) -> dict[uuid.UUID, Preannotator]:
+        if not ids:
+            return {}
+        result = await self._db.execute(select(Preannotator).where(Preannotator.id.in_(ids)))
+        return {p.id: p for p in result.scalars()}
+
+    # ---- the rows of a run given to a preannotator
+
+    async def add_items(self, run_id: uuid.UUID, rows: list[tuple[str, int]]) -> None:
+        for start in range(0, len(rows), 5000):
+            await self._db.execute(
+                pg_insert(PreannotationItem).values(
+                    [{"run_id": run_id, "split": s, "row_index": r} for s, r in rows[start : start + 5000]]
+                )
+            )
+
+    async def item_counts(self, run_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, int]]:
+        if not run_ids:
+            return {}
+        result = await self._db.execute(
+            select(PreannotationItem.run_id, PreannotationItem.status, func.count())
+            .where(PreannotationItem.run_id.in_(run_ids))
+            .group_by(PreannotationItem.run_id, PreannotationItem.status)
+        )
+        counts: dict[uuid.UUID, dict[str, int]] = {}
+        for run_id, status, number in result.all():
+            counts.setdefault(run_id, {})[status] = number
+        return counts
+
+    async def give_up_leases(self, run_id: uuid.UUID, now: datetime, max_tries: int) -> None:
+        """Rows whose lease ended after the last try they had: they failed."""
+        await self._db.execute(
+            update(PreannotationItem)
+            .where(
+                PreannotationItem.run_id == run_id,
+                PreannotationItem.status == LEASED,
+                PreannotationItem.lease_until < now,
+                PreannotationItem.tries >= max_tries,
+            )
+            .values(status=ITEM_FAILED, error="The preannotator did not answer in time")
+        )
+
+    async def free_items(self, run_id: uuid.UUID, now: datetime, limit: int) -> list[PreannotationItem]:
+        """The next rows to take: not taken yet, or whose lease ended. Locked, so that two claims never get the same."""
+        result = await self._db.execute(
+            select(PreannotationItem)
+            .where(
+                PreannotationItem.run_id == run_id,
+                or_(
+                    PreannotationItem.status == TODO,
+                    and_(PreannotationItem.status == LEASED, PreannotationItem.lease_until < now),
+                ),
+            )
+            .order_by(PreannotationItem.split, PreannotationItem.row_index)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        return list(result.scalars())
+
+    async def of_lease(self, lease: uuid.UUID) -> list[PreannotationItem]:
+        """The rows given under a lease, whatever became of them since (so that the same results can come twice)."""
+        result = await self._db.execute(
+            select(PreannotationItem).where(PreannotationItem.lease_token == lease).with_for_update()
+        )
+        return list(result.scalars())
+
+    async def answered(self, task_id: uuid.UUID, rows: list[tuple[str, int]]) -> set[tuple[str, int]]:
+        """The rows among these that somebody answered for good."""
+        if not rows:
+            return set()
+        result = await self._db.execute(
+            select(Annotation.split, Annotation.row_index)
+            .where(
+                Annotation.task_id == task_id,
+                Annotation.status == "submitted",
+                tuple_(Annotation.split, Annotation.row_index).in_(rows),
+            )
+            .distinct()
+        )
+        return {(s, r) for s, r in result.all()}
+
+    async def answered_rows(self, task_id: uuid.UUID) -> set[tuple[str, int]]:
+        result = await self._db.execute(
+            select(Annotation.split, Annotation.row_index)
+            .where(Annotation.task_id == task_id, Annotation.status == "submitted")
+            .distinct()
+        )
+        return {(s, r) for s, r in result.all()}
+
+    async def finish_items(self, ids: list[uuid.UUID], *, failed: bool, error: str | None = None) -> None:
+        if ids:
+            await self._db.execute(
+                update(PreannotationItem)
+                .where(PreannotationItem.id.in_(ids))
+                .values(status=ITEM_FAILED if failed else ITEM_DONE, error=error)
+            )
 
     async def proposal_counts(self, run_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[int, int]]:
         """For each run: the proposals it holds, and how many of them are still the active ones."""
