@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { ArrowLeft, Download, FileText, Heart } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
+import type { Dataset } from '../mockData'
 import { Container } from '@/components/Container'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -14,13 +16,35 @@ import { formatCount, formatSize } from '../format'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
-import { useDatasetOrDemo, useDatasetSample } from '../api/datasets'
+import { useDatasetFiles, useDatasetOrDemo, useDatasetSample } from '../api/datasets'
+import { fileUrl } from '../components/viewers/files'
+
+/** The files of the latest version of a dataset of the API, each one a link that downloads it (the storage answers). */
+function ApiFiles({ dataset: d }: { dataset: Dataset }) {
+  const { t } = useTranslation()
+  const files = useDatasetFiles(d.owner, d.name)
+  if (files.isPending) return <div className="h-24 animate-pulse bg-muted" />
+  if (files.isError) return <div className="p-4"><ErrorNotice error={files.error} /></div>
+  return (
+    <>
+      {(files.data ?? []).map((f) => (
+        <a key={f.path} href={fileUrl(d, f.path)} aria-label={t('datasets.downloadFile', { path: f.path })} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted/40">
+          <FileText className="size-4 text-muted-foreground" />
+          <span className="flex-1 break-all">{f.path}</span>
+          <span className="text-muted-foreground">{f.rows != null ? `${t('datasets.filesRows', { count: f.rows })} · ` : ''}{formatSize(f.size_bytes / 1024 ** 2)}</span>
+          <Download className="size-4 text-muted-foreground" />
+        </a>
+      ))}
+    </>
+  )
+}
 
 /** One dataset: card (README), data preview, files. */
 export function DatasetDetailPage() {
   const { t } = useTranslation()
   const { owner, name } = useParams()
   const found = useDatasetOrDemo(owner, name)
+  const [tab, setTab] = useState('card')
   const rows = useDatasetSample(owner, name, null, 50, !!found.dataset?.fromApi)
   if (found.isLoading) return <Container className="max-w-6xl py-6"><Skeleton className="h-64 rounded-xl" /></Container>
   if (found.failed) return found.error instanceof ApiError && found.error.status === 404 ? <NotFoundPage /> : <Container className="py-6"><ErrorNotice error={found.error} /></Container>
@@ -50,12 +74,12 @@ export function DatasetDetailPage() {
         <div className="flex gap-2">
           <AddToCollection type="dataset" reference={`${d.owner}/${d.name}`} />
           <Button variant="outline"><Heart />{formatCount(d.likes)}</Button>
-          <Button><Download />{t('datasets.download')}</Button>
+          <Button onClick={() => setTab('files')}><Download />{t('datasets.download')}</Button>
         </div>
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_16rem]">
-        <Tabs defaultValue="card">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="card">{t('datasets.tabs.card')}</TabsTrigger>
             <TabsTrigger value="preview">{t('datasets.tabs.preview')}</TabsTrigger>
@@ -75,7 +99,7 @@ export function DatasetDetailPage() {
           <TabsContent value="annotation" className="mt-4"><AnnotationTab dataset={d} /></TabsContent>
 
           <TabsContent value="files" className="mt-4 divide-y rounded-lg border">
-            {d.files.map((f) => (
+            {d.fromApi ? <ApiFiles dataset={d} /> : d.files.map((f) => (
               <div key={f.path} className="flex items-center gap-2 px-4 py-2.5 text-sm">
                 <FileText className="size-4 text-muted-foreground" />
                 <span className="flex-1 break-all">{f.path}</span>

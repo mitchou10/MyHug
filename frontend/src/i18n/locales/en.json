@@ -939,7 +939,8 @@
     "videos": {
       "none": "No video in this dataset yet.",
       "more": "{{count}} more videos"
-    }
+    },
+    "downloadFile": "Download {{path}}"
   },
   "models": {
     "title": "Models",
