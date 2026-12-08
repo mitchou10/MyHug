@@ -931,6 +931,14 @@
     "images": {
       "more": "{{count}} more images",
       "none": "No image in this dataset yet."
+    },
+    "audios": {
+      "none": "No sound in this dataset yet.",
+      "more": "{{count}} more sounds"
+    },
+    "videos": {
+      "none": "No video in this dataset yet.",
+      "more": "{{count}} more videos"
     }
   },
   "models": {
