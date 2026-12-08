@@ -196,3 +196,87 @@ p.instruction {
   color: var(--muted-foreground);
   text-decoration: none;
 }
+
+/* ---- sign in with another account (GitHub...) ---- */
+#kc-social-providers {
+  margin-top: 1.5rem;
+}
+
+#kc-social-providers hr {
+  margin: 0 0 1rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+#kc-social-providers h2 {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+.kc-social-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kc-social-links li + li {
+  margin-top: 0.5rem;
+}
+
+/* A button of the same look as the others: the icon and the name side by side, centered, no underline. */
+.login-pf .kc-social-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  text-decoration: none;
+}
+
+.login-pf .kc-social-item:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.kc-social-provider-logo {
+  float: none; /* the parent theme floats it to the left and gives it a width */
+  width: auto;
+  height: auto;
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1;
+  color: var(--foreground);
+}
+
+.kc-social-provider-name,
+.kc-social-grid .kc-social-icon-text,
+.kc-social-icon-text {
+  left: 0; /* the parent theme shifts it to make room for the floated icon */
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+}
+
+/* PatternFly draws a thicker bottom border on its "control" buttons (the eye of the password too): none here. */
+.login-pf .pf-c-button.pf-m-control::after {
+  border: 0;
+}
+
+/* The password and its eye are one control: joined, not two boxes side by side. */
+.login-pf .pf-c-input-group .pf-c-form-control {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.login-pf .pf-c-input-group .pf-c-button.pf-m-control {
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
