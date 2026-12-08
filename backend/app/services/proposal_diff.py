@@ -4,8 +4,13 @@ cannot say "accepted" for something it corrected.
 Both sides are **payloads**: the JSON shape of an answer (a label, passages, pairs, a number, cells). `same` tells
 whether the answer is the proposal; `effort` says how much was redone, from 0 (nothing) to 1 (everything)."""
 
+import math
 from difflib import SequenceMatcher
 from typing import Any
+
+GRID = 64  # a shape is compared on a grid of GRID x GRID cells of the image
+LINE_TOLERANCE = 0.025  # lines match when their points are this close on average (a fraction of the image)
+POINT_TOLERANCE = 0.02  # a keypoint is kept when it moved by less than this (a fraction of the image)
 
 
 def payload_of(body: Any) -> dict[str, Any]:
@@ -17,6 +22,16 @@ def payload_of(body: Any) -> dict[str, Any]:
         out["labels"] = [str(i) for i in body.labels]
     if body.captions is not None:
         out["captions"] = list(body.captions)
+    if body.objects is not None:
+        out["objects"] = [
+            {"label_id": str(o.label_id), "points": [list(pt) for pt in o.points], "reason": o.reason}
+            for o in body.objects
+        ]
+    if body.keypoints is not None:
+        out["keypoints"] = [
+            {"instance": k.instance, "label_id": str(k.label_id), "x": k.x, "y": k.y, "occluded": k.occluded}
+            for k in body.keypoints
+        ]
     if body.reason:
         out["reason"] = body.reason
     if body.value is not None:
@@ -64,6 +79,14 @@ def _cell(item: dict[str, Any]) -> tuple[str, str, str]:
     return item["column"], item["issue_label_id"], item.get("corrected_value") or ""
 
 
+def _object(item: dict[str, Any]) -> tuple[str, tuple[tuple[float, float], ...]]:
+    return item["label_id"], tuple((round(x, 6), round(y, 6)) for x, y in item["points"])
+
+
+def _keypoint(item: dict[str, Any]) -> tuple[int, str, float, float, bool]:
+    return item["instance"], item["label_id"], round(item["x"], 6), round(item["y"], 6), bool(item.get("occluded"))
+
+
 def canonical(payload: dict[str, Any]) -> dict[str, Any]:
     """What counts when two payloads are compared: a reason is a comment, not a correction."""
     return {
@@ -74,6 +97,8 @@ def canonical(payload: dict[str, Any]) -> dict[str, Any]:
         "spans": sorted(_span(s) for s in payload.get("spans") or []),
         "pairs": [_pair(p) for p in payload.get("pairs") or []],
         "cells": sorted(_cell(c) for c in payload.get("cells") or []),
+        "objects": sorted(_object(o) for o in payload.get("objects") or []),
+        "keypoints": sorted(_keypoint(k) for k in payload.get("keypoints") or []),
     }
 
 
@@ -145,6 +170,115 @@ def _captions_effort(proposed: list[str], given: list[str]) -> float:
     return total / size
 
 
+def _inside(x: float, y: float, points: list[list[float]]) -> bool:
+    """Whether (x, y) is in the polygon (even-odd rule: it does not mind the way the polygon turns)."""
+    inside = False
+    j = len(points) - 1
+    for i, (xi, yi) in enumerate(points):
+        xj, yj = points[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def _mask(points: list[list[float]]) -> int:
+    """The cells of the grid a polygon covers, as the bits of a number: two shapes are compared with `&` and `|`."""
+    low_x, high_x = min(p[0] for p in points), max(p[0] for p in points)
+    low_y, high_y = min(p[1] for p in points), max(p[1] for p in points)
+    mask = 0
+    for row in range(max(0, int(low_y * GRID) - 1), min(GRID, int(high_y * GRID) + 2)):
+        y = (row + 0.5) / GRID
+        for col in range(max(0, int(low_x * GRID) - 1), min(GRID, int(high_x * GRID) + 2)):
+            x = (col + 0.5) / GRID
+            if low_x <= x <= high_x and low_y <= y <= high_y and _inside(x, y, points):
+                mask |= 1 << (row * GRID + col)
+    return mask
+
+
+def _overlap(a: int, b: int) -> float:
+    """Intersection over union of two masks."""
+    union = (a | b).bit_count()
+    return (a & b).bit_count() / union if union else 0.0
+
+
+def _resampled(points: list[list[float]], n: int = 20) -> list[tuple[float, float]]:
+    """`n` points spread evenly along a line, so that two lines drawn with other points can be compared."""
+    steps = [math.dist(points[i], points[i + 1]) for i in range(len(points) - 1)]
+    total = sum(steps)
+    if total == 0:
+        return [(points[0][0], points[0][1])] * n
+    out: list[tuple[float, float]] = []
+    segment, walked = 0, 0.0
+    for k in range(n):
+        goal = total * k / (n - 1)
+        while segment < len(steps) - 1 and walked + steps[segment] < goal:
+            walked += steps[segment]
+            segment += 1
+        t = 0.0 if steps[segment] == 0 else min(1.0, (goal - walked) / steps[segment])
+        a, b = points[segment], points[segment + 1]
+        out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
+def _line_closeness(a: list[list[float]], b: list[list[float]]) -> float:
+    """1 when two lines are the same, 0 from `2 * LINE_TOLERANCE` of mean distance (the best of the two ways)."""
+    first, second = _resampled(a), _resampled(b)
+    gap = min(
+        sum(math.dist(p, q) for p, q in zip(first, second, strict=True)) / len(first),
+        sum(math.dist(p, q) for p, q in zip(first, reversed(second), strict=True)) / len(first),
+    )
+    return max(0.0, 1 - gap / (2 * LINE_TOLERANCE))
+
+
+def _shapes_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]], lines: bool) -> float:
+    """1 - F-measure of the shapes, a shape matching one of the same label that overlaps it by half or more (for a
+    line: that follows it closely)."""
+    if not proposed and not given:
+        return 0.0
+    if lines:
+        score = lambda p, g: _line_closeness(p["points"], g["points"])  # noqa: E731
+    else:
+        masks = {id(x): _mask(x["points"]) for x in (*proposed, *given)}
+        score = lambda p, g: _overlap(masks[id(p)], masks[id(g)])  # noqa: E731
+    free = list(given)
+    hits = 0
+    for p in proposed:
+        best, best_score = None, 0.5 - 1e-9
+        for g in free:
+            if g["label_id"] != p["label_id"]:
+                continue
+            value = score(p, g)
+            if value > best_score:
+                best, best_score = g, value
+        if best is not None:
+            free.remove(best)
+            hits += 1
+    if hits == 0:
+        return 1.0
+    precision, recall = hits / len(proposed), hits / len(given)
+    return 1 - 2 * precision * recall / (precision + recall)
+
+
+def _keypoints_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]]) -> float:
+    """The points of an instance, by label: one is kept when it is still within `POINT_TOLERANCE` and as visible;
+    a point that one side has and the other has not, or that moved, counts against the proposal."""
+    before = {(k["instance"], k["label_id"]): k for k in proposed}
+    after = {(k["instance"], k["label_id"]): k for k in given}
+    keys = before.keys() | after.keys()
+    if not keys:
+        return 0.0
+    kept = sum(
+        1
+        for key in keys
+        if key in before
+        and key in after
+        and math.dist((before[key]["x"], before[key]["y"]), (after[key]["x"], after[key]["y"])) <= POINT_TOLERANCE
+        and bool(before[key].get("occluded")) == bool(after[key].get("occluded"))
+    )
+    return 1 - kept / len(keys)
+
+
 def _cells_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]]) -> float:
     """The part of the flagged cells that differ (a column flagged by one side only, or flagged otherwise)."""
     before, after = {c["column"]: _cell(c) for c in proposed}, {c["column"]: _cell(c) for c in given}
@@ -171,6 +305,12 @@ def effort(
         score = _pairs_effort(proposal.get("pairs") or [], answer.get("pairs") or [])
     elif task_type == "cell_review":
         score = _cells_effort(proposal.get("cells") or [], answer.get("cells") or [])
+    elif task_type in ("image_detection", "image_segmentation", "image_polyline"):
+        score = _shapes_effort(
+            proposal.get("objects") or [], answer.get("objects") or [], task_type == "image_polyline"
+        )
+    elif task_type == "image_keypoints":
+        score = _keypoints_effort(proposal.get("keypoints") or [], answer.get("keypoints") or [])
     elif task_type == "image_caption":
         score = _captions_effort(proposal.get("captions") or [], answer.get("captions") or [])
     elif task_type == "image_classification" and (proposal.get("labels") or answer.get("labels")):

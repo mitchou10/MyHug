@@ -137,3 +137,25 @@ it('offers the formats an editor can export a task to, and not to the others', a
   const formats = within(card).getAllByRole('link').filter((a) => a.hasAttribute('download'))
   expect(formats.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(['coco', 'yolo', 'voc'].map((f) => [f, `/api/tasks/${b.task('Detect').wire.id}/export?format=${f}`]))
 })
+
+it('starts from the shapes a model proposed, and says whether they were kept or corrected', async () => {
+  const user = userEvent.setup()
+  const b = await open()
+  const detect = b.task('Detect'), points = b.task('Points')
+  const [stop] = detect.wire.labels
+  const box = { label_id: stop.id, points: [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]] as [number, number][] }
+  const proposal = b.datasets.addProposal(b.datasets.addRun(detect.wire.id, { model: 'acme/yolo', version: '1' }).id, 'train', 0, { objects: [box] }, 0.7)
+  b.datasets.addProposal(b.datasets.addRun(points.wire.id, { model: 'acme/pose', version: '1' }).id, 'train', 0, { keypoints: [{ instance: 0, label_id: points.wire.labels[0].id, x: 0.5, y: 0.2, occluded: false }] }, 0.6)
+  b.go('Detect')
+  expect(await screen.findByText(/acme\/yolo/)).toBeInTheDocument()
+  expect(await screen.findByText('4 points')).toBeInTheDocument() // the box is drawn, and can be moved or removed
+  await user.click(screen.getByRole('button', { name: 'Remove the shape' })) // a correction
+  await user.click(screen.getByRole('button', { name: /Submit/ }))
+  await waitFor(() => expect(detect.answers.size).toBe(1))
+  expect([...detect.answers.values()][0]).toMatchObject({ objects: [], origin: 'model_edited', proposal_id: proposal.id })
+  b.go('Points')
+  expect(await screen.findByText(/acme\/pose/)).toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: 'Validate as it is' }))
+  await waitFor(() => expect(points.answers.size).toBe(1))
+  expect([...points.answers.values()][0]).toMatchObject({ origin: 'model_accepted' })
+})

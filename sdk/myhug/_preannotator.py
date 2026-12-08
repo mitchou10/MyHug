@@ -23,9 +23,15 @@ TASK_TYPES = (
     "image_classification",
     "image_caption",
     "image_vqa",
+    "image_detection",
+    "image_segmentation",
+    "image_polyline",
+    "image_keypoints",
 )
+SHAPES = ("image_detection", "image_segmentation", "image_polyline")
+MAX_INSTANCES = 100
 PARAM_TYPES = ("string", "integer", "number", "boolean", "choice")
-PAYLOAD_KEYS = {"label_id", "reason", "value", "spans", "pairs", "cells", "labels", "captions"}
+PAYLOAD_KEYS = {"label_id", "reason", "value", "spans", "pairs", "cells", "labels", "captions", "objects", "keypoints"}
 MAX_ERROR = 2000
 MAX_CAPTIONS = 10
 READ_TIMEOUT = 60.0
@@ -59,6 +65,12 @@ class Image:
     async def aread(self) -> bytes:
         """`read`, without holding the event loop."""
         return await asyncio.to_thread(self.read)
+
+    def fractions(self, points: Iterable[Sequence[float]]) -> list[tuple[float, float]]:
+        """Points in pixels `(x, y)` as fractions of the image, which is what a shape is made of. Needs the size."""
+        if not self.width or not self.height:
+            raise ValueError("The size of this image is not known: give the points as fractions")
+        return [(x / self.width, y / self.height) for x, y in points]
 
     @classmethod
     def of_file(cls, path: str | Path) -> "Image":
@@ -186,6 +198,59 @@ class PredictTask:
         """`image_caption`: one or several descriptions of the image, each a line of text."""
         return Result({"captions": [str(text) for text in texts]}, confidence)
 
+    def boxes(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
+        """`image_detection`: boxes, as fractions of the image (0 to 1, the top left corner is 0, 0):
+        `(x1, y1, x2, y2, "label")`, or a dict with `box`, `label` and `reason`. A box is kept as its 4 corners. For
+        pixels, `item.image.fractions([...])` does the division."""
+        out = []
+        for one in found:
+            if isinstance(one, dict):
+                box, name, reason = one["box"], one["label"], one.get("reason")
+            else:
+                *box, name = one
+                reason = None
+            if len(box) != 4:
+                raise ValueError("A box is (x1, y1, x2, y2)")
+            x1, y1, x2, y2 = box
+            low_x, high_x, low_y, high_y = min(x1, x2), max(x1, x2), min(y1, y2), max(y1, y2)
+            out.append(
+                _shape(self._id(name), [(low_x, low_y), (high_x, low_y), (high_x, high_y), (low_x, high_y)], reason)
+            )
+        return Result({"objects": out}, confidence)
+
+    def polygons(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
+        """`image_segmentation` (and `image_detection` with free shapes): polygons of at least 3 points, as fractions
+        of the image: `([(x, y), ...], "label")`, or a dict with `points`, `label` and `reason`."""
+        return Result({"objects": [self._shape(one) for one in found]}, confidence)
+
+    def lines(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
+        """`image_polyline`: lines of at least 2 points, as fractions of the image: `([(x, y), ...], "label")`, or a
+        dict with `points`, `label` and `reason`."""
+        return Result({"objects": [self._shape(one) for one in found]}, confidence)
+
+    def keypoints(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
+        """`image_keypoints`: the points of the instances (one person, one sign...), as fractions of the image:
+        `(instance, "label", x, y)` or `(instance, "label", x, y, occluded)`, or a dict with those names. An instance
+        has each of its points once."""
+        out = []
+        for one in found:
+            if isinstance(one, dict):
+                instance, name, x, y = one["instance"], one["label"], one["x"], one["y"]
+                occluded = bool(one.get("occluded", False))
+            else:
+                instance, name, x, y, *rest = one
+                occluded = bool(rest[0]) if rest else False
+            out.append({"instance": instance, "label_id": self._id(name), "x": x, "y": y, "occluded": occluded})
+        return Result({"keypoints": out}, confidence)
+
+    def _shape(self, one: Sequence[Any] | dict[str, Any]) -> dict[str, Any]:
+        if isinstance(one, dict):
+            points, name, reason = one["points"], one["label"], one.get("reason")
+        else:
+            points, name = one
+            reason = None
+        return _shape(self._id(name), points, reason)
+
     def value(self, number: float, *, confidence: float | None = None) -> Result:
         """`regression`: the number."""
         return Result({"value": number}, confidence)
@@ -237,6 +302,13 @@ class PredictTask:
                 cell["corrected_value"] = str(rest[0])
             cells.append(cell)
         return Result({"cells": cells}, confidence)
+
+
+def _shape(label_id: str, points: Iterable[Sequence[float]], reason: str | None) -> dict[str, Any]:
+    made: dict[str, Any] = {"label_id": label_id, "points": [[x, y] for x, y in points]}
+    if reason:
+        made["reason"] = reason
+    return made
 
 
 def _range(span: Sequence[int] | dict[str, int]) -> dict[str, int]:
@@ -301,6 +373,10 @@ def check(task: PredictTask, item: Item, result: Result) -> str | None:
             return "Questions with their answers are needed: use task.answers([...])"
         if any(p.get("answer_span") or p.get("sources") for p in pairs):
             return "An image has no passages: the answer is a text"
+    elif task.type in SHAPES:
+        return _check_shapes(task, payload, known)
+    elif task.type == "image_keypoints":
+        return _check_keypoints(payload, known)
     elif task.type == "regression":
         number = payload.get("value")
         if isinstance(number, bool) or not isinstance(number, int | float) or not math.isfinite(number):
@@ -322,6 +398,48 @@ def check(task: PredictTask, item: Item, result: Result) -> str | None:
                 return f"The row has no column {cell.get('column')!r}"
     else:
         return f"A preannotator does not answer {task.type} yet"
+    return None
+
+
+def _inside(x: Any, y: Any) -> bool:
+    return all(isinstance(v, int | float) and not isinstance(v, bool) and 0 <= v <= 1 for v in (x, y))
+
+
+def _check_shapes(task: PredictTask, payload: dict[str, Any], known: set[str]) -> str | None:
+    objects = payload.get("objects")
+    if not isinstance(objects, list):
+        return "Shapes are needed: use task.boxes([...]), task.polygons([...]) or task.lines([...])"
+    line = task.type == "image_polyline"
+    fewest, most = (2 if line else 3), int(task.config.get("max_points", 500))
+    if len(objects) > 500:
+        return "An image has at most 500 shapes"
+    for one in objects:
+        if one.get("label_id") not in known:
+            return "The label of a shape is a label of the task"
+        points = one.get("points")
+        if not isinstance(points, list) or not fewest <= len(points) <= most:
+            return f"A {'line' if line else 'polygon'} has between {fewest} and {most} points"
+        if any(not (isinstance(p, list | tuple) and len(p) == 2 and _inside(*p)) for p in points):
+            return "The points of a shape are fractions of the image, between 0 and 1 (not pixels)"
+    return None
+
+
+def _check_keypoints(payload: dict[str, Any], known: set[str]) -> str | None:
+    points = payload.get("keypoints")
+    if not isinstance(points, list):
+        return "Points are needed: use task.keypoints([...])"
+    seen: set[tuple[Any, Any]] = set()
+    for one in points:
+        instance = one.get("instance")
+        if one.get("label_id") not in known:
+            return "The label of a point is a label of the task"
+        if not (isinstance(instance, int) and not isinstance(instance, bool) and 0 <= instance < MAX_INSTANCES):
+            return f"An instance is numbered from 0 to {MAX_INSTANCES - 1}"
+        if not _inside(one.get("x"), one.get("y")):
+            return "A point is a fraction of the image, between 0 and 1 (not pixels)"
+        if (instance, one["label_id"]) in seen:
+            return "An instance has each of its points once"
+        seen.add((instance, one["label_id"]))
     return None
 
 

@@ -393,6 +393,15 @@ class ProposalPayload(BaseModel):
     captions: list[Annotated[str, Field(max_length=2000)]] | None = Field(
         None, max_length=10, description="The descriptions of an image (`image_caption`)"
     )
+    objects: list[ObjectIn] | None = Field(
+        None,
+        max_length=500,
+        description="The shapes of an image (`image_detection`, `image_segmentation`, `image_polyline`): a label and "
+        "the points, as fractions of the image. A box is its 4 corners",
+    )
+    keypoints: list[KeypointIn] | None = Field(
+        None, max_length=10000, description="The points of the instances of an image (`image_keypoints`)"
+    )
 
     @classmethod
     def of(cls, payload: dict[str, Any]) -> "ProposalPayload":
@@ -420,6 +429,8 @@ class ProposalPayload(BaseModel):
             cells=payload.get("cells"),
             labels=payload.get("labels"),
             captions=payload.get("captions"),
+            objects=payload.get("objects"),
+            keypoints=payload.get("keypoints"),
         )
 
 

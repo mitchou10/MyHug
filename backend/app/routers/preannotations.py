@@ -32,6 +32,8 @@ def proposal_body(data) -> AnswerBody:  # noqa: ANN001
         value=Decimal(str(p.value)) if p.value is not None else None,
         labels=p.labels,
         captions=p.captions,
+        objects=AnswerOut.object_inputs(p.objects),
+        keypoints=AnswerOut.keypoint_inputs(p.keypoints),
     )
 
 

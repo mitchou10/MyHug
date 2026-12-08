@@ -132,3 +132,78 @@ async def test_an_image_is_read_only_from_an_http_address_and_a_file_only_when_i
         Image(secret.as_uri()).read()  # an address given by a server is never a file of this machine
     assert Image.of_file(secret).read() == b"no"
     assert await asyncio.wait_for(Image.of_file(secret).aread(), 5) == b"no"
+
+
+class Drawer(Preannotator):
+    name = "ada/drawer"
+    task_types = ("image_detection", "image_segmentation", "image_polyline", "image_keypoints")
+    modalities = ("image",)
+
+    def __init__(self, **made):
+        self.made = made
+
+    def predict(self, task, items):
+        return [self.make(task) for _ in items]
+
+    def make(self, task):
+        return self.made["make"](task)
+
+
+def trial(make, type="image_detection", labels=("stop",), **config):
+    drawer = Drawer(make=make)
+    return (
+        drawer.dry_run(drawer.task(type, labels, **{}), [Image("https://x/a.png", width=200, height=100)])
+        if not (config)
+        else drawer.dry_run(_with(drawer.task(type, labels), config), [Image("https://x/a.png")])
+    )
+
+
+def _with(task, config):
+    task.config.update(config)
+    return task
+
+
+def test_a_box_is_its_four_corners_and_the_corners_may_be_given_in_any_order() -> None:
+    got = trial(lambda t: t.boxes([(0.5, 0.6, 0.1, 0.2, "stop")], confidence=0.8))[0]
+    assert got.payload["objects"][0]["points"] == [[0.1, 0.2], [0.5, 0.2], [0.5, 0.6], [0.1, 0.6]]
+    assert got.confidence == 0.8
+
+
+def test_the_pixels_of_an_image_become_fractions() -> None:
+    image = Image("https://x/a.png", width=200, height=100)
+    assert image.fractions([(50, 50), (200, 0)]) == [(0.25, 0.5), (1.0, 0.0)]
+    with pytest.raises(ValueError, match="size"):
+        Image("https://x/a.png").fractions([(1, 1)])
+
+
+def test_shapes_that_the_platform_would_refuse_are_told_before_sending() -> None:
+    def polygon(points):
+        return lambda t: t.polygons([(points, "stop")])
+
+    assert trial(polygon([(0, 0), (1, 0), (1, 1)]), "image_segmentation")[0].ok
+    with pytest.raises(InvalidResult, match="between 3 and 500 points"):
+        trial(polygon([(0, 0), (1, 0)]), "image_segmentation")
+    with pytest.raises(InvalidResult, match="not pixels"):
+        trial(polygon([(0, 0), (120, 0), (1, 1)]), "image_segmentation")
+    with pytest.raises(InvalidResult, match="between 3 and 4 points"):
+        trial(polygon([(0, 0), (1, 0), (1, 1), (0, 1), (0.5, 0.5)]), "image_segmentation", max_points=4)
+    assert trial(lambda t: t.lines([([(0, 0), (1, 1)], "stop")]), "image_polyline")[0].ok
+    with pytest.raises(ValueError, match="no label"):
+        trial(lambda t: t.boxes([(0, 0, 1, 1, "nobody")]))
+    with pytest.raises(InvalidResult, match="Shapes are needed"):
+        trial(lambda t: t.label("stop"))
+
+
+def test_the_points_of_an_instance_are_once_and_inside_the_image() -> None:
+    ok = trial(
+        lambda t: t.keypoints([(0, "head", 0.5, 0.1), (0, "foot", 0.5, 0.9, True), (1, "head", 0.2, 0.2)]),
+        "image_keypoints",
+        ("head", "foot"),
+    )
+    assert [p["occluded"] for p in ok[0].payload["keypoints"]] == [False, True, False]
+    with pytest.raises(InvalidResult, match="once"):
+        trial(lambda t: t.keypoints([(0, "head", 0.5, 0.1), (0, "head", 0.6, 0.1)]), "image_keypoints", ("head",))
+    with pytest.raises(InvalidResult, match="between 0 and 1"):
+        trial(lambda t: t.keypoints([(0, "head", 30, 10)]), "image_keypoints", ("head",))
+    with pytest.raises(InvalidResult, match="numbered"):
+        trial(lambda t: t.keypoints([(100, "head", 0.1, 0.1)]), "image_keypoints", ("head",))

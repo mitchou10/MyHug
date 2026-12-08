@@ -52,3 +52,16 @@ def test_the_images() -> None:
     several = shapes.task("image_classification", ["wide", "tall"])
     several.config["multiple"] = True
     assert shapes.dry_run(several, [tall])[0].payload["labels"] == ["label:tall"]
+
+
+def test_the_shapes() -> None:
+    from myhug import Image
+
+    outliner = load("outline_images").Outliner()
+    image = Image("https://x/a.png", width=100, height=50)
+    boxes = outliner.dry_run(outliner.task("image_detection", ["sign"]), [image])[0].payload["objects"]
+    assert boxes[0]["points"] == [[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]]
+    assert outliner.dry_run(outliner.task("image_segmentation", ["sign"]), [image])[0].ok
+    assert outliner.dry_run(outliner.task("image_polyline", ["road"]), [image])[0].ok
+    assert outliner.dry_run(outliner.task("image_keypoints", ["head"]), [image])[0].payload["keypoints"][0]["x"] == 0.5
+    assert outliner.dry_run(outliner.task("image_detection"), [image])[0].error == "The task has no label"

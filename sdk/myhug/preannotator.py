@@ -13,9 +13,10 @@ it is there, takes batches of rows, calls `predict`, sends what it made, and lea
     serve(Mood())
 
 `predict(task, items)` gives one result for each item, in the same order: `task.label(...)`, `task.entities(...)`,
-`task.value(...)`, `task.answers(...)`, `task.cells(...)`, `task.multilabel(...)`, `task.describe(...)`, or
-`Failed("why")` for an item that cannot be done (the rest of the batch is kept). It may be a coroutine function. A
-task on images gives `item.image`: `item.image.read()` is the file. `dry_run` tries it without a server."""
+`task.value(...)`, `task.answers(...)`, `task.cells(...)`, `task.multilabel(...)`, `task.describe(...)`,
+`task.boxes(...)`, `task.polygons(...)`, `task.lines(...)`, `task.keypoints(...)`, or `Failed("why")` for an item that
+cannot be done (the rest of the batch is kept). It may be a coroutine function. A task on images gives `item.image`:
+`item.image.read()` is the file. `dry_run` tries it without a server."""
 
 import asyncio
 import inspect
