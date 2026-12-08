@@ -1,4 +1,4 @@
-import { CircleCheck, Play, Square, Trash2 } from 'lucide-react'
+import { CircleAlert, CircleCheck, Play, Square, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { useDeleteRun, useModelStats, useMoveRun, useRuns, useStartRun } from './api/preannotations'
+import { useDeleteRun, useFailures, useModelStats, useMoveRun, useRuns, useStartRun } from './api/preannotations'
 import type { ApiRun, ApiTask } from './api/types'
+import { PreannotatorPicker } from './PreannotatorPicker'
+import { queueProgress, secondsLeft } from './queueProgress'
 
 /** Decisions needed before a version of a model is put in front of the others. */
 export const MIN_DECISIONS = 10
@@ -19,25 +21,48 @@ const pct = (x: number) => `${Math.round(x * 100)} %`
 const snippet = (task: ApiTask, run: ApiRun) =>
   `from myhug import MyHug\n\ntask = MyHug().tasks.get("${task.id}")\nrun = task.run("${run.id}")\nrun.send_proposals(proposals)  # [{"split": "train", "row_index": 0, "label": "...", "confidence": 0.9}, ...]`
 
+const duration = (seconds: number, t: (k: string, o?: Record<string, unknown>) => string) =>
+  seconds < 90 ? t('datasets.annotation.pre.queue.seconds', { n: seconds }) : seconds < 5400 ? t('datasets.annotation.pre.queue.minutes', { n: Math.round(seconds / 60) }) : t('datasets.annotation.pre.queue.hours', { n: Math.round(seconds / 3600) })
+
+/** The rows a preannotator could not do, and why. Read only when the list is opened. */
+function Failures({ run }: { run: ApiRun }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const failures = useFailures(run.id, open)
+  return (
+    <details className="text-xs" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-muted-foreground">{t('datasets.annotation.pre.queue.failedRows', { n: run.queue?.failed ?? 0 })}</summary>
+      <ErrorNotice error={failures.error} className="text-xs text-destructive" />
+      <ul className="mt-1 space-y-0.5">
+        {failures.data?.map((f) => <li key={`${f.split}:${f.rowIndex}`}><span className="font-mono">{f.split}:{f.rowIndex}</span> — {f.message}</li>)}
+      </ul>
+    </details>
+  )
+}
+
 function RunCard({ task, run, onDelete }: { task: ApiTask; run: ApiRun; onDelete: (id: string) => void }) {
   const { t } = useTranslation()
   const move = useMoveRun(task.id)
   const [confirming, setConfirming] = useState(false)
   // The proposals still shown that nobody decided on (a decision is counted once per person: this is exact for one annotator).
   const pending = Math.max(0, run.active - run.accepted - run.edited - run.rejected)
-  const share = run.expected ? Math.min(100, (run.proposals / run.expected) * 100) : run.status === 'done' ? 100 : 0
+  const queue = queueProgress(run)
+  const left = secondsLeft(run, Date.now())
+  const waiting = run.preannotatorOnline === false && (run.status === 'running' || run.status === 'queued')
+  const share = queue ? queue.share : run.expected ? Math.min(100, (run.proposals / run.expected) * 100) : run.status === 'done' ? 100 : 0
+  const going = run.status === 'running' || run.status === 'queued'
   return (
     <div className="space-y-2 rounded-lg border p-3 text-sm" data-testid="run">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{run.model}</span>
+        <span className="font-medium">{run.preannotator ?? run.model}</span>
         {run.version && <Badge variant="outline">{run.version}</Badge>}
-        <Badge variant={run.status === 'running' ? 'default' : 'secondary'}>{t(`datasets.annotation.pre.status.${run.status}`)}</Badge>
+        <Badge variant={going ? 'default' : run.status === 'failed' ? 'destructive' : 'secondary'}>{t(`datasets.annotation.pre.status.${run.status}`)}</Badge>
         <span className="text-xs text-muted-foreground">{t('datasets.annotation.pre.api.by', { user: run.startedByUsername })}</span>
         {run.canEdit && (
           <div className="ml-auto flex gap-1.5">
-            {run.status === 'running' && <Button size="sm" variant="outline" disabled={move.isPending} onClick={() => move.mutate({ id: run.id, status: 'stopped' })}><Square />{t('datasets.annotation.pre.dialog.stop')}</Button>}
-            {run.status === 'running' && <Button size="sm" variant="outline" disabled={move.isPending} onClick={() => move.mutate({ id: run.id, status: 'done' })}><CircleCheck />{t('datasets.annotation.pre.api.finish')}</Button>}
-            {run.status !== 'running' && <Button size="sm" variant="outline" disabled={move.isPending} onClick={() => move.mutate({ id: run.id, status: 'running' })}><Play />{t('datasets.annotation.pre.dialog.resume')}</Button>}
+            {going && <Button size="sm" variant="outline" disabled={move.isPending} onClick={() => move.mutate({ id: run.id, status: 'stopped' })}><Square />{t('datasets.annotation.pre.dialog.stop')}</Button>}
+            {run.status === 'running' && !queue && <Button size="sm" variant="outline" disabled={move.isPending} onClick={() => move.mutate({ id: run.id, status: 'done' })}><CircleCheck />{t('datasets.annotation.pre.api.finish')}</Button>}
+            {(queue ? run.status === 'stopped' : !going) && <Button size="sm" variant="outline" disabled={move.isPending} onClick={() => move.mutate({ id: run.id, status: 'running' })}><Play />{t('datasets.annotation.pre.dialog.resume')}</Button>}
             {confirming
               ? <Button size="sm" variant="destructive" onClick={() => { onDelete(run.id); setConfirming(false) }}>{t('datasets.annotation.pre.dialog.confirmDelete')}</Button>
               : <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} onBlur={() => setConfirming(false)}><Trash2 />{t('datasets.annotation.pre.dialog.delete')}</Button>}
@@ -46,8 +71,15 @@ function RunCard({ task, run, onDelete }: { task: ApiTask; run: ApiRun; onDelete
       </div>
       <div>
         <div className="h-2 overflow-hidden rounded-full bg-muted"><div className={cn('h-full', run.status === 'running' ? 'bg-primary' : 'bg-primary/60')} style={{ width: `${share}%` }} /></div>
-        <p className="mt-1 text-xs text-muted-foreground">{run.expected ? t('datasets.annotation.pre.api.received', { n: run.proposals, total: run.expected }) : t('datasets.annotation.pre.api.receivedOnly', { n: run.proposals })}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {queue
+            ? <>{t('datasets.annotation.pre.queue.progress', { done: queue.finished, total: queue.total })}{left !== null && ` · ${t('datasets.annotation.pre.queue.left', { time: duration(left, t) })}`}</>
+            : run.expected ? t('datasets.annotation.pre.api.received', { n: run.proposals, total: run.expected }) : t('datasets.annotation.pre.api.receivedOnly', { n: run.proposals })}
+        </p>
       </div>
+      {waiting && <p className="flex items-center gap-1.5 text-xs text-destructive" role="alert"><CircleAlert className="size-3.5" />{t('datasets.annotation.pre.queue.waiting', { name: run.preannotator })}</p>}
+      {run.status === 'failed' && run.error && <p className="flex items-center gap-1.5 text-xs text-destructive" role="alert"><CircleAlert className="size-3.5" />{run.error}</p>}
+      {run.canEdit && !!run.queue?.failed && <Failures run={run} />}
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <Badge variant="outline">{t('datasets.annotation.pre.counts.pending', { n: pending })}</Badge>
         <Badge variant="outline">{t('datasets.annotation.pre.counts.accepted', { n: run.accepted })}</Badge>
@@ -55,7 +87,7 @@ function RunCard({ task, run, onDelete }: { task: ApiTask; run: ApiRun; onDelete
         <Badge variant="outline">{t('datasets.annotation.pre.counts.rejected', { n: run.rejected })}</Badge>
         {run.active > 0 && <Button size="sm" className="ml-auto" render={<Link to={`/datasets/${task.dataset}/annotate/${task.id}`} />}>{t('datasets.annotation.pre.dialog.validate')}</Button>}
       </div>
-      {run.canEdit && run.status === 'running' && (
+      {run.canEdit && run.status === 'running' && !queue && (
         <details className="text-xs">
           <summary className="cursor-pointer text-muted-foreground">{t('datasets.annotation.pre.api.howToSend')}</summary>
           <pre className="mt-1 overflow-x-auto rounded-md bg-muted p-2 font-mono">{snippet(task, run)}</pre>
@@ -95,6 +127,7 @@ export function ApiPreannotationDialog({ task, open, onOpenChange }: { task: Api
           <DialogDescription>{t('datasets.annotation.pre.dialog.hint')}</DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] space-y-5 overflow-y-auto pr-1">
+          {task.canEdit && <PreannotatorPicker task={task} stats={stats.data} />}
           {task.canEdit && (
             <section className="space-y-2">
               <h3 className="text-sm font-medium">{t('datasets.annotation.pre.dialog.start')}</h3>

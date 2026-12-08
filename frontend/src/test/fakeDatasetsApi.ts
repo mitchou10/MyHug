@@ -5,7 +5,7 @@
  * answers, the progress. The screens are tested against it, the real backend against its own tests.
  */
 import type { WireDataset, WirePage } from '@/features/datasets/api/wire'
-import type { WireAnswer, WireColumnDescription, WireLabel, WireProgress, WireProposal, WireRun, WireSchemaColumn, WireTask } from '@/features/datasets/annotation/api/wire'
+import type { WireAnswer, WireColumnDescription, WireLabel, WireProgress, WirePreannotator, WireProposal, WireRun, WireSchemaColumn, WireTask } from '@/features/datasets/annotation/api/wire'
 import { Reply, type FakeUser } from './fakeFeedbackApi'
 
 const T = '2026-11-01T09:00:00Z'
@@ -130,6 +130,23 @@ export interface FakeDatasetsApi {
   intercept: ((url: string, init?: RequestInit) => Reply | undefined) | null
   /** Makes a task, as the server would hold it. */
   addTask: (seed: SeedTask) => WireTask
+  /** A preannotator that registered itself. */
+  addPreannotator: (seed: SeedPreannotator) => WirePreannotator
+  preannotators: WirePreannotator[]
+  /** The rows of a run given to a preannotator that failed, with why. */
+  failures: Map<string, { split: string; row_index: number; tries: number; message: string }[]>
+}
+
+export interface SeedPreannotator {
+  owner?: string
+  name: string
+  version?: string
+  taskTypes?: string[]
+  online?: boolean
+  shared?: boolean
+  description?: string
+  params?: WirePreannotator['params']
+  maxBatch?: number
 }
 
 let counter = 0
@@ -159,7 +176,15 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
   const datasets = seed.map(build)
   const stored: StoredTask[] = []
   const api: FakeDatasetsApi = {
-    handle, datasets, tasks: stored, intercept: null,
+    handle, datasets, tasks: stored, intercept: null, preannotators: [], failures: new Map(),
+    addPreannotator: (seed) => {
+      const p: WirePreannotator = {
+        owner: seed.owner ?? 'ada', name: seed.name, version: seed.version ?? '1.0', description: seed.description ?? '', task_types: seed.taskTypes ?? ['classification'], modalities: [], languages: [],
+        max_batch: seed.maxBatch ?? 100, params: seed.params ?? [], shared: seed.shared ?? false, online: seed.online ?? true, left: false, registered_at: T, last_seen_at: T,
+      }
+      api.preannotators.push(p)
+      return p
+    },
     addRun: (taskId, input) => {
       const run: WireRun = { id: uuid(), task_id: taskId, status: input.status ?? 'running', model: input.model, version: input.version ?? '', expected: null, params: {}, started_by_username: 'ada', created_at: T, updated_at: T, proposals: 0, active: 0, accepted: 0, edited: 0, rejected: 0, can_edit: false }
       stored.find((t) => t.wire.id === taskId)!.runs.unshift(run)
@@ -206,8 +231,13 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
     const [path, query = ''] = url.split('?')
     const params = new URLSearchParams(query)
     const body = () => JSON.parse(String(init.body)) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
-    if (!['/api/datasets', '/api/tasks', '/api/preannotations', '/api/proposals'].some((p) => path.startsWith(p))) return undefined
+    if (!['/api/datasets', '/api/tasks', '/api/preannotations', '/api/proposals', '/api/preannotators'].some((p) => path.startsWith(p))) return undefined
     if (!user) return fail(401, 'Not authenticated')
+
+    if (path === '/api/preannotators' && method === 'GET') {
+      const type = params.get('task_type')
+      return new Reply(200, api.preannotators.filter((p) => !type || p.task_types.includes(type)))
+    }
 
     if (path === '/api/datasets' && method === 'GET') {
       const limit = Number(params.get('limit') ?? 12)
@@ -298,13 +328,14 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       decide(owner, proposal, 'accepted', 0, data.decision_ms ?? null)
       return new Reply(200, answer)
     }
-    const runRoute = path.match(/^\/api\/preannotations\/([^/]+)(\/proposals)?$/)
+    const runRoute = path.match(/^\/api\/preannotations\/([^/]+)(\/proposals|\/failures)?$/)
     if (runRoute) {
       const owner = stored.find((t) => t.runs.some((r) => r.id === runRoute[1] && r.status !== 'deleted'))
       const run = owner?.runs.find((r) => r.id === runRoute[1])
       if (!owner || !run || !visibleTask(owner.wire.id)) return fail(404, 'This run does not exist')
       if (!owner.wire.can_annotate) return fail(403, 'You cannot do this')
       if (method !== 'GET' && !canEdit(datasetOf(owner))) return fail(403, 'You cannot do this')
+      if (runRoute[2] === '/failures') return new Reply(200, api.failures.get(run.id) ?? [])
       if (runRoute[2]) {
         if (run.status !== 'running') return fail(409, 'This run takes no more proposals: resume it first')
         const items = body().items as { split: string; row_index: number; payload: Payload; confidence?: number | null }[]
@@ -340,8 +371,13 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (rest === '/preannotations' && method === 'POST') {
         if (!canEdit(dataset)) return fail(403, 'You cannot do this')
         const data = body()
-        const run = api.addRun(task.wire.id, { model: data.model, version: data.version ?? '' })
+        const given = data.preannotator as string | undefined
+        const run = api.addRun(task.wire.id, { model: given ? given.split('/')[1] : data.model, version: given ? (api.preannotators.find((p) => `${p.owner}/${p.name}` === given)?.version ?? '') : (data.version ?? ''), status: given ? 'queued' : 'running' })
         run.expected = data.expected ?? null
+        if (given) {
+          const total = data.selection?.mode === 'sample' ? data.selection.size : 3
+          Object.assign(run, { preannotator: given, params: data.params ?? {}, selection: { ...data.selection, total }, expected: total, queue: { todo: total, leased: 0, done: 0, failed: 0 }, preannotator_online: true })
+        }
         return new Reply(201, counted(task, run))
       }
       if (rest === '/preannotations') return new Reply(200, task.runs.filter((r) => r.status !== 'deleted').map((r) => counted(task, r)))

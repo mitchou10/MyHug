@@ -206,3 +206,30 @@ async def test_the_sweep_gives_up_the_run_of_a_preannotator_that_is_gone(client,
     assert swept.status_code == 200, swept.text
     state = await db.scalar(select(PreannotationRun.status).where(PreannotationRun.id == run["id"]))
     assert state == "failed"
+
+
+async def test_the_rows_that_failed_are_told_with_why_and_a_run_says_whether_its_preannotator_is_there(
+    client, ready, db, login
+) -> None:
+    _, run = await started(client, selection={"mode": "sample", "size": 2, "seed": 1})
+    assert run["preannotator_online"] is True
+    batch = await claim(client)
+    first, second = batch["items"]
+    await send(
+        client,
+        batch["lease"],
+        [],
+        [
+            {"split": first["split"], "row_index": first["row_index"], "message": "too long"},
+            {"split": second["split"], "row_index": second["row_index"], "message": "no idea"},
+        ],
+    )
+    failed = (await client.get(f"/api/preannotations/{run['id']}/failures")).json()
+    assert sorted(f["message"] for f in failed) == ["no idea", "too long"]
+    assert {(f["split"], f["row_index"]) for f in failed} == {(i["split"], i["row_index"]) for i in batch["items"]}
+    login("u2", "bob")
+    assert (await client.get(f"/api/preannotations/{run['id']}/failures")).status_code in (403, 404)
+    login("u1", "ada")
+    await db.execute(update(Preannotator).values(last_seen_at=datetime.now(UTC) - timedelta(hours=1)))
+    await db.commit()
+    assert (await client.get(f"/api/preannotations/{run['id']}")).json()["preannotator_online"] is False

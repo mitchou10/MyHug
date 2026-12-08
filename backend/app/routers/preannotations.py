@@ -9,6 +9,7 @@ from app.schemas.preannotation import (
     BatchIn,
     BatchOut,
     DecisionIn,
+    FailedItemOut,
     RejectOut,
     RunIn,
     RunOut,
@@ -82,6 +83,15 @@ async def get_run(run_id: uuid.UUID, actor: ActorDep, service: PreannotationServ
 )
 async def move_run(run_id: uuid.UUID, data: RunPatch, actor: ActorDep, service: PreannotationServiceDep) -> RunOut:
     return RunOut.of(await service.move(actor, run_id, data.status))
+
+
+@router.get(
+    "/api/preannotations/{run_id}/failures",
+    summary="The rows of a run given to a preannotator that could not be done, with why",
+    description="Only the people who can edit the task. The first 200, by split and row.",
+)
+async def failures(run_id: uuid.UUID, actor: ActorDep, service: PreannotationServiceDep) -> list[FailedItemOut]:
+    return [FailedItemOut.of(i) for i in await service.failures(actor, run_id)]
 
 
 @router.delete(

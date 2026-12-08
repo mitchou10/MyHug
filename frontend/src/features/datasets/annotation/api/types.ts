@@ -204,6 +204,38 @@ export interface ApiRun {
   edited: number
   rejected: number
   canEdit: boolean
+  updatedAt: string
+  /** `owner/name`, when the run was given to a preannotator that takes the rows itself. */
+  preannotator: string | null
+  /** Why a run failed. */
+  error: string | null
+  /** The rows of such a run, by where they are. */
+  queue: ApiQueue | null
+  /** Whether that preannotator is there now: a run that goes on without it is waiting. */
+  preannotatorOnline: boolean | null
+  params: Record<string, unknown>
+  selection: { mode?: string; size?: number | null; seed?: number | null; total?: number }
+}
+export interface ApiQueue { todo: number; leased: number; done: number; failed: number }
+export interface ApiFailedItem { split: string; rowIndex: number; tries: number; message: string }
+
+/** What a person may set when asking a preannotator to work. */
+export interface ApiParam { name: string; type: 'string' | 'integer' | 'number' | 'boolean' | 'choice'; default: unknown; min: number | null; max: number | null; choices: string[]; description: string }
+/** A program that registered itself and says what it can do. */
+export interface ApiPreannotator {
+  owner: string
+  name: string
+  version: string
+  description: string
+  taskTypes: string[]
+  modalities: string[]
+  languages: string[]
+  maxBatch: number
+  params: ApiParam[]
+  shared: boolean
+  online: boolean
+  left: boolean
+  lastSeenAt: string
 }
 
 /** What was decided of the proposals of one version of a model. The rates are 0 to 1. */

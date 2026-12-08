@@ -1265,6 +1265,26 @@ export interface paths {
         patch: operations["move_run_api_preannotations__run_id__patch"];
         trace?: never;
     };
+    "/api/preannotations/{run_id}/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rows of a run given to a preannotator that could not be done, with why
+         * @description Only the people who can edit the task. The first 200, by split and row.
+         */
+        get: operations["failures_api_preannotations__run_id__failures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/preannotations/{run_id}/proposals": {
         parameters: {
             query?: never;
@@ -2667,6 +2687,20 @@ export interface components {
             note: string;
             /** @description How long it took and on what: what you say, not checked */
             inference?: components["schemas"]["InferenceIn"] | null;
+        };
+        /** FailedItemOut */
+        FailedItemOut: {
+            /** Split */
+            split: string;
+            /** Row Index */
+            row_index: number;
+            /** Tries */
+            tries: number;
+            /**
+             * Message
+             * @description Why this row could not be done
+             */
+            message: string;
         };
         /**
          * FeedbackChange
@@ -4340,6 +4374,11 @@ export interface components {
             error?: string | null;
             /** @description The rows of a run given to a preannotator */
             queue?: components["schemas"]["QueueOut"] | null;
+            /**
+             * Preannotator Online
+             * @description Whether that preannotator is there now: a run that goes on without it is waiting
+             */
+            preannotator_online?: boolean | null;
         };
         /** RunPatch */
         RunPatch: {
@@ -8243,6 +8282,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    failures_api_preannotations__run_id__failures_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedItemOut"][];
                 };
             };
             /** @description Validation Error */

@@ -734,6 +734,34 @@
           "openHint": "The platform runs no model. Open a run for a model and its version, then send its proposals from your own code (SDK or API). People validate them here.",
           "effortHint": "Correction effort: how much of a corrected proposal was redone.",
           "mineOnly": "These numbers are only your own decisions."
+        },
+        "pick": {
+          "title": "Ask a preannotator",
+          "none": "No preannotator for {{type}} is registered yet. Write one with the SDK and start it:",
+          "noneOnline": "None of them is online. Start one:",
+          "docs": "How to write and start one",
+          "online": "Online",
+          "offline": "Offline",
+          "shared": "Shared",
+          "can": "Answers {{types}} · up to {{batch}} rows at a time",
+          "results": "{{version}}: {{n}} decisions · {{asIs}} kept as it was · {{edited}} corrected · {{rejected}} rejected",
+          "noResults": "Nobody has decided on its proposals for this task yet.",
+          "params": "Parameters",
+          "rows": "Rows",
+          "unannotated": "The rows nobody answered",
+          "all": "Every row",
+          "sample": "A sample of the unanswered rows",
+          "size": "How many rows",
+          "launch": "Start"
+        },
+        "queue": {
+          "progress": "{{done}} / {{total}} rows done",
+          "left": "about {{time}} left",
+          "seconds": "{{n}} s",
+          "minutes": "{{n}} min",
+          "hours": "{{n}} h",
+          "waiting": "{{name}} has not been heard of for a while: the run waits for it. It goes on when it is back.",
+          "failedRows": "{{n}} rows could not be done"
         }
       },
       "api": {

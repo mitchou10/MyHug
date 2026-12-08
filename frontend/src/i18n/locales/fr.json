@@ -734,6 +734,34 @@
           "openHint": "La plateforme n'exécute aucun modèle. Ouvrez un traitement pour un modèle et sa version, puis envoyez ses propositions depuis votre code (SDK ou API). Les personnes les valident ici.",
           "effortHint": "Effort de correction: la part refaite d'une proposition corrigée.",
           "mineOnly": "Ces chiffres sont seulement vos propres décisions."
+        },
+        "pick": {
+          "title": "Demander à un préannotateur",
+          "none": "Aucun préannotateur pour {{type}} n'est enregistré. Écrivez-en un avec le SDK et lancez-le :",
+          "noneOnline": "Aucun n'est en ligne. Lancez-en un :",
+          "docs": "Comment en écrire et en lancer un",
+          "online": "En ligne",
+          "offline": "Hors ligne",
+          "shared": "Partagé",
+          "can": "Répond à {{types}} · jusqu'à {{batch}} lignes à la fois",
+          "results": "{{version}} : {{n}} décisions · {{asIs}} gardées telles quelles · {{edited}} corrigées · {{rejected}} rejetées",
+          "noResults": "Personne n'a encore décidé de ses propositions pour cette tâche.",
+          "params": "Paramètres",
+          "rows": "Lignes",
+          "unannotated": "Les lignes sans réponse",
+          "all": "Toutes les lignes",
+          "sample": "Un échantillon des lignes sans réponse",
+          "size": "Combien de lignes",
+          "launch": "Lancer"
+        },
+        "queue": {
+          "progress": "{{done}} / {{total}} lignes faites",
+          "left": "environ {{time}} restantes",
+          "seconds": "{{n}} s",
+          "minutes": "{{n}} min",
+          "hours": "{{n}} h",
+          "waiting": "{{name}} n'a pas donné signe de vie depuis un moment : le run l'attend. Il reprend à son retour.",
+          "failedRows": "{{n}} lignes n'ont pas pu être faites"
         }
       },
       "api": {
