@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.42.1](https://github.com/mitchou10/MyHug/compare/frontend-v0.42.0...frontend-v0.42.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **datasets:** play the real sounds and videos in the preview of a dataset ([8d0b319](https://github.com/mitchou10/MyHug/commit/8d0b3197fbc77959604a4f7e593aa7143ce1e636))
+* **datasets:** show the real images in the preview of a dataset of images ([d197d16](https://github.com/mitchou10/MyHug/commit/d197d165979c941476c3e8e63cfc28b3a9667b6a))
+
 ## [0.42.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.41.1...frontend-v0.42.0) (2026-12-08)
 
 
