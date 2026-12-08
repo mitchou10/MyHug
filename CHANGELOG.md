@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.62.0](https://github.com/mitchou10/MyHug/compare/v0.61.1...v0.62.0) (2026-12-08)
+
+
+### Features
+
+* **datasets:** open a task of annotation from its whole card ([2c1aee3](https://github.com/mitchou10/MyHug/commit/2c1aee3e084f02273b1bc9ed8acdf7b1512e14dc))
+
 ## [0.61.1](https://github.com/mitchou10/MyHug/compare/v0.61.0...v0.61.1) (2026-12-08)
 
 
