@@ -14,36 +14,36 @@
   },
   "landing": {
     "hero": {
-      "title": "Build your next app on solid ground",
-      "description": "A backend, a frontend, authentication, CI and releases: everything is wired, you only write your product.",
+      "title": "Datasets, models and annotation, on a platform you run yourself",
+      "description": "Share and version your data, keep your models with the evidence of how they behave, and annotate with the help of models, from a web app or from Python.",
       "cta": "Discover the features"
     },
     "features": {
-      "title": "Everything you need to start",
-      "description": "Each piece is small, replaceable and documented.",
-      "backend": {
-        "title": "FastAPI backend",
-        "description": "Typed Python API with uv, tests and coverage out of the box."
+      "title": "One place for your data and your models",
+      "description": "Everything is kept on your own server, and every figure shown is one the platform computed.",
+      "datasets": {
+        "title": "Versioned datasets",
+        "description": "Text, tables, images, sounds, videos and time series. Resumable uploads, a card for each dataset, public or private, with roles."
       },
-      "frontend": {
-        "title": "React frontend",
-        "description": "Vite, Tailwind CSS and shadcn/ui components you own and can edit."
+      "models": {
+        "title": "Models and evaluations",
+        "description": "Versions and their files, the code pinned to a commit, and metrics the platform computes itself from your predictions."
       },
-      "auth": {
-        "title": "Secure login",
-        "description": "A backend-for-frontend with any OpenID Connect provider: tokens never reach the browser."
+      "annotation": {
+        "title": "Annotation",
+        "description": "Classification, entities, boxes, polygons, transcription, tracking. Several annotators per row, agreement, review and consensus."
       },
-      "releases": {
-        "title": "Releases per service",
-        "description": "One changelog and one version for each service, plus a global release."
+      "preannotation": {
+        "title": "Pre-annotation",
+        "description": "A model proposes, a person decides. Nothing counts until someone keeps, corrects or rejects it."
       },
-      "i18n": {
-        "title": "Multilingual",
-        "description": "English and French included, one JSON file per language."
+      "sdk": {
+        "title": "A Python SDK",
+        "description": "Everything the app does, blocking or asyncio, with access tokens that act as you and never as an administrator."
       },
-      "containers": {
-        "title": "Containers",
-        "description": "Docker images built, scanned and published on every release."
+      "control": {
+        "title": "Your data stays yours",
+        "description": "Data leaves only where its owner allows, and what a program says about itself is shown as declared."
       }
     }
   },

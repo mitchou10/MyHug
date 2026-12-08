@@ -14,36 +14,36 @@
   },
   "landing": {
     "hero": {
-      "title": "Construisez votre prochaine application sur des bases solides",
-      "description": "Un backend, un frontend, l'authentification, la CI et les releases : tout est branché, il ne reste que votre produit à écrire.",
+      "title": "Jeux de données, modèles et annotation, sur une plateforme que vous hébergez",
+      "description": "Partagez et versionnez vos données, gardez vos modèles avec la preuve de leur comportement, et annotez avec l'aide de modèles, depuis une application web ou depuis Python.",
       "cta": "Découvrir les fonctionnalités"
     },
     "features": {
-      "title": "Tout pour bien démarrer",
-      "description": "Chaque brique est petite, remplaçable et documentée.",
-      "backend": {
-        "title": "Backend FastAPI",
-        "description": "API Python typée avec uv, tests et couverture prêts à l'emploi."
+      "title": "Un seul endroit pour vos données et vos modèles",
+      "description": "Tout reste sur votre serveur, et chaque chiffre affiché est un chiffre que la plateforme a calculé.",
+      "datasets": {
+        "title": "Jeux de données versionnés",
+        "description": "Texte, tableaux, images, sons, vidéos et séries temporelles. Envois reprenables, une fiche par jeu de données, public ou privé, avec des rôles."
       },
-      "frontend": {
-        "title": "Frontend React",
-        "description": "Vite, Tailwind CSS et des composants shadcn/ui que vous possédez et modifiez."
+      "models": {
+        "title": "Modèles et évaluations",
+        "description": "Les versions et leurs fichiers, le code figé sur un commit, et des métriques que la plateforme calcule elle-même à partir de vos prédictions."
       },
-      "auth": {
-        "title": "Connexion sécurisée",
-        "description": "Un backend-for-frontend compatible avec tout fournisseur OpenID Connect : les tokens n'atteignent jamais le navigateur."
+      "annotation": {
+        "title": "Annotation",
+        "description": "Classification, entités, boîtes, polygones, transcription, suivi. Plusieurs annotateurs par ligne, accord, relecture et consensus."
       },
-      "releases": {
-        "title": "Releases par service",
-        "description": "Un changelog et une version pour chaque service, plus une release globale."
+      "preannotation": {
+        "title": "Pré-annotation",
+        "description": "Un modèle propose, une personne décide. Rien ne compte tant que quelqu'un n'a pas gardé, corrigé ou rejeté."
       },
-      "i18n": {
-        "title": "Multilingue",
-        "description": "Anglais et français inclus, un fichier JSON par langue."
+      "sdk": {
+        "title": "Un SDK Python",
+        "description": "Tout ce que fait l'application, en bloquant ou en asyncio, avec des jetons d'accès qui agissent en votre nom et jamais en administrateur."
       },
-      "containers": {
-        "title": "Conteneurs",
-        "description": "Images Docker construites, scannées et publiées à chaque release."
+      "control": {
+        "title": "Vos données restent les vôtres",
+        "description": "Les données ne sortent que là où leur propriétaire l'autorise, et ce qu'un programme dit de lui-même est affiché comme déclaré."
       }
     }
   },

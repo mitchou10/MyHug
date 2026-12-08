@@ -11,7 +11,7 @@ function renderPage() {
 
 it('shows the hero and one card per feature', async () => {
   const { container } = renderPage()
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Build your next app on solid ground')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Datasets, models and annotation, on a platform you run yourself')
   const features = container.querySelector<HTMLElement>('#features')!
   expect(within(features).getAllByRole('heading', { level: 3 })).toHaveLength(FEATURES.length)
 })
