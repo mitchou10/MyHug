@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: How to contribute
+    url: https://github.com/mitchou10/MyHug/blob/main/CONTRIBUTING.md
+    about: The conventions of issues, commits and pull requests.
+  - name: Documentation
+    url: https://github.com/mitchou10/MyHug/blob/main/docs/README.md
+    about: How each part of MyHug works.
