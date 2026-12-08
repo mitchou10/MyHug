@@ -13,8 +13,9 @@ it is there, takes batches of rows, calls `predict`, sends what it made, and lea
     serve(Mood())
 
 `predict(task, items)` gives one result for each item, in the same order: `task.label(...)`, `task.entities(...)`,
-`task.value(...)`, `task.answers(...)`, `task.cells(...)`, or `Failed("why")` for an item that cannot be done (the rest
-of the batch is kept). It may be a coroutine function. `dry_run` tries it without a server."""
+`task.value(...)`, `task.answers(...)`, `task.cells(...)`, `task.multilabel(...)`, `task.describe(...)`, or
+`Failed("why")` for an item that cannot be done (the rest of the batch is kept). It may be a coroutine function. A
+task on images gives `item.image`: `item.image.read()` is the file. `dry_run` tries it without a server."""
 
 import asyncio
 import inspect
@@ -22,6 +23,7 @@ import logging
 import signal
 import threading
 from collections.abc import Callable, Iterable, Sequence
+from pathlib import Path
 from typing import Any, ClassVar
 
 from myhug import errors
@@ -29,6 +31,7 @@ from myhug._preannotator import (
     TASK_TYPES,
     Batch,
     Failed,
+    Image,
     InvalidResult,
     Item,
     Param,
@@ -44,7 +47,18 @@ from myhug.client import Client
 
 log = logging.getLogger("myhug.preannotator")
 
-__all__ = ["Failed", "InvalidResult", "Item", "Param", "PredictTask", "Preannotator", "Result", "Served", "serve"]
+__all__ = [
+    "Failed",
+    "Image",
+    "InvalidResult",
+    "Item",
+    "Param",
+    "PredictTask",
+    "Preannotator",
+    "Result",
+    "Served",
+    "serve",
+]
 
 MAX_WAIT = 30.0
 
@@ -53,7 +67,7 @@ class Preannotator:
     """The contract. A subclass says what it is and what it can do, and writes `predict`."""
 
     name: ClassVar[str]  # `owner/name`
-    task_types: ClassVar[Sequence[str]]  # of: classification, ner, qa, row_label, regression, cell_review
+    task_types: ClassVar[Sequence[str]]  # of: classification, ner, qa, row_label, regression, cell_review, image_*
     version: ClassVar[str] = ""
     description: ClassVar[str] = ""
     modalities: ClassVar[Sequence[str]] = ()  # empty: any of the ones its tasks read
@@ -110,10 +124,10 @@ class Preannotator:
         defaults = {p.name: p.default for p in self.params if p.default is not None}
         return PredictTask(type, labels, params={**defaults, **params})
 
-    def dry_run(self, task: PredictTask, items: Iterable[str | dict[str, Any] | Item]) -> list[Result]:
-        """Calls `predict` on the items (texts, rows `{"column": value}`, or `Item`s) and checks that what it gives is
-        of the right shape for the task, as the platform will. Raises `InvalidResult` telling every problem; gives the
-        results otherwise. Nothing is sent anywhere."""
+    def dry_run(self, task: PredictTask, items: Iterable[str | Path | Image | dict[str, Any] | Item]) -> list[Result]:
+        """Calls `predict` on the items (texts, files of images, rows `{"column": value}`, or `Item`s) and checks that
+        what it gives is of the right shape for the task, as the platform will. Raises `InvalidResult` telling every
+        problem; gives the results otherwise. Nothing is sent anywhere."""
         if task.type not in getattr(type(self), "task_types", ()):
             raise ValueError(f"This preannotator answers {', '.join(self.task_types)}, not {task.type}")
         made = [Item.sample(x, n) for n, x in enumerate(items)]

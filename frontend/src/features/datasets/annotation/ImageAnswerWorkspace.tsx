@@ -20,8 +20,10 @@ function ClassifyForm(props: RowFormProps) {
   const { t } = useTranslation()
   const { task, row } = props
   const multiple = task.multiple
-  const [chosen, setChosen] = useState<string[]>(row.mine ? (multiple ? row.mine.labels : row.mine.labelId ? [row.mine.labelId] : []) : [])
-  const [reason, setReason] = useState(row.mine?.reason ?? '')
+  // A proposal of a model is where the form starts, until I answer.
+  const start = row.mine ?? row.proposal?.answer
+  const [chosen, setChosen] = useState<string[]>(start ? (multiple ? start.labels : start.labelId ? [start.labelId] : []) : [])
+  const [reason, setReason] = useState(start?.reason ?? '')
   const answer = useAnswer(props, chosen.length > 0, () => ({ ...(multiple ? { labels: chosen } : { labelId: chosen[0] }), reason: reason.trim() || null }))
   const toggle = (id: string) => setChosen((all) => (multiple ? (all.includes(id) ? all.filter((x) => x !== id) : [...all, id]) : [id]))
   useKeys((key) => {
@@ -58,7 +60,8 @@ function ClassifyForm(props: RowFormProps) {
 function CaptionForm(props: RowFormProps) {
   const { t } = useTranslation()
   const { row } = props
-  const [captions, setCaptions] = useState<string[]>(row.mine?.captions.length ? row.mine.captions : [''])
+  const start = row.mine ?? row.proposal?.answer
+  const [captions, setCaptions] = useState<string[]>(start?.captions.length ? start.captions : [''])
   const kept = captions.map((c) => c.trim()).filter(Boolean)
   const answer = useAnswer(props, kept.length > 0, () => ({ captions: kept }))
   const patch = (i: number, text: string) => setCaptions((all) => all.map((c, n) => (n === i ? text : c)))
@@ -89,7 +92,8 @@ const emptyPair = (): Pair => ({ key: ++pairKey, question: '', answer: '' })
 function QuestionForm(props: RowFormProps) {
   const { t } = useTranslation()
   const { row } = props
-  const [pairs, setPairs] = useState<Pair[]>(row.mine?.pairs.length ? row.mine.pairs.map((p) => ({ key: ++pairKey, question: p.question, answer: p.answer })) : [emptyPair()])
+  const start = row.mine ?? row.proposal?.answer
+  const [pairs, setPairs] = useState<Pair[]>(start?.pairs.length ? start.pairs.map((p) => ({ key: ++pairKey, question: p.question, answer: p.answer })) : [emptyPair()])
   const kept = pairs.filter((p) => p.question.trim() || p.answer.trim())
   const ready = kept.length > 0 && kept.every((p) => p.question.trim() && p.answer.trim())
   const answer = useAnswer(props, ready, () => ({ pairs: kept.map((p) => ({ question: p.question.trim(), answer: p.answer.trim(), answerSpan: null, sources: [], reason: null })) }))

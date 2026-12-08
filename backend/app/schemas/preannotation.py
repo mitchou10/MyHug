@@ -226,6 +226,17 @@ class ClaimIn(BaseModel):
     limit: int | None = Field(None, ge=1, le=MAX_BATCH, description="At most this many rows (and its `max_batch`)")
 
 
+class ClaimImageOut(BaseModel):
+    path: str = Field(description="Where the image is in the dataset")
+    url: str = Field(
+        description="A signed address of the storage that opens this image, and no other, until a little after the "
+        "lease ends. Fetch it with a plain GET: it needs no token (and must not be sent one)"
+    )
+    content_type: str
+    width: int | None = Field(description="In pixels, when the file could be read")
+    height: int | None
+
+
 class ClaimItemOut(BaseModel):
     split: str
     row_index: int
@@ -233,6 +244,7 @@ class ClaimItemOut(BaseModel):
     text: str | None = Field(description="A task on text: the text of the row")
     columns: list[str] | None = Field(description="A task on a table: the names of its columns")
     values: list[Any] | None = Field(description="A task on a table: the cells of the row, in the order of `columns`")
+    image: ClaimImageOut | None = Field(None, description="A task on images: the image of the row")
 
 
 class ClaimTaskOut(BaseModel):
@@ -271,6 +283,7 @@ class ClaimOut(BaseModel):
                     text=i.text,
                     columns=i.columns,
                     values=i.values,
+                    image=ClaimImageOut(**i.image.__dict__) if i.image is not None else None,
                 )
                 for i in claim.items
             ],

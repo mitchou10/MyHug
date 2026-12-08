@@ -7892,6 +7892,56 @@
         "title": "CellWarningOut",
         "description": "A corrected value that does not follow the formats of its column: kept as written, and told."
       },
+      "ClaimImageOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Where the image is in the dataset"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "A signed address of the storage that opens this image, and no other, until a little after the lease ends. Fetch it with a plain GET: it needs no token (and must not be sent one)"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width",
+            "description": "In pixels, when the file could be read"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "url",
+          "content_type",
+          "width",
+          "height"
+        ],
+        "title": "ClaimImageOut"
+      },
       "ClaimIn": {
         "properties": {
           "limit": {
@@ -7967,6 +8017,17 @@
             ],
             "title": "Values",
             "description": "A task on a table: the cells of the row, in the order of `columns`"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClaimImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A task on images: the image of the row"
           }
         },
         "type": "object",
@@ -13704,6 +13765,40 @@
               }
             ],
             "title": "Cells"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labels",
+            "description": "An image that allows several labels (`image_classification`, `multiple`)"
+          },
+          "captions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captions",
+            "description": "The descriptions of an image (`image_caption`)"
           }
         },
         "additionalProperties": false,

@@ -48,7 +48,7 @@ from app.services.errors import (
     TaskNameTaken,
     TaskNotFound,
 )
-from app.services.image_files import ImageFiles, ImageRef
+from app.services.image_files import ImageFiles, ImageRef, SignedImage
 from app.services.timed_files import Element, MediaRef, SeriesRef, TimedFiles
 from app.services.value_formats import matches
 
@@ -121,11 +121,19 @@ MAX_POINTS_LIMIT = 5000
 MAX_INSTANCES = 100
 # The tasks on a table: they read the whole row, not one column of text.
 TABULAR = ("row_label", "regression", "cell_review")
+
 # The task that describes the columns of a table: it has no rows to answer.
 COLUMNAR = ("column_schema",)
 TEXTUAL = ("classification", "ner", "qa")
 # Who may answer: the people who may edit, and the members given the role of annotator.
 ANNOTATORS = (*EDITORS, ANNOTATOR)
+
+
+def modality_of(task_type: str) -> str:
+    """The kind of data a task reads, as the statistics of the models tell it."""
+    return "image" if task_type in IMAGES else "table" if task_type in TABULAR else "text"
+
+
 MAX_LABELS = 200
 MAX_ROWS_PAGE = 100
 MAX_TABLE_PAGE = 200
@@ -800,7 +808,8 @@ class AnnotationService:
         if task.type in ELEMENTS:
             if filter != "all" or sort:
                 raise InvalidTask("Only the rows of a table can be filtered and sorted")
-            return await self._element_rows(actor, task, dataset, split, offset, limit)
+            page = await self._element_rows(actor, task, dataset, split, offset, limit)
+            return await self._proposed(actor, task, role, page)
         if task.type in TABULAR:
             page = await self._table_rows(actor, task, dataset, split, offset, limit, filter, sort, descending)
             return await self._proposed(actor, task, role, page)
@@ -917,6 +926,22 @@ class AnnotationService:
         names = [c.name for c in page.columns]
         column = None if task.type in TABULAR else self._column_index(task, names)
         return names, page.rows, column
+
+    async def row_counts(self, task: AnnotationTask, dataset: Dataset) -> dict[str, int]:
+        """How many rows each split of the dataset has for this task: the rows of a table, or the images."""
+        if task.type in ELEMENTS:
+            _, found = await self._files(task, dataset)
+            return {split: len(files) for split, files in found.items()}
+        version = await self._versions.latest(dataset.id)
+        return {s.name: s.rows for s in splits_of(await self._versions.files(version.id))} if version else {}
+
+    async def signed_images(
+        self, task: AnnotationTask, dataset: Dataset, split: str, offset: int, limit: int, expires_in: int
+    ) -> list[SignedImage]:
+        """The images of rows `offset` to `offset + limit` of a split, each with an address that opens it for
+        `expires_in` seconds. For the services next to this one: who may read them is for the caller to have checked."""
+        _, found = await self._files(task, dataset)
+        return await self._images.signed(found.get(split, [])[offset : offset + limit], expires_in)
 
     async def views_of(self, answers: list[Annotation]) -> list[AnswerView]:
         """The answers as they are read, in the order they were given (for the services next to this one)."""
@@ -1485,7 +1510,7 @@ class AnnotationService:
                 model=run.model,
                 version=run.version,
                 task_type=task.type,
-                modality="table" if task.type in TABULAR else "text",
+                modality=modality_of(task.type),
                 language=dataset.language,
                 confidence=proposal.confidence,
                 edit_score=proposal_diff.effort(task.type, proposal.payload, given, scale),

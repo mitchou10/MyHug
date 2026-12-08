@@ -16,9 +16,8 @@ from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.preannotations import PreannotationRepository
 from app.services.actor import Actor
-from app.services.annotations import TABULAR, AnnotationService
+from app.services.annotations import IMAGES, TABULAR, AnnotationService
 from app.services.dataset_access import EDITORS
-from app.services.dataset_versions import splits_of
 from app.services.errors import (
     ExternalPreannotatorRefused,
     InvalidRun,
@@ -31,11 +30,13 @@ from app.services.errors import (
     RunNotRunning,
     ServiceError,
 )
+from app.services.image_files import SignedImage
 from app.services.preannotations import PROPOSABLE, PreannotationService, ProposalItem, RunView
 from app.services.preannotators import PreannotatorService, is_online, resolve_params
 
 MODES = ("unannotated", "all", "sample")
 MAX_ERROR = 500
+IMAGE_GRACE_SECONDS = 300
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,8 @@ class ClaimedItem:
     text: str | None = None
     columns: list[str] | None = None
     values: list[Any] | None = None
+    # A task on images: the image, as an address that opens it for a while.
+    image: SignedImage | None = None
 
 
 @dataclass(frozen=True)
@@ -145,7 +148,7 @@ class PreannotationQueue:
         if await self._proposals.busy_run(task.id) is not None:
             raise RunInProgress
         resolved = resolve_params(found.params, params)
-        rows = await self._rows(task, dataset.id, selection)
+        rows = await self._rows(task, dataset, selection)
         run = PreannotationRun(
             task_id=task.id,
             status=QUEUED,
@@ -164,15 +167,15 @@ class PreannotationQueue:
         await self._proposals.commit()
         return (await self._runs.views_of([run], True))[0]
 
-    async def _rows(self, task: AnnotationTask, dataset_id: uuid.UUID, selection: Selection) -> list[tuple[str, int]]:
+    async def _rows(self, task: AnnotationTask, dataset: Any, selection: Selection) -> list[tuple[str, int]]:
         if selection.mode not in MODES:
             raise InvalidRun(f"The rows are chosen among {', '.join(MODES)}")
         if (selection.mode == "sample") != (selection.size is not None):
             raise InvalidRun("A sample has a size, and only a sample does")
-        version = await self._versions.latest(dataset_id)
-        if version is None:
+        counts = await self._annotations.row_counts(task, dataset)
+        if not counts:
             raise InvalidRun("The dataset has no rows yet")
-        every = [(info.name, i) for info in splits_of(await self._versions.files(version.id)) for i in range(info.rows)]
+        every = [(split, i) for split, rows in counts.items() for i in range(rows)]
         if selection.mode != "all":
             answered = await self._proposals.answered_rows(task.id)
             every = [row for row in every if row not in answered]
@@ -261,6 +264,8 @@ class PreannotationQueue:
     ) -> list[ClaimedItem]:
         """The rows of the batch, read as the person who launched the run may read them: a run of consecutive rows is
         read in one go. A row that cannot be read failed."""
+        if task.type in IMAGES:
+            return await self._read_images(task, dataset, picked)
         by_split: dict[str, list[PreannotationItem]] = {}
         for item in sorted(picked, key=lambda i: (i.split, i.row_index)):
             by_split.setdefault(item.split, []).append(item)
@@ -288,6 +293,27 @@ class PreannotationQueue:
                         out.append(ClaimedItem(split, item.row_index, text=str(row[column] or "")))
                 missing = group[len(rows) :]
                 await self._proposals.finish_items([i.id for i in missing], failed=True, error="The row is gone")
+        return out
+
+    async def _read_images(
+        self, task: AnnotationTask, dataset: Any, picked: list[PreannotationItem]
+    ) -> list[ClaimedItem]:
+        """The images of the batch, each with an address that opens it until the lease ends (a little after, so that a
+        batch sent at the last moment is read). The preannotator reads the images from the storage, not from the API."""
+        expires_in = settings.PREANNOTATION_LEASE_SECONDS + IMAGE_GRACE_SECONDS
+        out: list[ClaimedItem] = []
+        by_split: dict[str, list[PreannotationItem]] = {}
+        for item in sorted(picked, key=lambda i: (i.split, i.row_index)):
+            by_split.setdefault(item.split, []).append(item)
+        for split, items in by_split.items():
+            first, last = items[0].row_index, items[-1].row_index
+            images = await self._annotations.signed_images(task, dataset, split, first, last - first + 1, expires_in)
+            for item in items:
+                place = item.row_index - first
+                if place >= len(images):
+                    await self._proposals.finish_items([item.id], failed=True, error="The image is gone")
+                    continue
+                out.append(ClaimedItem(split, item.row_index, image=images[place]))
         return out
 
     # ---- the results

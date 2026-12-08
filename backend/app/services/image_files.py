@@ -26,6 +26,18 @@ class ImageRef:
     height: int | None
 
 
+@dataclass(frozen=True)
+class SignedImage:
+    """An image as a preannotator reads it: a signed address of the storage that stops working after a while (it opens
+    this file and no other), the path in the dataset, and its size in pixels when it is readable."""
+
+    path: str
+    url: str
+    content_type: str
+    width: int | None
+    height: int | None
+
+
 class ImageFiles:
     """The images of a dataset as the rows of an annotation task: one row per image file of the latest version, in the
     order of their path, in the split their path says (`train` when it says none). The row of an image is its place
@@ -63,4 +75,15 @@ class ImageFiles:
         return [
             ImageRef(f.path, f"{base}/{quote(f.path)}?version={version.number}", *(size or (None, None)))
             for f, size in zip(files, sizes, strict=True)
+        ]
+
+    async def signed(self, files: list[DatasetFile], expires_in: int) -> list[SignedImage]:
+        """The files, each with an address that opens it for `expires_in` seconds, reached as the browser does."""
+        sizes = await asyncio.gather(*(self._size(f) for f in files))
+        urls = await asyncio.gather(
+            *(self._store.presign_get(f.storage_key, expires_in, f.path.rsplit("/", 1)[-1]) for f in files)
+        )
+        return [
+            SignedImage(f.path, url, f.content_type, *(size or (None, None)))
+            for f, url, size in zip(files, urls, sizes, strict=True)
         ]

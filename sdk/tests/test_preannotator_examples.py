@@ -36,3 +36,19 @@ def test_the_cells() -> None:
     task = outliers.task("cell_review", ["outlier"], limit=100)
     got = outliers.dry_run(task, [{"price": 5, "qty": 500}])[0].payload["cells"]
     assert [c["column"] for c in got] == ["qty"]
+
+
+def test_the_images() -> None:
+    from myhug import Image
+
+    shapes = load("describe_images").Shapes()
+    task = shapes.task("image_caption")
+    wide, tall = Image("https://x/a.png", width=40, height=10), Image("https://x/b.png", width=10, height=40)
+    got = shapes.dry_run(task, [wide, tall, Image("https://x/c.png")])
+    assert got[0].payload == {"captions": ["A wide image of 40 by 10 pixels"]}
+    assert got[1].payload["captions"] == ["A tall image of 10 by 40 pixels"] and got[2].error == "The image has no size"
+    kinds = shapes.task("image_classification", ["wide", "tall"])
+    assert shapes.dry_run(kinds, [wide])[0].payload["label_id"] == "label:wide"
+    several = shapes.task("image_classification", ["wide", "tall"])
+    several.config["multiple"] = True
+    assert shapes.dry_run(several, [tall])[0].payload["labels"] == ["label:tall"]

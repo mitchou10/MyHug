@@ -258,6 +258,25 @@ class CellWarningOut(BaseModel):
     code: Annotated[Literal["format_mismatch"], Field(title="Code")] = "format_mismatch"
 
 
+class ClaimImageOut(BaseModel):
+    path: Annotated[
+        str, Field(description="Where the image is in the dataset", title="Path")
+    ]
+    url: Annotated[
+        str,
+        Field(
+            description="A signed address of the storage that opens this image, and no other, until a little after the lease ends. Fetch it with a plain GET: it needs no token (and must not be sent one)",
+            title="Url",
+        ),
+    ]
+    content_type: Annotated[str, Field(title="Content Type")]
+    width: Annotated[
+        int | None,
+        Field(description="In pixels, when the file could be read", title="Width"),
+    ]
+    height: Annotated[int | None, Field(title="Height")]
+
+
 class Limit(RootModel[int]):
     root: Annotated[
         int,
@@ -303,6 +322,10 @@ class ClaimItemOut(BaseModel):
             title="Values",
         ),
     ]
+    image: Annotated[
+        ClaimImageOut | None,
+        Field(description="A task on images: the image of the row"),
+    ] = None
 
 
 class ClaimTaskOut(BaseModel):
@@ -1731,6 +1754,32 @@ class Cells1(RootModel[list[CellIn]]):
     root: Annotated[list[CellIn], Field(max_length=1000, title="Cells")]
 
 
+class Labels1(RootModel[list[UUID]]):
+    root: Annotated[
+        list[UUID],
+        Field(
+            description="An image that allows several labels (`image_classification`, `multiple`)",
+            max_length=200,
+            title="Labels",
+        ),
+    ]
+
+
+class Captions1Item(RootModel[str]):
+    root: Annotated[str, Field(max_length=2000)]
+
+
+class Captions1(RootModel[list[Captions1Item]]):
+    root: Annotated[
+        list[Captions1Item],
+        Field(
+            description="The descriptions of an image (`image_caption`)",
+            max_length=10,
+            title="Captions",
+        ),
+    ]
+
+
 class QueueOut(BaseModel):
     todo: Annotated[int, Field(title="Todo")]
     leased: Annotated[
@@ -2916,6 +2965,20 @@ class ProposalPayload(BaseModel):
     spans: Annotated[Spans | None, Field(title="Spans")] = None
     pairs: Annotated[Pairs | None, Field(title="Pairs")] = None
     cells: Annotated[Cells1 | None, Field(title="Cells")] = None
+    labels: Annotated[
+        Labels1 | None,
+        Field(
+            description="An image that allows several labels (`image_classification`, `multiple`)",
+            title="Labels",
+        ),
+    ] = None
+    captions: Annotated[
+        Captions1 | None,
+        Field(
+            description="The descriptions of an image (`image_caption`)",
+            title="Captions",
+        ),
+    ] = None
 
 
 class RunIn(BaseModel):

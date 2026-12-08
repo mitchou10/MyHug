@@ -20,16 +20,17 @@ from app.services.actor import Actor
 from app.services.annotations import (
     ANNOTATORS,
     COLUMNAR,
-    TABULAR,
+    MAX_CAPTION,
+    MAX_CAPTIONS,
     AnnotationService,
     AnswerBody,
     AnswerView,
     CellInput,
     PairInput,
     SpanInput,
+    modality_of,
 )
 from app.services.dataset_access import EDITORS
-from app.services.dataset_versions import splits_of
 from app.services.errors import (
     InvalidRun,
     NotAllowed,
@@ -45,7 +46,17 @@ from app.services.preannotators import is_online
 from app.services.proposal_diff import payload_of
 
 # The kinds of task a model can propose an answer for: the ones that are answered row by row.
-PROPOSABLE = ("classification", "ner", "qa", "row_label", "regression", "cell_review")
+PROPOSABLE = (
+    "classification",
+    "ner",
+    "qa",
+    "row_label",
+    "regression",
+    "cell_review",
+    "image_classification",
+    "image_caption",
+    "image_vqa",
+)
 MAX_BATCH = 2000
 MAX_PARAMS_BYTES = 10_000
 MAX_FAILURES = 200  # the rows that failed that are told with their reason
@@ -148,6 +159,8 @@ def body_of(payload: dict[str, Any]) -> AnswerBody:
             CellInput(c["column"], uuid.UUID(c["issue_label_id"]), c.get("corrected_value"), c.get("reason"))
             for c in cells
         ],
+        labels=None if payload.get("labels") is None else [uuid.UUID(i) for i in payload["labels"]],
+        captions=payload.get("captions"),
     )
 
 
@@ -321,8 +334,7 @@ class PreannotationService:
         """Checks and keeps the proposals of a batch: what `send` and the results of a preannotator share."""
         if not items or len(items) > MAX_BATCH:
             raise InvalidRun(f"A batch has between 1 and {MAX_BATCH} proposals")
-        version = await self._versions.latest(dataset.id)
-        sizes = {s.name: s.rows for s in splits_of(await self._versions.files(version.id))} if version else {}
+        sizes = await self._annotations.row_counts(task, dataset)
         labels = {label.id: label for label in await self._labels.labels(task.id)}
         rejected: list[tuple[int, str]] = []
         kept: dict[tuple[str, int], dict[str, Any]] = {}
@@ -365,6 +377,8 @@ class PreannotationService:
             "spans": body.spans is not None,
             "pairs": body.pairs is not None,
             "cells": body.cells is not None,
+            "labels": body.labels is not None,
+            "captions": body.captions is not None,
         }
         wanted = {
             "classification": "label_id",
@@ -373,6 +387,9 @@ class PreannotationService:
             "ner": "spans",
             "qa": "pairs",
             "cell_review": "cells",
+            "image_classification": "labels" if task.config.get("multiple") else "label_id",
+            "image_caption": "captions",
+            "image_vqa": "pairs",
         }[task.type]
         if [k for k, v in used.items() if v] != [wanted]:
             raise InvalidRun(f"A proposal for this task holds {wanted} and nothing else")
@@ -388,6 +405,18 @@ class PreannotationService:
             raise InvalidRun("A passage starts before it ends")
         if body.pairs is not None and (not body.pairs or any(not p.question.strip() for p in body.pairs)):
             raise InvalidRun("A proposal asks at least one question")
+        if body.labels is not None and (not body.labels or any(i not in labels for i in body.labels)):
+            raise InvalidRun("An image has at least one label, and they are labels of the task")
+        if body.captions is not None:
+            kept = [c.strip() for c in body.captions if c.strip()]
+            if not kept or len(kept) != len(body.captions) or len(kept) > MAX_CAPTIONS:
+                raise InvalidRun(
+                    f"A proposal describes the image with 1 to {MAX_CAPTIONS} descriptions that say something"
+                )
+            if any(len(c) > MAX_CAPTION for c in kept):
+                raise InvalidRun(f"A description has at most {MAX_CAPTION} characters")
+        if task.type == "image_vqa" and body.pairs is not None and any(p.answer_span or p.sources for p in body.pairs):
+            raise InvalidRun("An image has no passages: the answer is a text")
         if body.cells is not None and (not body.cells or any(c.issue_label_id not in labels for c in body.cells)):
             raise InvalidRun("Cells need issues of the task")
 
@@ -424,7 +453,7 @@ class PreannotationService:
             model=run.model,
             version=run.version,
             task_type=task.type,
-            modality="table" if task.type in TABULAR else "text",
+            modality=modality_of(task.type),
             language=dataset.language,
             confidence=proposal.confidence,
             edit_score=None,

@@ -485,9 +485,30 @@ Un préannotateur reçoit les lignes d'un dataset et exécute du code que la pla
   appel `results`, sinon 413).
 - **Ce qui est gardé** : le préannotateur, sa version et les paramètres du run restent sur le run; la proposition les
   montre (nom, version, paramètres) et les statistiques se lisent par version.
-- **Adresses signées** : sans objet pour l'instant (les lignes sont du texte et des cellules, rendues dans la réponse
-  de `claim`). Quand des fichiers viendront avec #125, leurs adresses seront courtes, limitées aux lignes d'un bail,
-  et jamais écrites dans un journal.
+- **Adresses signées** : pour les images (12octies), l'adresse est celle du stockage, signée, valable pour ce fichier
+  seulement et jusqu'à la fin du bail plus cinq minutes. Elle n'est jamais écrite dans un journal.
+
+## 12octies. Les images (issue 167, épopée 125)
+
+Premier morceau de l'épopée 125 : les images dont la réponse est simple.
+
+- **Les types** : `image_classification` (un label, ou plusieurs quand la tâche l'autorise : `labels`),
+  `image_caption` (`captions`, de 1 à 10 textes non vides) et `image_vqa` (`pairs`, la réponse est un texte : ni
+  passage ni source). Un mauvais champ, un label d'une autre tâche ou une légende vide sont refusés par l'élément, comme
+  pour le texte. Les formes et les points (détection, segmentation, lignes, points clés) viennent au morceau suivant.
+- **Les lignes** sont les images du jeu de données (`row_counts` : le nombre d'images par split, pas le nombre de
+  lignes d'un tableau). Une proposition pour une image qui n'existe pas est refusée.
+- **`claim`** donne à chaque élément un objet `image` : `path`, `url`, `content_type`, `width`, `height`. L'adresse
+  `url` est signée par le stockage (comme celle d'un navigateur), s'ouvre avec un simple `GET` sans jeton, et n'ouvre que
+  cette image. Elle est refaite à chaque `claim`; l'API de la plateforme ne voit jamais les octets.
+- **Les décisions** gardent `modality = "image"` et, pour la correction, l'effort est `1 - Jaccard` des labels, la
+  distance des textes pour les légendes, et celle des paires pour les questions.
+- **L'écran** (`ImageAnswerWorkspace`) part de la proposition tant qu'on n'a pas répondu : la réponse envoyée porte
+  `proposal_id`, et le serveur dit si elle garde ou corrige la proposition. Le bandeau « valider tel quel / rejeter » est
+  celui des autres tâches.
+- **Le SDK** : `item.image.read()` (octets du fichier; seules les adresses `http` et `https` sont lues),
+  `task.multilabel([...])`, `task.describe([...])`, `dry_run` sur des fichiers (`Path`) ; l'exemple est
+  `sdk/examples/describe_images.py`.
 
 ## 13. Questions ouvertes
 
