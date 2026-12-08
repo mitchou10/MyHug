@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.20.0...sdk-v0.21.0) (2026-12-08)
+
+
+### Features
+
+* **sdk:** the interface to write a preannotator and run it ([35ea18c](https://github.com/mitchou10/MyHug/commit/35ea18c4f4a082227f1efd6f66541c6b7b6f4b5a))
+
 ## [0.20.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.19.0...sdk-v0.20.0) (2026-12-08)
 
 
