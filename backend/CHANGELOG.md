@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.44.2](https://github.com/mitchou10/MyHug/compare/backend-v0.44.1...backend-v0.44.2) (2026-12-08)
+
+
+### Dependencies
+
+* run on Python 3.15 ([e4eb60e](https://github.com/mitchou10/MyHug/commit/e4eb60e03616eaa5353112a74a67b31ba7d51812))
+
 ## [0.44.1](https://github.com/mitchou10/MyHug/compare/backend-v0.44.0...backend-v0.44.1) (2026-12-08)
 
 
