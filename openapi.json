@@ -8204,6 +8204,17 @@
             ],
             "description": "A task on images: the image of the row"
           },
+          "media": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClaimMediaOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A task on a sound or a video: the file of the row"
+          },
           "column": {
             "anyOf": [
               {
@@ -8226,6 +8237,100 @@
           "values"
         ],
         "title": "ClaimItemOut"
+      },
+      "ClaimMediaOut": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Where the sound or the video is in the dataset"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "A signed address of the storage that opens this file, and no other, until a little after the lease ends. Fetch it with a plain GET: it needs no token (and must not be sent one)"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "duration_s": {
+            "type": "number",
+            "title": "Duration S",
+            "description": "In seconds"
+          },
+          "sample_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Rate",
+            "description": "A sound or the sound of a video, in Hz"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
+          },
+          "fps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fps",
+            "description": "A video: frames in a second"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width",
+            "description": "A video: in pixels"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "url",
+          "content_type",
+          "duration_s",
+          "sample_rate",
+          "channels",
+          "fps",
+          "width",
+          "height"
+        ],
+        "title": "ClaimMediaOut"
       },
       "ClaimTaskOut": {
         "properties": {
@@ -14132,6 +14237,22 @@
               }
             ],
             "description": "What one column of the table is (`column_schema`: a row is a column, by its place)"
+          },
+          "regions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RegionIn"
+                },
+                "type": "array",
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regions",
+            "description": "The stretches of a sound or a video, in seconds (`audio_segments`, `audio_transcription`, `video_segments`): a label for a segment, a text (and perhaps a label) for a transcription"
           }
         },
         "additionalProperties": false,

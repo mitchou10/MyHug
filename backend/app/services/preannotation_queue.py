@@ -16,7 +16,7 @@ from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.preannotations import PreannotationRepository
 from app.services.actor import Actor
-from app.services.annotations import COLUMNAR, IMAGES, TABULAR, AnnotationService, ColumnSample
+from app.services.annotations import COLUMNAR, IMAGES, REGIONAL, TABULAR, AnnotationService, ColumnSample
 from app.services.dataset_access import EDITORS
 from app.services.errors import (
     ExternalPreannotatorRefused,
@@ -33,10 +33,19 @@ from app.services.errors import (
 from app.services.image_files import SignedImage
 from app.services.preannotations import PROPOSABLE, PreannotationService, ProposalItem, RunView
 from app.services.preannotators import PreannotatorService, is_online, resolve_params
+from app.services.timed_files import SignedMedia
 
 MODES = ("unannotated", "all", "sample")
 MAX_ERROR = 500
 IMAGE_GRACE_SECONDS = 300
+# The sounds and the videos a model can propose for.
+MEDIA = (
+    "audio_classification",
+    "audio_caption",
+    "video_classification",
+    "video_caption",
+    *(t for t in REGIONAL if t != "timeseries_segments"),
+)
 
 
 @dataclass(frozen=True)
@@ -58,6 +67,8 @@ class ClaimedItem:
     values: list[Any] | None = None
     # A task on images: the image, as an address that opens it for a while.
     image: SignedImage | None = None
+    # A task on a sound or a video: the file, as an address that opens it for a while, and what is known of it.
+    media: SignedMedia | None = None
     # A task that describes the columns: the column and a few of its values (never the whole table).
     column: ColumnSample | None = None
 
@@ -270,6 +281,8 @@ class PreannotationQueue:
             return await self._read_images(task, dataset, picked)
         if task.type in COLUMNAR:
             return await self._read_columns(launcher, dataset, picked)
+        if task.type in MEDIA:
+            return await self._read_media(task, dataset, picked)
         by_split: dict[str, list[PreannotationItem]] = {}
         for item in sorted(picked, key=lambda i: (i.split, i.row_index)):
             by_split.setdefault(item.split, []).append(item)
@@ -317,6 +330,27 @@ class PreannotationQueue:
                 await self._proposals.finish_items([item.id], failed=True, error="The column is gone")
                 continue
             out.append(ClaimedItem(item.split, item.row_index, column=column))
+        return out
+
+    async def _read_media(
+        self, task: AnnotationTask, dataset: Any, picked: list[PreannotationItem]
+    ) -> list[ClaimedItem]:
+        """The sounds or the videos of the batch, each with an address that opens it until the lease ends (a little
+        after). The preannotator reads them from the storage, not from the API."""
+        expires_in = settings.PREANNOTATION_LEASE_SECONDS + IMAGE_GRACE_SECONDS
+        out: list[ClaimedItem] = []
+        by_split: dict[str, list[PreannotationItem]] = {}
+        for item in sorted(picked, key=lambda i: (i.split, i.row_index)):
+            by_split.setdefault(item.split, []).append(item)
+        for split, items in by_split.items():
+            first, last = items[0].row_index, items[-1].row_index
+            found = await self._annotations.signed_media(task, dataset, split, first, last - first + 1, expires_in)
+            for item in items:
+                place = item.row_index - first
+                if place >= len(found):
+                    await self._proposals.finish_items([item.id], failed=True, error="The file is gone")
+                    continue
+                out.append(ClaimedItem(split, item.row_index, media=found[place]))
         return out
 
     async def _read_images(

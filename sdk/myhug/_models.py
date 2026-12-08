@@ -348,37 +348,34 @@ class ClaimIn(BaseModel):
     ] = None
 
 
-class ClaimItemOut(BaseModel):
-    split: Annotated[str, Field(title="Split")]
-    row_index: Annotated[int, Field(title="Row Index")]
-    ref: Annotated[str, Field(description="`split:row_index`", title="Ref")]
-    text: Annotated[
-        str | None,
-        Field(description="A task on text: the text of the row", title="Text"),
-    ]
-    columns: Annotated[
-        list[str] | None,
+class ClaimMediaOut(BaseModel):
+    path: Annotated[
+        str,
         Field(
-            description="A task on a table: the names of its columns", title="Columns"
+            description="Where the sound or the video is in the dataset", title="Path"
         ),
     ]
-    values: Annotated[
-        list[Any] | None,
+    url: Annotated[
+        str,
         Field(
-            description="A task on a table: the cells of the row, in the order of `columns`",
-            title="Values",
+            description="A signed address of the storage that opens this file, and no other, until a little after the lease ends. Fetch it with a plain GET: it needs no token (and must not be sent one)",
+            title="Url",
         ),
     ]
-    image: Annotated[
-        ClaimImageOut | None,
-        Field(description="A task on images: the image of the row"),
-    ] = None
-    column: Annotated[
-        ClaimColumnOut | None,
+    content_type: Annotated[str, Field(title="Content Type")]
+    duration_s: Annotated[float, Field(description="In seconds", title="Duration S")]
+    sample_rate: Annotated[
+        int | None,
         Field(
-            description="A task that describes the columns: the column at this place, and a few of its values"
+            description="A sound or the sound of a video, in Hz", title="Sample Rate"
         ),
-    ] = None
+    ]
+    channels: Annotated[int | None, Field(title="Channels")]
+    fps: Annotated[
+        float | None, Field(description="A video: frames in a second", title="Fps")
+    ]
+    width: Annotated[int | None, Field(description="A video: in pixels", title="Width")]
+    height: Annotated[int | None, Field(title="Height")]
 
 
 class ClaimTaskOut(BaseModel):
@@ -2734,22 +2731,6 @@ class AppSchemasEvaluationPartsRequest(BaseModel):
     ]
 
 
-class AppSchemasPreannotationClaimOut(BaseModel):
-    lease: Annotated[UUID | None, Field(title="Lease")]
-    run_id: Annotated[UUID | None, Field(title="Run Id")]
-    expires_at: Annotated[
-        AwareDatetime | None,
-        Field(
-            description="Send the results before: after it, the rows may go to another try",
-            title="Expires At",
-        ),
-    ]
-    task: ClaimTaskOut | None
-    labels: Annotated[list[LabelOut], Field(title="Labels")]
-    params: Annotated[dict[str, Any], Field(title="Params")]
-    items: Annotated[list[ClaimItemOut], Field(title="Items")]
-
-
 class AppSchemasPreannotationFailureIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -2842,6 +2823,43 @@ class BatchOut(BaseModel):
         ),
     ]
     rejected: Annotated[list[RejectedItem], Field(title="Rejected")]
+
+
+class ClaimItemOut(BaseModel):
+    split: Annotated[str, Field(title="Split")]
+    row_index: Annotated[int, Field(title="Row Index")]
+    ref: Annotated[str, Field(description="`split:row_index`", title="Ref")]
+    text: Annotated[
+        str | None,
+        Field(description="A task on text: the text of the row", title="Text"),
+    ]
+    columns: Annotated[
+        list[str] | None,
+        Field(
+            description="A task on a table: the names of its columns", title="Columns"
+        ),
+    ]
+    values: Annotated[
+        list[Any] | None,
+        Field(
+            description="A task on a table: the cells of the row, in the order of `columns`",
+            title="Values",
+        ),
+    ]
+    image: Annotated[
+        ClaimImageOut | None,
+        Field(description="A task on images: the image of the row"),
+    ] = None
+    media: Annotated[
+        ClaimMediaOut | None,
+        Field(description="A task on a sound or a video: the file of the row"),
+    ] = None
+    column: Annotated[
+        ClaimColumnOut | None,
+        Field(
+            description="A task that describes the columns: the column at this place, and a few of its values"
+        ),
+    ] = None
 
 
 class ColumnSummaryOut(BaseModel):
@@ -3094,6 +3112,17 @@ class Pairs(RootModel[list[PairIn]]):
     root: Annotated[list[PairIn], Field(max_length=50, title="Pairs")]
 
 
+class Regions1(RootModel[list[RegionIn]]):
+    root: Annotated[
+        list[RegionIn],
+        Field(
+            description="The stretches of a sound or a video, in seconds (`audio_segments`, `audio_transcription`, `video_segments`): a label for a segment, a text (and perhaps a label) for a transcription",
+            max_length=20000,
+            title="Regions",
+        ),
+    ]
+
+
 class ProposalPayload(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3138,6 +3167,13 @@ class ProposalPayload(BaseModel):
             description="What one column of the table is (`column_schema`: a row is a column, by its place)"
         ),
     ] = None
+    regions: Annotated[
+        Regions1 | None,
+        Field(
+            description="The stretches of a sound or a video, in seconds (`audio_segments`, `audio_transcription`, `video_segments`): a label for a segment, a text (and perhaps a label) for a transcription",
+            title="Regions",
+        ),
+    ] = None
 
 
 class RunIn(BaseModel):
@@ -3180,6 +3216,22 @@ class RunIn(BaseModel):
     selection: Annotated[
         SelectionIn | None, Field(description="With a preannotator: which rows it does")
     ] = None
+
+
+class AppSchemasPreannotationClaimOut(BaseModel):
+    lease: Annotated[UUID | None, Field(title="Lease")]
+    run_id: Annotated[UUID | None, Field(title="Run Id")]
+    expires_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="Send the results before: after it, the rows may go to another try",
+            title="Expires At",
+        ),
+    ]
+    task: ClaimTaskOut | None
+    labels: Annotated[list[LabelOut], Field(title="Labels")]
+    params: Annotated[dict[str, Any], Field(title="Params")]
+    items: Annotated[list[ClaimItemOut], Field(title="Items")]
 
 
 class AnswerIn(BaseModel):

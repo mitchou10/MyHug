@@ -55,12 +55,12 @@ it('shows what is known of a series and answers it', async () => {
   await waitFor(() => expect(b.task('Sales').answers.get('train/0')).toMatchObject({ status: 'submitted' }))
 })
 
-it('offers the tasks of sounds on a dataset of sounds, with no pre-annotation', async () => {
+it('offers the tasks of sounds on a dataset of sounds, with a pre-annotation for the kinds a model proposes', async () => {
   const user = userEvent.setup()
   await open('/datasets/bob/birds', [BIRDS], [SONG])
   await user.click(await screen.findByRole('tab', { name: 'Annotation' }))
   expect(await screen.findByText('Song')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Pre-annotation' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Pre-annotation' })).toBeInTheDocument()
   await user.click(await screen.findByRole('button', { name: /New/ }))
   const dialog = await screen.findByRole('dialog')
   expect(within(dialog).queryByRole('button', { name: /Regression/ })).not.toBeInTheDocument()
@@ -155,4 +155,19 @@ it('does not submit a track of a box that is not in the frame', async () => {
   await user.type(screen.getByLabelText('Time (s) 1.1'), '0')
   for (const [corner, value] of [['x1', '0.6'], ['y1', '0.2'], ['x2', '0.5'], ['y2', '0.6']]) await user.type(screen.getByLabelText(`${corner} 1.1`), value)
   expect(screen.getByRole('button', { name: /Submit/ })).toBeDisabled() // the first corner is after the second
+})
+
+it('starts from the stretches a model proposed, and says whether they were corrected', async () => {
+  const user = userEvent.setup()
+  const b = await open('/datasets/bob/birds', [BIRDS], [SEGMENTS])
+  const segments = b.task('Segments')
+  const [bird] = segments.wire.labels
+  const proposal = b.datasets.addProposal(b.datasets.addRun(segments.wire.id, { model: 'acme/ears', version: '1' }).id, 'train', 0, { regions: [{ start: 0.5, end: 1.5, track: 0, label_ids: [bird.id] }] }, 0.8)
+  b.router.navigate(`/datasets/bob/birds/annotate/${segments.wire.id}`)
+  expect(await screen.findByText(/acme\/ears/)).toBeInTheDocument()
+  expect(await screen.findByLabelText('Start 1')).toHaveValue('0.5') // the form starts from the proposal
+  await user.clear(screen.getByLabelText('End 1'))
+  await user.type(screen.getByLabelText('End 1'), '2')
+  await user.click(screen.getByRole('button', { name: /Submit/ }))
+  await waitFor(() => expect(segments.answers.get('train/0')).toMatchObject({ origin: 'model_edited', proposal_id: proposal.id, regions: [{ start: 0.5, end: 2 }] }))
 })

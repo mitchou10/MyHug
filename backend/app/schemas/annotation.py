@@ -418,6 +418,12 @@ class ProposalPayload(BaseModel):
     column: ColumnProposalIn | None = Field(
         None, description="What one column of the table is (`column_schema`: a row is a column, by its place)"
     )
+    regions: list[RegionIn] | None = Field(
+        None,
+        max_length=20000,
+        description="The stretches of a sound or a video, in seconds (`audio_segments`, `audio_transcription`, "
+        "`video_segments`): a label for a segment, a text (and perhaps a label) for a transcription",
+    )
 
     @classmethod
     def of(cls, payload: dict[str, Any]) -> "ProposalPayload":
@@ -448,6 +454,7 @@ class ProposalPayload(BaseModel):
             objects=payload.get("objects"),
             keypoints=payload.get("keypoints"),
             column=payload.get("column"),
+            regions=payload.get("regions"),
         )
 
 

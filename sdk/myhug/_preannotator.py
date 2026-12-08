@@ -28,7 +28,17 @@ TASK_TYPES = (
     "image_polyline",
     "image_keypoints",
     "column_schema",
+    "audio_classification",
+    "audio_caption",
+    "audio_segments",
+    "audio_transcription",
+    "video_classification",
+    "video_caption",
+    "video_segments",
 )
+CHOOSING = ("image_classification", "audio_classification", "video_classification")
+CAPTIONING = ("image_caption", "audio_caption", "video_caption")
+REGIONAL = ("audio_segments", "audio_transcription", "video_segments")
 SHAPES = ("image_detection", "image_segmentation", "image_polyline")
 MAX_INSTANCES = 100
 PARAM_TYPES = ("string", "integer", "number", "boolean", "choice")
@@ -44,6 +54,7 @@ PAYLOAD_KEYS = {
     "objects",
     "keypoints",
     "column",
+    "regions",
 }
 MAX_ERROR = 2000
 MAX_CAPTIONS = 10
@@ -93,6 +104,44 @@ class Image:
 
 
 @dataclass(frozen=True)
+class Media:
+    """The sound or the video of an item: where to read it, and what is known of it. `url` is a signed address of the
+    storage that opens this file for a while: `read()` fetches it (the bytes of the file, a WAV, an MP4...), with no
+    token. Times are in seconds from the start."""
+
+    url: str
+    path: str = ""
+    content_type: str = ""
+    duration_s: float = 0.0
+    sample_rate: int | None = None
+    channels: int | None = None
+    fps: float | None = None
+    width: int | None = None
+    height: int | None = None
+    local: bool = field(default=False, repr=False)  # a file of this machine, made for a trial
+
+    def read(self) -> bytes:
+        """The bytes of the file. Only an `http` or `https` address is read, and a file of this machine only when it
+        was given by you for a trial."""
+        scheme = urlsplit(self.url).scheme
+        if scheme not in ("http", "https") and not (self.local and scheme == "file"):
+            raise ValueError(f"A sound or a video is read from an http address, not {scheme or 'this'!r}")
+        with urlopen(self.url, timeout=READ_TIMEOUT) as answer:  # noqa: S310 - the scheme is checked above
+            return answer.read()
+
+    async def aread(self) -> bytes:
+        """`read`, without holding the event loop."""
+        return await asyncio.to_thread(self.read)
+
+    @classmethod
+    def of_file(cls, path: str | Path, duration_s: float = 0.0) -> "Media":
+        """A sound or a video of this machine, for a trial (`dry_run`). Give its duration if the trial checks regions
+        against it."""
+        found = Path(path).resolve()
+        return cls(found.as_uri(), found.name, duration_s=duration_s, local=True)
+
+
+@dataclass(frozen=True)
 class Column:
     """A column of a table, for a task that describes the columns: its name, what the files hold (`dtype`), what the
     dataset already says of it, and a few different values (never the whole table)."""
@@ -107,7 +156,7 @@ class Column:
 @dataclass(frozen=True)
 class Item:
     """A row to do. A task on text gives `text`; a task on a table gives `columns` and `values`, and `row` is both. A
-    task on images gives `image`."""
+    task on images gives `image`; a task on sounds or videos gives `media`."""
 
     ref: str
     text: str | None = None
@@ -117,6 +166,7 @@ class Item:
     row_index: int = 0
     image: Image | None = None
     column: Column | None = None
+    media: Media | None = None
 
     @property
     def row(self) -> dict[str, Any]:
@@ -150,10 +200,23 @@ class Item:
             )
             if claimed.column is not None
             else None,
+            media=Media(
+                claimed.media.url,
+                claimed.media.path,
+                claimed.media.content_type,
+                claimed.media.duration_s,
+                claimed.media.sample_rate,
+                claimed.media.channels,
+                claimed.media.fps,
+                claimed.media.width,
+                claimed.media.height,
+            )
+            if claimed.media is not None
+            else None,
         )
 
     @classmethod
-    def sample(cls, what: "str | Path | Image | Column | dict[str, Any] | Item", place: int = 0) -> "Item":
+    def sample(cls, what: "str | Path | Image | Media | Column | dict[str, Any] | Item", place: int = 0) -> "Item":
         """An item for a trial: a text, a file of an image (a `Path`), an `Image`, a `Column`, a row
         (`{"column": value}`), or an item as it is."""
         if isinstance(what, Item):
@@ -161,6 +224,8 @@ class Item:
         ref = f"trial:{place}"
         if isinstance(what, Column):
             return cls(ref=ref, split="trial", row_index=place, column=what)
+        if isinstance(what, Media):
+            return cls(ref=ref, split="trial", row_index=place, media=what)
         if isinstance(what, Path | Image):
             image = what if isinstance(what, Image) else Image.of_file(what)
             return cls(ref=ref, split="trial", row_index=place, image=image)
@@ -220,7 +285,7 @@ class PredictTask:
     # ---- the helpers: one per kind of answer
 
     def label(self, name: str, *, confidence: float | None = None, reason: str | None = None) -> Result:
-        """`classification`, `row_label` and `image_classification`: the label of the item."""
+        """`classification`, `row_label` and the classification of an image, a sound or a video: the label."""
         payload: dict[str, Any] = {"label_id": self._id(name)}
         if reason:
             payload["reason"] = reason
@@ -264,6 +329,35 @@ class PredictTask:
         """`image_polyline`: lines of at least 2 points, as fractions of the image: `([(x, y), ...], "label")`, or a
         dict with `points`, `label` and `reason`."""
         return Result({"objects": [self._shape(one) for one in found]}, confidence)
+
+    def segments(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
+        """`audio_segments` and `video_segments`: stretches with a label, in seconds from the start:
+        `(start, end, "label")`, or a dict with `start`, `end`, `label`, and `track` (0 by default) and `reason`.
+        They may overlap."""
+        out = []
+        for one in found:
+            if isinstance(one, dict):
+                start, end, name = one["start"], one["end"], one["label"]
+                track, reason = one.get("track", 0), one.get("reason")
+            else:
+                start, end, name = one
+                track, reason = 0, None
+            out.append(_region(start, end, track, self._id(name), None, reason))
+        return Result({"regions": out}, confidence)
+
+    def transcript(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
+        """`audio_transcription`: stretches with their text, in seconds from the start: `(start, end, "text")`, or a
+        dict with `start`, `end`, `text`, and `label` (a speaker, a language...), `track` and `reason`."""
+        out = []
+        for one in found:
+            if isinstance(one, dict):
+                start, end, text = one["start"], one["end"], one.get("text", "")
+                name, track, reason = one.get("label"), one.get("track", 0), one.get("reason")
+            else:
+                start, end, text = one
+                name, track, reason = None, 0, None
+            out.append(_region(start, end, track, self._id(name) if name else None, str(text), reason))
+        return Result({"regions": out}, confidence)
 
     def keypoints(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
         """`image_keypoints`: the points of the instances (one person, one sign...), as fractions of the image:
@@ -377,6 +471,17 @@ def _shape(label_id: str, points: Iterable[Sequence[float]], reason: str | None)
     return made
 
 
+def _region(
+    start: float, end: float, track: int, label_id: str | None, text: str | None, reason: str | None
+) -> dict[str, Any]:
+    made: dict[str, Any] = {"start": start, "end": end, "track": track, "label_ids": [label_id] if label_id else []}
+    if text is not None:
+        made["text"] = text
+    if reason:
+        made["reason"] = reason
+    return made
+
+
 def _range(span: Sequence[int] | dict[str, int]) -> dict[str, int]:
     if isinstance(span, dict):
         return {"start": span["start"], "end": span["end"]}
@@ -425,9 +530,9 @@ def check(task: PredictTask, item: Item, result: Result) -> str | None:
     if task.type in ("classification", "row_label"):
         if payload.get("label_id") not in known:
             return "A label of the task is needed: use task.label(name)"
-    elif task.type == "image_classification":
+    elif task.type in CHOOSING:
         return _check_image_labels(task, payload, known)
-    elif task.type == "image_caption":
+    elif task.type in CAPTIONING:
         texts = payload.get("captions")
         if not isinstance(texts, list) or not 1 <= len(texts) <= MAX_CAPTIONS:
             return f"1 to {MAX_CAPTIONS} descriptions are needed: use task.describe([...])"
@@ -439,6 +544,8 @@ def check(task: PredictTask, item: Item, result: Result) -> str | None:
             return "Questions with their answers are needed: use task.answers([...])"
         if any(p.get("answer_span") or p.get("sources") for p in pairs):
             return "An image has no passages: the answer is a text"
+    elif task.type in REGIONAL:
+        return _check_regions(task, payload, known, item)
     elif task.type == "column_schema":
         return _check_column(payload, known, item)
     elif task.type in SHAPES:
@@ -508,6 +615,35 @@ def _check_keypoints(payload: dict[str, Any], known: set[str]) -> str | None:
         if (instance, one["label_id"]) in seen:
             return "An instance has each of its points once"
         seen.add((instance, one["label_id"]))
+    return None
+
+
+MIN_REGION = 0.05
+
+
+def _check_regions(task: PredictTask, payload: dict[str, Any], known: set[str], item: Item) -> str | None:
+    regions = payload.get("regions")
+    if not isinstance(regions, list) or not regions:
+        return "Stretches are needed: use task.segments([...]) or task.transcript([...])"
+    text = task.type == "audio_transcription"
+    tracks = len(task.config.get("tracks") or [None])
+    for one in regions:
+        start, end = one.get("start"), one.get("end")
+        if not all(isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) for v in (start, end)):
+            return "A stretch starts and ends at a number of seconds"
+        if start < 0 or end - start < MIN_REGION:
+            return f"A stretch starts at 0 or after and lasts {MIN_REGION} s at least, got {start}-{end}"
+        if item.media is not None and item.media.duration_s and end > item.media.duration_s:
+            return f"The stretch {start}-{end} ends after the file, which lasts {item.media.duration_s} s"
+        if not isinstance(one.get("track", 0), int) or not 0 <= one.get("track", 0) < tracks:
+            return f"The track of a stretch is between 0 and {tracks - 1}"
+        ids = one.get("label_ids") or []
+        if len(ids) > 1 or any(i not in known for i in ids):
+            return "A stretch has one label, of the task"
+        if not text and (not ids or one.get("text")):
+            return "A segment has a label and no text"
+        if text and not (ids or str(one.get("text") or "").strip()):
+            return "A stretch of a transcription has a text or a label"
     return None
 
 

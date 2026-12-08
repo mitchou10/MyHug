@@ -215,6 +215,10 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
   | `image_polyline` | `task.lines([([(x, y), (x, y)], "road")])` (2 points or more) |
   | `image_keypoints` | `task.keypoints([(0, "head", x, y), (0, "foot", x, y, True)])` (instance, label, point, hidden) |
   | `column_schema` | `task.column(item, type="amount", role="feature", unit="EUR", formats=[...], description="...")` |
+  | `audio_classification`, `video_classification` | `task.label("bird")`, or `task.multilabel([...])` |
+  | `audio_caption`, `video_caption` | `task.describe(["a dog barks"])` |
+  | `audio_segments`, `video_segments` | `task.segments([(0.5, 1.5, "bird")])` (start and end in seconds, label) |
+  | `audio_transcription` | `task.transcript([(0, 2.4, "hello there")])` (a dict adds `label`, `track`, `reason`) |
 
   An item that cannot be done is `Failed("why")`. `predict` may also be `async def` (with `aserve`, a plain function is
   run in a thread). `task.params` holds the parameters of the run, defaults filled in; `task.type`, `task.labels`
@@ -238,6 +242,13 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
   `item.image.fractions([(x, y), ...])` turns pixels into fractions. A person corrects them in the annotation space, and
   the effort counts a shape as kept when it overlaps the one drawn by half or more (a line, when it follows it closely;
   a point, when it moved by less than 2 % of the image).
+- **Sounds and videos**: a task on a sound or a video gives `item.media`, with `path`, `duration_s`, `content_type`,
+  and `sample_rate`, `channels`, `fps`, `width`, `height` when known. `item.media.read()` (or `await
+  item.media.aread()`) is the file, from a signed address like the one of an image. Times are in seconds from the start of
+  the file; a stretch is at least 0.05 s long and ends within the file (the server refuses the others when a person
+  validates them). `dry_run` takes `Media(url, duration_s=...)` or `Media.of_file(path, duration_s)`. The effort counts a
+  stretch as kept when one of the person's overlaps it by half or more (with the same label); in a transcription, how
+  much of its text was redone.
 - **Adapters**: the glue to call a model, so that a preannotator over CLIP, a detector or an LLM is a few lines. The SDK
   depends on no model: an adapter takes **your function** and gives what `predict` must give, one result for each item
   (an item that goes wrong is `Failed`, alone).
@@ -262,8 +273,7 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
 - **Give it work**: `task.give("ada/mood", params={"margin": 0.2}, selection="sample", size=100, seed=7)` (selections:
   `unannotated`, the default, `all`, `sample`). The proposals appear in the annotation space like any other.
 - Working examples in [`examples/`](examples): `classify_text.py`, `find_entities.py`, `review_cells.py`,
-  `describe_images.py`, `outline_images.py`, `model_adapters.py`, `describe_columns.py`. Sounds, videos and series come with their own tasks (#125);
-  `task_types` will grow with them.
+  `describe_images.py`, `outline_images.py`, `model_adapters.py`, `describe_columns.py`, `mark_sounds.py`. Video tracking and series come with their own tasks (#125).
 
 ## What the core does
 

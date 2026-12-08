@@ -604,6 +604,35 @@ colonne (rôle, type, formats, unité, sens). Un préannotateur peut proposer ce
 - **Appliquer au schéma** reste le geste d'une personne qui édite le jeu de données (`/apply`) : une proposition de
   modèle ne change jamais le schéma de référence.
 
+## 12terdecies. Les sons et les vidéos (issue 174, épopée 125, première tranche)
+
+Septième morceau, découpé : cette tranche couvre `audio_classification`, `audio_caption`, `audio_segments`,
+`audio_transcription`, `video_classification`, `video_caption` et `video_segments`. Le suivi d'objets (`video_tracking`)
+et les séries temporelles ont chacun leur issue.
+
+- **Une ligne est un fichier** (son ou vidéo), par sa place dans le split, comme pour les images. Les propositions, la
+  file, les baux, les décisions et les statistiques sont ceux des autres tâches ; la modalité des statistiques est
+  `audio` ou `video`.
+- **Les propositions** : un label (ou plusieurs si la tâche le permet) pour une classification, des textes pour une
+  légende, et pour les tâches de plages `regions = [{start, end, track, label_ids, text, reason}]`, en secondes depuis le
+  début du fichier. Le serveur applique les règles d'une réponse, sauf la durée du fichier (lue seulement quand une
+  personne valide, car la file ne lit pas les fichiers) : une plage dure 0,05 s au moins, est sur une piste de la tâche,
+  a un seul label de la tâche ; un segment a un label, une transcription un texte ou un label. Une proposition sans plage
+  utile est refusée, pour sa ligne seulement. Une plage au-delà de la fin du fichier est acceptée à l'envoi et refusée
+  (422) à la validation.
+- **`claim`** donne à chaque élément un objet `media` : `path`, `url` (adresse signée du stockage qui ouvre ce fichier
+  jusqu'à un peu après la fin du bail, sans jeton), `content_type`, `duration_s`, et `sample_rate`, `channels`, `fps`,
+  `width`, `height` quand ils sont connus. Le préannotateur lit le fichier au stockage, pas par l'API.
+- **L'effort** d'une proposition de plages est `1 - F` : une plage du modèle est gardée si une plage de la personne la
+  recouvre pour moitié ou plus (intersection sur union du temps) avec le même label (pour une transcription, sans tenir
+  compte du label) ; en transcription, une plage gardée compte à hauteur de la ressemblance de son texte avec le texte
+  corrigé. Les légendes et les labels d'un son ou d'une vidéo se comptent comme ceux d'une image.
+- **L'écran** : le formulaire des plages part de la proposition (`RegionsForm`), le bouton de pré-annotation est offert
+  sur ces tâches ; valider tel quel ou corriger enregistre la décision comme pour les autres.
+- **Le SDK** : `item.media` (`Media`, avec `read()`/`aread()`), `task.segments([(début, fin, "label")])`,
+  `task.transcript([(début, fin, "texte")])`, `dry_run` sur des `Media(...)` (la durée sert à vérifier les plages),
+  l'exemple `sdk/examples/mark_sounds.py`.
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le
