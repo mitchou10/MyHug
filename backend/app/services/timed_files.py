@@ -78,6 +78,23 @@ class SignedMedia:
     height: int | None
 
 
+@dataclass(frozen=True)
+class SignedSeries:
+    """A series as a preannotator reads it: a signed address of the file the series is read from (it opens this file and
+    no other, and stops working after a while), and what is known of the series without reading it."""
+
+    path: str
+    url: str
+    content_type: str
+    key: str
+    points: int
+    time_column: str | None
+    start: datetime | None
+    end: datetime | None
+    freq: str | None
+    value_columns: list[Any]
+
+
 class TimedFiles:
     """The sounds, the videos and the series of a dataset as the rows of an annotation task: one row per element of the
     latest version, in the order of their path, in the split their path says (`train` when it says none). As with the
@@ -120,6 +137,28 @@ class TimedFiles:
                 if file.content_type.startswith(prefix) and file.duration_s is not None:
                     found.setdefault(tables.split_of(file.path), []).append(Element(file))
         return version, _sorted(found)
+
+    async def signed_series(self, elements: list[Element], expires_in: int) -> list[SignedSeries]:
+        """The series, each with an address of its file that opens for `expires_in` seconds."""
+        found = [(e.file, e.series) for e in elements if e.series is not None]
+        urls = await asyncio.gather(
+            *(self._store.presign_get(f.storage_key, expires_in, f.path.rsplit("/", 1)[-1]) for f, _ in found)
+        )
+        return [
+            SignedSeries(
+                f.path,
+                url,
+                f.content_type,
+                s.key,
+                s.points,
+                s.time_column,
+                s.start,
+                s.end,
+                s.freq,
+                list(s.value_columns),
+            )
+            for (f, s), url in zip(found, urls, strict=True)
+        ]
 
     async def media(self, dataset: Dataset, version: DatasetVersion, elements: list[Element]) -> list[MediaRef]:
         files = [e.file for e in elements]

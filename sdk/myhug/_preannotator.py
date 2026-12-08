@@ -36,11 +36,14 @@ TASK_TYPES = (
     "video_caption",
     "video_segments",
     "video_tracking",
+    "timeseries_classification",
+    "timeseries_caption",
+    "timeseries_segments",
 )
 INTERACTIVE_TYPES = ("image_detection", "image_segmentation")  # what a click can outline
-CHOOSING = ("image_classification", "audio_classification", "video_classification")
-CAPTIONING = ("image_caption", "audio_caption", "video_caption")
-REGIONAL = ("audio_segments", "audio_transcription", "video_segments")
+CHOOSING = ("image_classification", "audio_classification", "video_classification", "timeseries_classification")
+CAPTIONING = ("image_caption", "audio_caption", "video_caption", "timeseries_caption")
+REGIONAL = ("audio_segments", "audio_transcription", "video_segments", "timeseries_segments")
 SHAPES = ("image_detection", "image_segmentation", "image_polyline")
 MAX_INSTANCES = 100
 PARAM_TYPES = ("string", "integer", "number", "boolean", "choice")
@@ -145,6 +148,44 @@ class Media:
 
 
 @dataclass(frozen=True)
+class Series:
+    """The series of an item: where to read its file, and what is known of it without reading it. `url` is a signed
+    address of the storage that opens the file of the series for a while: `read()` fetches it (the bytes of the CSV or
+    the Parquet file), with no token. Places in a series are points, counted from 0."""
+
+    url: str
+    path: str = ""
+    content_type: str = ""
+    key: str = ""
+    points: int = 0
+    time_column: str | None = None
+    start: str | None = None
+    end: str | None = None
+    freq: str | None = None
+    value_columns: tuple[Any, ...] = ()
+    local: bool = field(default=False, repr=False)  # a file of this machine, made for a trial
+
+    def read(self) -> bytes:
+        """The bytes of the file. Only an `http` or `https` address is read, and a file of this machine only when it
+        was given by you for a trial."""
+        scheme = urlsplit(self.url).scheme
+        if scheme not in ("http", "https") and not (self.local and scheme == "file"):
+            raise ValueError(f"A series is read from an http address, not {scheme or 'this'!r}")
+        with urlopen(self.url, timeout=READ_TIMEOUT) as answer:  # noqa: S310 - the scheme is checked above
+            return answer.read()
+
+    async def aread(self) -> bytes:
+        """`read`, without holding the event loop."""
+        return await asyncio.to_thread(self.read)
+
+    @classmethod
+    def of_file(cls, path: str | Path, points: int = 0) -> "Series":
+        """A series of this machine, for a trial (`dry_run`). Give its number of points to check stretches."""
+        found = Path(path).resolve()
+        return cls(found.as_uri(), found.name, key=found.stem, points=points, local=True)
+
+
+@dataclass(frozen=True)
 class Click:
     """A click on the image, as fractions of it (0 to 1, the top left corner is 0, 0): on the object (`positive`),
     or off it, where the outline must not go."""
@@ -216,6 +257,7 @@ class Item:
     image: Image | None = None
     column: Column | None = None
     media: Media | None = None
+    series: Series | None = None
 
     @property
     def row(self) -> dict[str, Any]:
@@ -262,10 +304,26 @@ class Item:
             )
             if claimed.media is not None
             else None,
+            series=Series(
+                claimed.series.url,
+                claimed.series.path,
+                claimed.series.content_type,
+                claimed.series.key,
+                claimed.series.points,
+                claimed.series.time_column,
+                claimed.series.start.isoformat() if claimed.series.start else None,
+                claimed.series.end.isoformat() if claimed.series.end else None,
+                claimed.series.freq,
+                tuple(claimed.series.value_columns),
+            )
+            if claimed.series is not None
+            else None,
         )
 
     @classmethod
-    def sample(cls, what: "str | Path | Image | Media | Column | dict[str, Any] | Item", place: int = 0) -> "Item":
+    def sample(
+        cls, what: "str | Path | Image | Media | Series | Column | dict[str, Any] | Item", place: int = 0
+    ) -> "Item":
         """An item for a trial: a text, a file of an image (a `Path`), an `Image`, a `Column`, a row
         (`{"column": value}`), or an item as it is."""
         if isinstance(what, Item):
@@ -275,6 +333,8 @@ class Item:
             return cls(ref=ref, split="trial", row_index=place, column=what)
         if isinstance(what, Media):
             return cls(ref=ref, split="trial", row_index=place, media=what)
+        if isinstance(what, Series):
+            return cls(ref=ref, split="trial", row_index=place, series=what)
         if isinstance(what, Path | Image):
             image = what if isinstance(what, Image) else Image.of_file(what)
             return cls(ref=ref, split="trial", row_index=place, image=image)
@@ -734,13 +794,18 @@ def _check_regions(task: PredictTask, payload: dict[str, Any], known: set[str], 
     if not isinstance(regions, list) or not regions:
         return "Stretches are needed: use task.segments([...]) or task.transcript([...])"
     text = task.type == "audio_transcription"
+    series = task.type.startswith("timeseries")
+    shortest, unit = (1, "point") if series else (MIN_REGION, "s")
+    last = item.series.points - 1 if series and item.series is not None and item.series.points else None
     tracks = len(task.config.get("tracks") or [None])
     for one in regions:
         start, end = one.get("start"), one.get("end")
         if not all(isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) for v in (start, end)):
-            return "A stretch starts and ends at a number of seconds"
-        if start < 0 or end - start < MIN_REGION:
-            return f"A stretch starts at 0 or after and lasts {MIN_REGION} s at least, got {start}-{end}"
+            return f"A stretch starts and ends at a number of {'points' if series else 'seconds'}"
+        if start < 0 or end - start < shortest:
+            return f"A stretch starts at 0 or after and lasts {shortest} {unit} at least, got {start}-{end}"
+        if last is not None and end > last:
+            return f"The stretch {start}-{end} ends after the series, whose last point is {last}"
         if item.media is not None and item.media.duration_s and end > item.media.duration_s:
             return f"The stretch {start}-{end} ends after the file, which lasts {item.media.duration_s} s"
         if not isinstance(one.get("track", 0), int) or not 0 <= one.get("track", 0) < tracks:

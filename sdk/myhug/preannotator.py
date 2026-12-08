@@ -45,6 +45,7 @@ from myhug._preannotator import (
     PredictTask,
     Prompt,
     Result,
+    Series,
     Served,
     answer_of,
     checked,
@@ -70,6 +71,7 @@ __all__ = [
     "Preannotator",
     "Prompt",
     "Result",
+    "Series",
     "Served",
     "serve",
 ]
@@ -83,7 +85,7 @@ class Preannotator:
     name: ClassVar[str]  # `owner/name`
     task_types: ClassVar[
         Sequence[str]
-    ]  # of: classification, ner, qa, row_label, regression, cell_review, image_*, audio_*, video_*
+    ]  # of: classification, ner, qa, row_label, regression, cell_review, image_*, audio_*, video_*, timeseries_*
     version: ClassVar[str] = ""
     description: ClassVar[str] = ""
     modalities: ClassVar[Sequence[str]] = ()  # empty: any of the ones its tasks read
@@ -151,7 +153,7 @@ class Preannotator:
         return PredictTask(type, labels, params={**defaults, **params})
 
     def dry_run(
-        self, task: PredictTask, items: Iterable[str | Path | Image | Media | Column | dict[str, Any] | Item]
+        self, task: PredictTask, items: Iterable[str | Path | Image | Media | Series | Column | dict[str, Any] | Item]
     ) -> list[Result]:
         """Calls `predict` on the items (texts, files of images, rows `{"column": value}`, or `Item`s) and checks that
         what it gives is of the right shape for the task, as the platform will. Raises `InvalidResult` telling every

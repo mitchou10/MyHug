@@ -13,6 +13,7 @@ from myhug._preannotator import (
     PredictTask,
     Prompt,
     Result,
+    Series,
     Served,
 )
 from myhug.aclient import AsyncClient
@@ -54,6 +55,7 @@ __all__ = [
     "Preannotator",
     "Prompt",
     "Result",
+    "Series",
     "Run",
     "Segmenter",
     "Served",

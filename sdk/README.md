@@ -218,6 +218,7 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
   | `audio_classification`, `video_classification` | `task.label("bird")`, or `task.multilabel([...])` |
   | `audio_caption`, `video_caption` | `task.describe(["a dog barks"])` |
   | `audio_segments`, `video_segments` | `task.segments([(0.5, 1.5, "bird")])` (start and end in seconds, label) |
+  | `timeseries_classification`, `timeseries_caption`, `timeseries_segments` | the same as for sounds, `task.label`, `task.describe`, `task.segments([(2, 8, "odd")])`: but a stretch is in **points**, one at least |
   | `audio_transcription` | `task.transcript([(0, 2.4, "hello there")])` (a dict adds `label`, `track`, `reason`) |
   | `video_tracking` | `task.tracks([("car", [(0, (0.1, 0.1, 0.4, 0.4)), (2.5, (0.5, 0.5, 0.9, 0.9), True)])])` (label, keyframes: time, box, hidden from then on) |
 
@@ -250,6 +251,11 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
   validates them). `dry_run` takes `Media(url, duration_s=...)` or `Media.of_file(path, duration_s)`. The effort counts a
   stretch as kept when one of the person's overlaps it by half or more (with the same label); in a transcription, how
   much of its text was redone.
+- **Series**: a task on series gives `item.series`, with `key`, `points`, `time_column`, `start`, `end`, `freq` and
+  `value_columns`, and `item.series.read()` is the **file** the series is read from (a CSV or a Parquet file), from a
+  signed address like the one of an image: the platform sends no points, so a model reads the columns it wants. A
+  stretch is `(start, end, "label")` in points, counted from 0, at least one point long and ending at the last point
+  (`points - 1`) at the latest. `dry_run` takes `Series(url, points=...)` or `Series.of_file(path, points)`.
 - **Interactive** (one click, one outline): a preannotator of `image_detection` or `image_segmentation` that sets
   `interactive = True` and writes `outline(task, image, prompt)` answers a person who clicks an object, while they wait
   (a few seconds: the platform gives up after 20 s). `prompt.clicks` are fractions of the image (`positives` are on the
@@ -283,7 +289,7 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
 - **Give it work**: `task.give("ada/mood", params={"margin": 0.2}, selection="sample", size=100, seed=7)` (selections:
   `unannotated`, the default, `all`, `sample`). The proposals appear in the annotation space like any other.
 - Working examples in [`examples/`](examples): `classify_text.py`, `find_entities.py`, `review_cells.py`,
-  `describe_images.py`, `outline_images.py`, `model_adapters.py`, `describe_columns.py`, `mark_sounds.py`, `outline_from_click.py`. Video tracking and series come with their own tasks (#125).
+  `describe_images.py`, `outline_images.py`, `model_adapters.py`, `describe_columns.py`, `mark_sounds.py`, `mark_series.py`, `outline_from_click.py`. Video tracking and series come with their own tasks (#125).
 
 ## What the core does
 
