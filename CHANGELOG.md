@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.58.0](https://github.com/mitchou10/MyHug/compare/v0.57.0...v0.58.0) (2026-12-08)
+
+
+### Features
+
+* **deploy:** deploy the released images to a VPS with docker compose ([2d14b5f](https://github.com/mitchou10/MyHug/commit/2d14b5f7470726883477e195517bf4572b7d926e))
+* **deploy:** sign in with GitHub through Keycloak ([8281ac9](https://github.com/mitchou10/MyHug/commit/8281ac9105efb1cd371d2a298c2f76a392906ed8))
+
 ## [0.57.0](https://github.com/mitchou10/MyHug/compare/v0.56.0...v0.57.0) (2026-12-08)
 
 
