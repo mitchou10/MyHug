@@ -551,6 +551,28 @@ ne lance toujours aucun modèle, et le SDK n'en dépend d'aucun (l'adapter reço
 - **Les offsets du `ner`** sont retrouvés dans le texte par l'adapter : le modèle donne le passage, pas les caractères.
 - **L'exemple** `sdk/examples/model_adapters.py` a un préannotateur par famille, essayé avec des faux modèles.
 
+## 12undecies. Seuil de confiance et relecture triée (issue 172, épopée 125)
+
+Cinquième morceau : choisir quelles propositions voir, et dans quel ordre les relire. Rien n'est accepté en bloc : tout
+passe encore par une personne.
+
+- **`GET /api/tasks/{id}/rows?min_confidence=0.6`** : les propositions moins sûres que le seuil ne sont pas montrées (la
+  ligne reste dans la liste, sans proposition). Une proposition qui ne dit pas sa confiance n'est pas connue pour être
+  en dessous : elle reste. `total` ne change pas.
+- **`...&order=confidence_asc|confidence_desc`** : la liste devient une **relecture** : seules les lignes qui ont une
+  proposition active, les moins sûres (ou les plus sûres) d'abord, sans confiance en dernier. `total` est leur nombre,
+  `offset` et `limit` portent sur ce classement, et chaque ligne garde son propre `row_index` (elle est relue là où elle est
+  dans le jeu de données). `left` dit combien restent à décider (ni décision, ni réponse de moi). Une ligne à laquelle
+  j'ai répondu reste dans la liste : elle ne bouge pas. Un ordre ne se combine pas avec `filter` ni `sort` (422), et il
+  faut pouvoir répondre à la tâche.
+- **Les tables** prennent le seuil seulement : elles ont déjà leur tri par colonne.
+- **Les statistiques** (`.../preannotations/stats`) ont `bands` par modèle et version : cinq tranches de confiance
+  (0–0,2, 0,2–0,4... la dernière contient 1) avec décidées, gardées, corrigées, rejetées et `accept_rate`. Une décision
+  dont la proposition n'avait pas de confiance n'est dans aucune tranche. Elles servent à choisir le seuil.
+- **L'écran** : un bloc « Propositions à relire » (seuil et ordre) dans l'espace d'annotation des tâches qui ont des
+  propositions, retenu par tâche dans le navigateur (`localStorage`). Le dialogue de pré-annotation montre les tranches.
+- **Pas ici** : accepter en bloc au-dessus d'un seuil (voir les questions ouvertes), calibrer la confiance d'un modèle.
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le

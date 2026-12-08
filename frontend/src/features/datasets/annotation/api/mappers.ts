@@ -106,6 +106,7 @@ export const toFailedItem = (f: WireFailedItem): ApiFailedItem => ({ split: f.sp
 const toModelStats = (m: WireStats['models'][number]): ApiModelStats => ({
   model: m.model, version: m.version, decided: m.decided, accepted: m.accepted, edited: m.edited, rejected: m.rejected, acceptRate: m.accept_rate, editRate: m.edit_rate, rejectRate: m.reject_rate,
   score: m.score, meanEditScore: m.mean_edit_score, meanDecisionMs: m.mean_decision_ms,
+  bands: (m.bands ?? []).map((b) => ({ low: b.low, high: b.high, decided: b.decided, accepted: b.accepted, edited: b.edited, rejected: b.rejected, acceptRate: b.accept_rate })),
 })
 export const toStats = (wire: WireStats): ApiStats => ({ models: wire.models.map(toModelStats), mineOnly: wire.mine_only })
 
@@ -121,6 +122,7 @@ export const toRows = (wire: WireRows): ApiRows => ({
   split: wire.split,
   splits: wire.splits,
   total: wire.total,
+  left: wire.left ?? null,
   columns: wire.columns,
   rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, values: r.values, mine: r.mine && toAnswer(r.mine), proposal: r.proposal && toProposal(r.proposal), image: r.image, media: r.media ? toMedia(r.media) : null, series: r.series ? toSeries(r.series) : null })),
 })

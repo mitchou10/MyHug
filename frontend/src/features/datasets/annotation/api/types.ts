@@ -149,7 +149,8 @@ export interface ApiMedia {
 }
 /** The series of a row: what is known of it without reading its values. */
 export interface ApiSeries { id: string; key: string; points: number; timeColumn: string | null; start: string | null; end: string | null; freq: string | null; valueColumns: string[] }
-export interface ApiRows { split: string; splits: string[]; total: number; columns: string[]; rows: ApiRow[] }
+/** `left`: in a review by confidence, the proposals still to decide. */
+export interface ApiRows { split: string; splits: string[]; total: number; columns: string[]; rows: ApiRow[]; left: number | null }
 
 export interface ApiProgress {
   total: number
@@ -255,6 +256,9 @@ export interface ApiModelStats {
   /** How much of a corrected proposal was redone, 0 to 1. */
   meanEditScore: number | null
   meanDecisionMs: number | null
+  /** By how sure the model said it was (fifths): the bands where something was decided. */
+  bands: ApiBand[]
 }
+export interface ApiBand { low: number; high: number; decided: number; accepted: number; edited: number; rejected: number; acceptRate: number }
 export interface ApiStats { models: ApiModelStats[]; mineOnly: boolean }
 export interface ApiBatchResult { created: number; replaced: number; skipped: number; rejected: { index: number; message: string }[] }

@@ -131,9 +131,29 @@ async def list_rows(
     ] = "all",
     sort: Annotated[str | None, Query(max_length=255, description="A table only: the column to sort by")] = None,
     descending: Annotated[bool, Query()] = False,
+    min_confidence: Annotated[
+        float | None,
+        Query(ge=0, le=1, description="Hide the proposals of a model that are less sure than this (0 to 1)"),
+    ] = None,
+    order: Annotated[
+        Literal["confidence_asc", "confidence_desc"] | None,
+        Query(
+            description="A review: only the rows that have a proposal, the least sure first (`confidence_asc`) or the "
+            "most sure first. `total` is then how many there are, and `left` how many are still to decide"
+        ),
+    ] = None,
 ) -> RowsOut:
     page = await service.rows(
-        actor, task_id, split=split, offset=offset, limit=limit, filter=filter, sort=sort, descending=descending
+        actor,
+        task_id,
+        split=split,
+        offset=offset,
+        limit=limit,
+        filter=filter,
+        sort=sort,
+        descending=descending,
+        min_confidence=min_confidence,
+        order=order,
     )
     return RowsOut.of(page)
 

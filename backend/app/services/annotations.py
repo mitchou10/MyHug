@@ -119,6 +119,8 @@ MAX_OBJECTS = 500
 MAX_POINTS = 500
 MAX_POINTS_LIMIT = 5000
 MAX_INSTANCES = 100
+# How a review by confidence is ordered: the least sure first, or the most sure first.
+REVIEW_ORDERS = ("confidence_asc", "confidence_desc")
 # The tasks on a table: they read the whole row, not one column of text.
 TABULAR = ("row_label", "regression", "cell_review")
 
@@ -353,6 +355,8 @@ class RowsToAnnotate:
     rows: list[RowToAnnotate]
     # A table: the names of its columns (nothing for a text), and the cells of each row in `RowToAnnotate.values`.
     columns: list[str] = field(default_factory=list)
+    # In a review by confidence: how many of the proposals shown are still to decide (no answer, no decision of mine).
+    left: int | None = None
 
 
 @dataclass(frozen=True)
@@ -792,29 +796,58 @@ class AnnotationService:
         filter: str = "all",
         sort: str | None = None,
         descending: bool = False,
+        min_confidence: float | None = None,
+        order: str | None = None,
     ) -> RowsToAnnotate:
         """A window of the rows of a split, each with my answer. A table can be filtered (the rows I answered, or not
-        yet) and sorted by a column; the other tasks read a text and are not."""
+        yet) and sorted by a column; the other tasks read a text and are not.
+
+        `min_confidence` hides the proposals of a model that are less sure than that (a proposal that does not say
+        how sure it is is kept). `order` (`confidence_asc`, `confidence_desc`) turns the list into a **review**: only
+        the rows that have a proposal, the least sure (or the most sure) first, and `total` is how many there are; the
+        rows keep their own number (`row_index`). A row I answered stays in the list, so that it does not move."""
         task, dataset, role = await self._load(actor, task_id)
         if filter not in FILTERS:
             raise InvalidTask(f"The filter is one of: {', '.join(FILTERS)}")
+        if order is not None and order not in REVIEW_ORDERS:
+            raise InvalidTask(f"The order is one of: {', '.join(REVIEW_ORDERS)}")
+        if min_confidence is not None and not 0 <= min_confidence <= 1:
+            raise InvalidTask("A confidence is between 0 and 1")
         if task.type in COLUMNAR:
             raise InvalidTask("This task describes the columns: it has no rows to answer")
+        if order is not None and (filter != "all" or sort):
+            raise InvalidTask("A review by confidence is not filtered or sorted by a column")
         if filter == "flagged":
             # The rows where I flagged a cell are the ones I answered: a review is never answered with nothing.
             if task.type != "cell_review":
                 raise InvalidTask("Only a review of cells has flagged rows")
             filter = "done"
-        if task.type in ELEMENTS:
-            if filter != "all" or sort:
-                raise InvalidTask("Only the rows of a table can be filtered and sorted")
-            page = await self._element_rows(actor, task, dataset, split, offset, limit)
-            return await self._proposed(actor, task, role, page)
-        if task.type in TABULAR:
-            page = await self._table_rows(actor, task, dataset, split, offset, limit, filter, sort, descending)
-            return await self._proposed(actor, task, role, page)
-        if filter != "all" or sort:
+        if task.type not in ELEMENTS and task.type not in TABULAR and (filter != "all" or sort):
             raise InvalidTask("Only the rows of a table can be filtered and sorted")
+        if task.type in ELEMENTS and (filter != "all" or sort):
+            raise InvalidTask("Only the rows of a table can be filtered and sorted")
+        if order is None:
+            page = await self._window_of(actor, task, dataset, split, offset, limit, filter, sort, descending)
+            return await self._proposed(actor, task, role, page, min_confidence)
+        return await self._reviewed(actor, task, dataset, role, split, offset, limit, min_confidence, order)
+
+    async def _window_of(
+        self,
+        actor: Actor,
+        task: AnnotationTask,
+        dataset: Dataset,
+        split: str | None,
+        offset: int,
+        limit: int,
+        filter: str,
+        sort: str | None,
+        descending: bool,
+    ) -> RowsToAnnotate:
+        """The rows of a window, each with my answer, whatever the kind of task (and no proposal yet)."""
+        if task.type in ELEMENTS:
+            return await self._element_rows(actor, task, dataset, split, offset, limit)
+        if task.type in TABULAR:
+            return await self._table_rows(actor, task, dataset, split, offset, limit, filter, sort, descending)
         page = await self._reading.rows(
             actor,
             dataset.owner,
@@ -833,7 +866,39 @@ class AnnotationService:
             RowToAnnotate(page.split, offset + i, str(row[column] or ""), views.get(offset + i))
             for i, row in enumerate(page.rows)
         ]
-        return await self._proposed(actor, task, role, RowsToAnnotate(page.split, page.splits, page.total, rows))
+        return RowsToAnnotate(page.split, page.splits, page.total, rows)
+
+    async def _reviewed(
+        self,
+        actor: Actor,
+        task: AnnotationTask,
+        dataset: Dataset,
+        role: str | None,
+        split: str | None,
+        offset: int,
+        limit: int,
+        min_confidence: float | None,
+        order: str,
+    ) -> RowsToAnnotate:
+        """The rows that have a proposal, by confidence: the window is found in the list of the proposals, then each row
+        is read where it is in the dataset."""
+        if role not in ANNOTATORS:
+            raise NotAllowed
+        first = await self._window_of(actor, task, dataset, split, 0, 1, "all", None, False)
+        if not first.splits:
+            return first
+        ranked = await self._proposals.ranked(
+            task.id, first.split, min_confidence=min_confidence, descending=order == "confidence_desc"
+        )
+        left = await self._proposals.left(task.id, actor.user_id, first.split, min_confidence)
+        rows: list[RowToAnnotate] = []
+        columns: list[str] = []
+        for row_index in ranked[offset : offset + min(limit, MAX_ROWS_PAGE)]:
+            one = await self._window_of(actor, task, dataset, first.split, row_index, 1, "all", None, False)
+            rows.extend(r for r in one.rows if r.row_index == row_index)
+            columns = columns or one.columns
+        page = RowsToAnnotate(first.split, first.splits, len(ranked), rows, columns, left)
+        return await self._proposed(actor, task, role, page, min_confidence)
 
     async def _files(self, task: AnnotationTask, dataset: Dataset) -> tuple[Any, dict[str, list[Any]]]:
         """The version and the elements of a task by split: the images, the sounds, the videos or the series."""
@@ -874,13 +939,20 @@ class AnnotationService:
         return RowsToAnnotate(chosen, splits, len(found[chosen]), rows)
 
     async def _proposed(
-        self, actor: Actor, task: AnnotationTask, role: str | None, page: RowsToAnnotate
+        self,
+        actor: Actor,
+        task: AnnotationTask,
+        role: str | None,
+        page: RowsToAnnotate,
+        min_confidence: float | None = None,
     ) -> RowsToAnnotate:
         """Puts on each row the proposal of a model, for the people who can answer it and have not yet: a proposal is
         shown next to the row, never in `mine`."""
         if role not in ANNOTATORS or not page.rows:
             return page
-        found = await self._proposals.active_for(task.id, actor.user_id, page.split, [r.row_index for r in page.rows])
+        found = await self._proposals.active_for(
+            task.id, actor.user_id, page.split, [r.row_index for r in page.rows], min_confidence
+        )
         if not found:
             return page
         rows = [replace(r, proposal=None if r.mine else found.get(r.row_index)) for r in page.rows]

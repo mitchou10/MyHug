@@ -8,7 +8,7 @@ from app.models import PreannotationItem
 from app.schemas.annotation import LabelOut, ProposalPayload
 from app.services.annotations import AnswerBody
 from app.services.preannotation_queue import Claim, Failure, Outcome, Selection
-from app.services.preannotations import MAX_BATCH, BatchResult, ModelStats, ProposalItem, RunView, Stats
+from app.services.preannotations import MAX_BATCH, BandStats, BatchResult, ModelStats, ProposalItem, RunView, Stats
 
 RunStatus = Literal["running", "stopped", "done"]
 
@@ -192,6 +192,20 @@ class RejectOut(BaseModel):
     outcome: Literal["rejected"] = "rejected"
 
 
+class BandStatsOut(BaseModel):
+    low: float = Field(description="The proposals at least this sure...")
+    high: float = Field(description="...and less sure than this (the last band holds 1)")
+    decided: int
+    accepted: int
+    edited: int
+    rejected: int
+    accept_rate: float
+
+    @classmethod
+    def of(cls, b: BandStats) -> "BandStatsOut":
+        return cls(**b.__dict__)
+
+
 class ModelStatsOut(BaseModel):
     model: str
     version: str
@@ -205,10 +219,16 @@ class ModelStatsOut(BaseModel):
     score: float = Field(description="(accepted + edited / 2) / decided")
     mean_edit_score: float | None = Field(description="How much of a corrected proposal was redone, from 0 to 1")
     mean_decision_ms: float | None
+    bands: list[BandStatsOut] = Field(
+        default_factory=list,
+        description="How the model does by band of how sure it said it was (fifths): the proposals that did not say "
+        "it are in none",
+    )
 
     @classmethod
     def of(cls, s: ModelStats) -> "ModelStatsOut":
-        return cls(**s.__dict__)
+        fields = {k: v for k, v in s.__dict__.items() if k != "bands"}
+        return cls(**fields, bands=[BandStatsOut.of(b) for b in s.bands])
 
 
 class StatsOut(BaseModel):

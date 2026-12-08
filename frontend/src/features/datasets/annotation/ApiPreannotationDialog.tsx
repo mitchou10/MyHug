@@ -183,6 +183,17 @@ export function ApiPreannotationDialog({ task, open, onOpenChange }: { task: Api
                     </tbody>
                   </table>
                 </div>
+                {stats.data.models.some((m) => m.bands.length > 0) && (
+                  <div className="space-y-1" aria-label={t('datasets.annotation.pre.compare.bands.title')}>
+                    <h4 className="text-xs font-medium">{t('datasets.annotation.pre.compare.bands.title')}</h4>
+                    <ul className="space-y-0.5 text-xs text-muted-foreground">
+                      {stats.data.models.filter((m) => m.bands.length > 0).flatMap((m) => m.bands.map((b) => (
+                        <li key={`${m.model}@${m.version}:${b.low}`}>{t('datasets.annotation.pre.compare.bands.row', { model: `${m.model} ${m.version}`.trim(), from: Math.round(b.low * 100), to: Math.round(b.high * 100), decided: b.decided, rate: Math.round(b.acceptRate * 100) })}</li>
+                      )))}
+                    </ul>
+                    <p className="text-xs text-muted-foreground">{t('datasets.annotation.pre.compare.bands.hint')}</p>
+                  </div>
+                )}
                 <p className="text-xs text-muted-foreground">
                   {enough.length > 1 || (enough.length === 1 && stats.data.models.length === 1)
                     ? t('datasets.annotation.pre.compare.best', { model: `${enough[0].model} ${enough[0].version}`.trim(), score: Math.round(enough[0].score * 100) })

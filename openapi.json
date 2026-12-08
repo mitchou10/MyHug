@@ -4517,6 +4517,48 @@
               "default": false,
               "title": "Descending"
             }
+          },
+          {
+            "name": "min_confidence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Hide the proposals of a model that are less sure than this (0 to 1)",
+              "title": "Min Confidence"
+            },
+            "description": "Hide the proposals of a model that are less sure than this (0 to 1)"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "confidence_asc",
+                    "confidence_desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A review: only the rows that have a proposal, the least sure first (`confidence_asc`) or the most sure first. `total` is then how many there are, and `left` how many are still to decide",
+              "title": "Order"
+            },
+            "description": "A review: only the rows that have a proposal, the least sure first (`confidence_asc`) or the most sure first. `total` is then how many there are, and `left` how many are still to decide"
           }
         ],
         "responses": {
@@ -7539,6 +7581,51 @@
           "url"
         ],
         "title": "AttachmentOut"
+      },
+      "BandStatsOut": {
+        "properties": {
+          "low": {
+            "type": "number",
+            "title": "Low",
+            "description": "The proposals at least this sure..."
+          },
+          "high": {
+            "type": "number",
+            "title": "High",
+            "description": "...and less sure than this (the last band holds 1)"
+          },
+          "decided": {
+            "type": "integer",
+            "title": "Decided"
+          },
+          "accepted": {
+            "type": "integer",
+            "title": "Accepted"
+          },
+          "edited": {
+            "type": "integer",
+            "title": "Edited"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          },
+          "accept_rate": {
+            "type": "number",
+            "title": "Accept Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "low",
+          "high",
+          "decided",
+          "accepted",
+          "edited",
+          "rejected",
+          "accept_rate"
+        ],
+        "title": "BandStatsOut"
       },
       "BatchIn": {
         "properties": {
@@ -12308,6 +12395,14 @@
               }
             ],
             "title": "Mean Decision Ms"
+          },
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/BandStatsOut"
+            },
+            "type": "array",
+            "title": "Bands",
+            "description": "How the model does by band of how sure it said it was (fifths): the proposals that did not say it are in none"
           }
         },
         "type": "object",
@@ -16006,6 +16101,18 @@
             },
             "type": "array",
             "title": "Rows"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left",
+            "description": "A review by confidence: the proposals still to decide (no decision, no answer of mine)"
           }
         },
         "type": "object",

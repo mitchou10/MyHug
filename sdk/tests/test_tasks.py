@@ -116,6 +116,9 @@ async def test_what_people_decided_is_read_by_version_of_the_model(driver, platf
             "score": 0.75,
             "mean_edit_score": 0.4,
             "mean_decision_ms": 1200.0,
+            "bands": [
+                {"low": 0.8, "high": 1.0, "decided": 9, "accepted": 8, "edited": 1, "rejected": 0, "accept_rate": 0.89}
+            ],
         },
     ]
     stats = await run(driver, task.stats)
