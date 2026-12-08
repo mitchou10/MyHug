@@ -495,7 +495,7 @@ Premier morceau de l'épopée 125 : les images dont la réponse est simple.
 - **Les types** : `image_classification` (un label, ou plusieurs quand la tâche l'autorise : `labels`),
   `image_caption` (`captions`, de 1 à 10 textes non vides) et `image_vqa` (`pairs`, la réponse est un texte : ni
   passage ni source). Un mauvais champ, un label d'une autre tâche ou une légende vide sont refusés par l'élément, comme
-  pour le texte. Les formes et les points (détection, segmentation, lignes, points clés) viennent au morceau suivant.
+  pour le texte. Les formes et les points ont leur section (12nonies).
 - **Les lignes** sont les images du jeu de données (`row_counts` : le nombre d'images par split, pas le nombre de
   lignes d'un tableau). Une proposition pour une image qui n'existe pas est refusée.
 - **`claim`** donne à chaque élément un objet `image` : `path`, `url`, `content_type`, `width`, `height`. L'adresse
@@ -509,6 +509,30 @@ Premier morceau de l'épopée 125 : les images dont la réponse est simple.
 - **Le SDK** : `item.image.read()` (octets du fichier; seules les adresses `http` et `https` sont lues),
   `task.multilabel([...])`, `task.describe([...])`, `dry_run` sur des fichiers (`Path`) ; l'exemple est
   `sdk/examples/describe_images.py`.
+
+## 12nonies. Les formes et les points (issue 169, épopée 125)
+
+Deuxième morceau : `image_detection`, `image_segmentation`, `image_polyline` (champ `objects`) et `image_keypoints`
+(champ `keypoints`). Ce sont les mêmes champs qu'une réponse.
+
+- **Le contrat** : `objects = [{label_id, points: [[x, y], ...], reason?}]` en fractions de l'image (0 à 1). Une boîte est
+  ses quatre coins. `keypoints = [{instance, label_id, x, y, occluded}]`. Une liste vide est une proposition valable
+  (le modèle n'a rien trouvé).
+- **La vérification** est celle d'une réponse (mêmes fonctions : labels de la tâche, au moins 3 points pour un polygone
+  et 2 pour une ligne, au plus `max_points`, points dans l'image, un point par instance et par label, 100 instances).
+  Une proposition qui ne les respecte pas échoue pour sa ligne seulement (`rejected`). Un nombre hors de 0–1 est refusé
+  plus tôt, par le schéma, avec tout l'appel (422) : le SDK le dit avant d'envoyer.
+- **`payload_of` / `canonical`** : `same` compare les formes arrondies à 1e-6, sans tenir compte de l'ordre.
+- **L'effort** (`proposal_diff.effort`) : pour les polygones, une forme proposée est « gardée » quand une forme du même
+  label la recouvre au moins à moitié (IoU, sur une grille de 64 × 64, les polygones sont tracés une fois); pour les
+  lignes, quand leur écart moyen (20 points répartis sur la longueur) reste sous 2,5 % de l'image; effort = `1 - F` des
+  formes. Pour les points clés, un point est gardé quand il a bougé de moins de 2 % de l'image et reste aussi visible;
+  effort = part des points non gardés. L'effort n'est nul que si les deux côtés sont identiques.
+- **L'écran** : `ShapesForm` et `KeypointsForm` partent de la proposition (formes dessinées, déplaçables, supprimables,
+  ajoutables) ; le bandeau « valider tel quel / rejeter » est celui des autres tâches.
+- **Le SDK** : `task.boxes`, `task.polygons`, `task.lines`, `task.keypoints`, `item.image.fractions` (pixels vers
+  fractions), les vérifications de `dry_run`, l'exemple `sdk/examples/outline_images.py`.
+- **Pas ici** : appeler un modèle pour un clic ou une boîte (propositions interactives), seuil de confiance.
 
 ## 13. Questions ouvertes
 

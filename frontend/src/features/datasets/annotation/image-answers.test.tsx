@@ -144,13 +144,13 @@ it('reads the other split of the images', async () => {
 
 // ---- the proposals of a model
 
-it('offers the pre-annotation for the tasks on images a model can answer, and not for the others', async () => {
+it('offers the pre-annotation for the tasks on images, shapes included', async () => {
   const user = userEvent.setup()
   await open('/datasets/bob/signs', [KIND, { ...KIND, name: 'Boxes', type: 'image_detection' }])
   await user.click(await screen.findByRole('tab', { name: 'Annotation' }))
   expect(await screen.findByText('Boxes')).toBeInTheDocument()
   const buttons = await screen.findAllByRole('button', { name: 'Pre-annotation' })
-  expect(buttons).toHaveLength(1) // the task of labels, not the one of shapes
+  expect(buttons).toHaveLength(2)
   await user.click(buttons[0])
   expect(await screen.findByRole('dialog')).toBeInTheDocument()
 })

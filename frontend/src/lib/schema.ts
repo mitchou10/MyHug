@@ -4157,6 +4157,16 @@ export interface components {
              * @description The descriptions of an image (`image_caption`)
              */
             captions?: string[] | null;
+            /**
+             * Objects
+             * @description The shapes of an image (`image_detection`, `image_segmentation`, `image_polyline`): a label and the points, as fractions of the image. A box is its 4 corners
+             */
+            objects?: components["schemas"]["ObjectIn"][] | null;
+            /**
+             * Keypoints
+             * @description The points of the instances of an image (`image_keypoints`)
+             */
+            keypoints?: components["schemas"]["KeypointIn"][] | null;
         };
         /**
          * QueueOut

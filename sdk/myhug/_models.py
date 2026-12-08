@@ -1780,6 +1780,28 @@ class Captions1(RootModel[list[Captions1Item]]):
     ]
 
 
+class Objects1(RootModel[list[ObjectIn]]):
+    root: Annotated[
+        list[ObjectIn],
+        Field(
+            description="The shapes of an image (`image_detection`, `image_segmentation`, `image_polyline`): a label and the points, as fractions of the image. A box is its 4 corners",
+            max_length=500,
+            title="Objects",
+        ),
+    ]
+
+
+class Keypoints1(RootModel[list[KeypointIn]]):
+    root: Annotated[
+        list[KeypointIn],
+        Field(
+            description="The points of the instances of an image (`image_keypoints`)",
+            max_length=10000,
+            title="Keypoints",
+        ),
+    ]
+
+
 class QueueOut(BaseModel):
     todo: Annotated[int, Field(title="Todo")]
     leased: Annotated[
@@ -2977,6 +2999,20 @@ class ProposalPayload(BaseModel):
         Field(
             description="The descriptions of an image (`image_caption`)",
             title="Captions",
+        ),
+    ] = None
+    objects: Annotated[
+        Objects1 | None,
+        Field(
+            description="The shapes of an image (`image_detection`, `image_segmentation`, `image_polyline`): a label and the points, as fractions of the image. A box is its 4 corners",
+            title="Objects",
+        ),
+    ] = None
+    keypoints: Annotated[
+        Keypoints1 | None,
+        Field(
+            description="The points of the instances of an image (`image_keypoints`)",
+            title="Keypoints",
         ),
     ] = None
 

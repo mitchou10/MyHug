@@ -13799,6 +13799,38 @@
             ],
             "title": "Captions",
             "description": "The descriptions of an image (`image_caption`)"
+          },
+          "objects": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ObjectIn"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objects",
+            "description": "The shapes of an image (`image_detection`, `image_segmentation`, `image_polyline`): a label and the points, as fractions of the image. A box is its 4 corners"
+          },
+          "keypoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/KeypointIn"
+                },
+                "type": "array",
+                "maxItems": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keypoints",
+            "description": "The points of the instances of an image (`image_keypoints`)"
           }
         },
         "additionalProperties": false,

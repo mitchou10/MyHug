@@ -118,6 +118,8 @@ const canon = (p: Payload) => JSON.stringify({
   pairs: (p.pairs ?? []).map((x) => [x.question.trim(), (x.answer ?? '').trim()]),
   cells: (p.cells ?? []).map((x) => [x.column, x.issue_label_id, x.corrected_value ?? '']).sort(),
   labels: [...(p.labels ?? [])].sort(), captions: (p.captions ?? []).map((c) => c.trim()),
+  objects: (p.objects ?? []).map((o) => [o.label_id, o.points.map(([x, y]) => [Math.round(x * 1e6), Math.round(y * 1e6)])]).sort(),
+  keypoints: (p.keypoints ?? []).map((k) => [k.instance, k.label_id, Math.round(k.x * 1e6), Math.round(k.y * 1e6), !!k.occluded]).sort(),
 })
 
 export interface FakeDatasetsApi {

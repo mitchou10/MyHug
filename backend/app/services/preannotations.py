@@ -26,6 +26,8 @@ from app.services.annotations import (
     AnswerBody,
     AnswerView,
     CellInput,
+    KeypointInput,
+    ObjectInput,
     PairInput,
     SpanInput,
     modality_of,
@@ -33,6 +35,8 @@ from app.services.annotations import (
 from app.services.dataset_access import EDITORS
 from app.services.errors import (
     InvalidRun,
+    InvalidTask,
+    LabelNotFound,
     NotAllowed,
     ProposalDecided,
     ProposalNotFound,
@@ -56,6 +60,10 @@ PROPOSABLE = (
     "image_classification",
     "image_caption",
     "image_vqa",
+    "image_detection",
+    "image_segmentation",
+    "image_polyline",
+    "image_keypoints",
 )
 MAX_BATCH = 2000
 MAX_PARAMS_BYTES = 10_000
@@ -132,6 +140,8 @@ def body_of(payload: dict[str, Any]) -> AnswerBody:
     spans = payload.get("spans")
     pairs = payload.get("pairs")
     cells = payload.get("cells")
+    objects = payload.get("objects")
+    keypoints = payload.get("keypoints")
     return AnswerBody(
         label_id=uuid.UUID(payload["label_id"]) if payload.get("label_id") else None,
         reason=payload.get("reason"),
@@ -161,6 +171,17 @@ def body_of(payload: dict[str, Any]) -> AnswerBody:
         ],
         labels=None if payload.get("labels") is None else [uuid.UUID(i) for i in payload["labels"]],
         captions=payload.get("captions"),
+        objects=None
+        if objects is None
+        else [
+            ObjectInput(uuid.UUID(o["label_id"]), [(x, y) for x, y in o["points"]], o.get("reason")) for o in objects
+        ],
+        keypoints=None
+        if keypoints is None
+        else [
+            KeypointInput(k["instance"], uuid.UUID(k["label_id"]), k["x"], k["y"], bool(k.get("occluded")))
+            for k in keypoints
+        ],
     )
 
 
@@ -379,6 +400,8 @@ class PreannotationService:
             "cells": body.cells is not None,
             "labels": body.labels is not None,
             "captions": body.captions is not None,
+            "objects": body.objects is not None,
+            "keypoints": body.keypoints is not None,
         }
         wanted = {
             "classification": "label_id",
@@ -390,6 +413,10 @@ class PreannotationService:
             "image_classification": "labels" if task.config.get("multiple") else "label_id",
             "image_caption": "captions",
             "image_vqa": "pairs",
+            "image_detection": "objects",
+            "image_segmentation": "objects",
+            "image_polyline": "objects",
+            "image_keypoints": "keypoints",
         }[task.type]
         if [k for k, v in used.items() if v] != [wanted]:
             raise InvalidRun(f"A proposal for this task holds {wanted} and nothing else")
@@ -417,6 +444,13 @@ class PreannotationService:
                 raise InvalidRun(f"A description has at most {MAX_CAPTION} characters")
         if task.type == "image_vqa" and body.pairs is not None and any(p.answer_span or p.sources for p in body.pairs):
             raise InvalidRun("An image has no passages: the answer is a text")
+        try:
+            if body.objects is not None:
+                AnnotationService._objects(task, body.objects, labels)  # noqa: SLF001 - what an answer is held to
+            if body.keypoints is not None:
+                AnnotationService._keypoints(body.keypoints, labels)  # noqa: SLF001
+        except (InvalidTask, LabelNotFound) as error:
+            raise InvalidRun(str(error)) from error
         if body.cells is not None and (not body.cells or any(c.issue_label_id not in labels for c in body.cells)):
             raise InvalidRun("Cells need issues of the task")
 

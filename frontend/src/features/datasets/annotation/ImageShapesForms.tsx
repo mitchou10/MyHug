@@ -43,7 +43,7 @@ export function ShapesForm(props: RowFormProps) {
   const [W, H] = useSize(image)
   const kind = kindOf(task.type)
   const minPoints = kind === 'polyline' ? 2 : 3
-  const [objects, setObjects] = useState<ImageObject[]>(() => (row.mine?.objects ?? []).map((o) => ({ id: uid(), label: o.labelId, points: o.points, reason: o.reason ?? undefined })))
+  const [objects, setObjects] = useState<ImageObject[]>(() => ((row.mine ?? row.proposal?.answer)?.objects ?? []).map((o) => ({ id: uid(), label: o.labelId, points: o.points, reason: o.reason ?? undefined })))
   const [tool, setTool] = useState<Tool>('polygon')
   const [chosen, setChosen] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -160,7 +160,7 @@ export function KeypointsForm(props: RowFormProps) {
   const { task, row } = props
   const image = row.image
   const [W, H] = useSize(image)
-  const [instances, setInstances] = useState<KeypointInstance[]>(() => instancesOf(row.mine?.keypoints ?? []))
+  const [instances, setInstances] = useState<KeypointInstance[]>(() => instancesOf((row.mine ?? row.proposal?.answer)?.keypoints ?? []))
   // An instance with no point is not sent: it holds nothing.
   const answer = useAnswer(props, true, () => ({
     keypoints: instances.filter((i) => i.points.length).flatMap((inst, n) => inst.points.map((p) => ({ instance: n, labelId: p.label, x: p.point[0], y: p.point[1], occluded: !!p.occluded }))),

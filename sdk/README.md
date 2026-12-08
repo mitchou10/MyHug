@@ -210,6 +210,10 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
   | `image_classification` | `task.label("stop")`, or `task.multilabel(["red", "round"])` when `task.config["multiple"]` |
   | `image_caption` | `task.describe(["A red stop sign"])` (1 to 10 descriptions) |
   | `image_vqa` | `task.answers([{"question": "What does it say?", "answer": "stop"}])` (typed answers, no passages) |
+  | `image_detection` | `task.boxes([(x1, y1, x2, y2, "stop")])` (fractions of the image, from 0 to 1) |
+  | `image_segmentation` | `task.polygons([([(x, y), (x, y), (x, y)], "stop")])` (3 points or more) |
+  | `image_polyline` | `task.lines([([(x, y), (x, y)], "road")])` (2 points or more) |
+  | `image_keypoints` | `task.keypoints([(0, "head", x, y), (0, "foot", x, y, True)])` (instance, label, point, hidden) |
 
   An item that cannot be done is `Failed("why")`. `predict` may also be `async def` (with `aserve`, a plain function is
   run in a thread). `task.params` holds the parameters of the run, defaults filled in; `task.type`, `task.labels`
@@ -228,7 +232,10 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
 - **Images**: a task on images gives `item.image`, with `path`, `width`, `height` and `content_type`. `item.image.read()`
   (or `await item.image.aread()`) is the file: the address is signed by the storage, opens this image only, and stops
   working a little after the lease ends. Only `http` and `https` addresses are read. `dry_run` takes files
-  (`Path("a.png")`) or `Image(url)`.
+  (`Path("a.png")`) or `Image(url)`. Shapes and points are fractions of the image (the top left corner is 0, 0);
+  `item.image.fractions([(x, y), ...])` turns pixels into fractions. A person corrects them in the annotation space, and
+  the effort counts a shape as kept when it overlaps the one drawn by half or more (a line, when it follows it closely;
+  a point, when it moved by less than 2 % of the image).
 - **Trust**: run it with a token of the **Preannotator only** scope (made in your tokens page): it can register your
   preannotators, take their work and send their results, and read nothing else. The rows of a dataset go to a
   preannotator that somebody else runs only when the dataset's owner allows it (off by default); a preannotator only
@@ -236,7 +243,7 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
 - **Give it work**: `task.give("ada/mood", params={"margin": 0.2}, selection="sample", size=100, seed=7)` (selections:
   `unannotated`, the default, `all`, `sample`). The proposals appear in the annotation space like any other.
 - Working examples in [`examples/`](examples): `classify_text.py`, `find_entities.py`, `review_cells.py`,
-  `describe_images.py`. Shapes and points on images, sounds and videos come with their own tasks (#125);
+  `describe_images.py`, `outline_images.py`. Sounds, videos and series come with their own tasks (#125);
   `task_types` will grow with them.
 
 ## What the core does
