@@ -534,6 +534,23 @@ Deuxième morceau : `image_detection`, `image_segmentation`, `image_polyline` (c
   fractions), les vérifications de `dry_run`, l'exemple `sdk/examples/outline_images.py`.
 - **Pas ici** : appeler un modèle pour un clic ou une boîte (propositions interactives), seuil de confiance.
 
+## 12decies. Les adapters du SDK (issue 170, épopée 125)
+
+Troisième morceau : la colle pour appeler un modèle, dans le SDK (`myhug.adapters`). Rien ne change côté plateforme : elle
+ne lance toujours aucun modèle, et le SDK n'en dépend d'aucun (l'adapter reçoit la fonction du modèle en argument).
+
+- **Les familles** : `ZeroShot` (CLIP, SigLIP : les noms des labels sont les prompts), `Grounding` (Grounding DINO,
+  OWL-ViT : les labels sont ce qu'on cherche), `Detector` et `Segmenter` (YOLO, DETR, Mask2Former : leurs propres classes),
+  `LLM` (`classification`, `row_label`, `ner`, `qa`, `cell_review` : le prompt, le JSON de la réponse).
+- **Chaque adapter** est appelable `(task, items) -> list[Result]` : `predict` fait `return self.adapter(task, items)`.
+  Un item qui échoue (le modèle lève, dit un label inconnu) devient `Failed`, sans toucher le reste du lot.
+- **`ClassMap`** : les classes d'un modèle vers les labels de la tâche, écrites une fois en paramètre du préannotateur
+  (`"person=human, car=vehicle, bus=-"`, `-` écarte la classe). Une classe au nom d'un label y va seule. Ce qui ne mène à
+  rien est écarté, compté (`left_out`) et dit une fois dans les logs ; une classe envoyée vers un label qui n'existe pas
+  est une erreur pour l'item.
+- **Les offsets du `ner`** sont retrouvés dans le texte par l'adapter : le modèle donne le passage, pas les caractères.
+- **L'exemple** `sdk/examples/model_adapters.py` a un préannotateur par famille, essayé avec des faux modèles.
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le

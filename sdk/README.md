@@ -236,6 +236,23 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
   `item.image.fractions([(x, y), ...])` turns pixels into fractions. A person corrects them in the annotation space, and
   the effort counts a shape as kept when it overlaps the one drawn by half or more (a line, when it follows it closely;
   a point, when it moved by less than 2 % of the image).
+- **Adapters**: the glue to call a model, so that a preannotator over CLIP, a detector or an LLM is a few lines. The SDK
+  depends on no model: an adapter takes **your function** and gives what `predict` must give, one result for each item
+  (an item that goes wrong is `Failed`, alone).
+
+  | family | adapter | your function |
+  |---|---|---|
+  | CLIP, SigLIP | `ZeroShot(score, template="a photo of {}")` | `score(image_bytes, prompts) -> probabilities` |
+  | Grounding DINO, OWL-ViT | `Grounding(detect, threshold=0.3)` | `detect(image_bytes, prompts) -> [(box, prompt, score)]` |
+  | YOLO, DETR | `Detector(detect, classes)` | `detect(image_bytes) -> [(box, class, score)]` |
+  | Mask2Former... | `Segmenter(segment, classes)` | `segment(image_bytes) -> [(points, class, score)]` |
+  | an LLM | `LLM(complete, instructions="")` | `complete(prompt) -> text` holding a JSON object |
+
+  Boxes and points are in pixels (`pixels=False` for fractions). `LLM` answers `classification`, `row_label`, `ner`
+  (give the passage, the offsets are found in the text), `qa` and `cell_review`. A model with its own classes is mapped
+  to the labels of the task by a `ClassMap`, set once as a parameter: `"person=human, car=vehicle, bus=-"` (`-` leaves a
+  class out; a class with the name of a label goes to it). What maps to nothing is left out and said once in the logs
+  (`classes.left_out` counts it). See `examples/model_adapters.py`, tried with stubs through `dry_run`.
 - **Trust**: run it with a token of the **Preannotator only** scope (made in your tokens page): it can register your
   preannotators, take their work and send their results, and read nothing else. The rows of a dataset go to a
   preannotator that somebody else runs only when the dataset's owner allows it (off by default); a preannotator only
@@ -243,7 +260,7 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
 - **Give it work**: `task.give("ada/mood", params={"margin": 0.2}, selection="sample", size=100, seed=7)` (selections:
   `unannotated`, the default, `all`, `sample`). The proposals appear in the annotation space like any other.
 - Working examples in [`examples/`](examples): `classify_text.py`, `find_entities.py`, `review_cells.py`,
-  `describe_images.py`, `outline_images.py`. Sounds, videos and series come with their own tasks (#125);
+  `describe_images.py`, `outline_images.py`, `model_adapters.py`. Sounds, videos and series come with their own tasks (#125);
   `task_types` will grow with them.
 
 ## What the core does

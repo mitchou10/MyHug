@@ -65,3 +65,28 @@ def test_the_shapes() -> None:
     assert outliner.dry_run(outliner.task("image_polyline", ["road"]), [image])[0].ok
     assert outliner.dry_run(outliner.task("image_keypoints", ["head"]), [image])[0].payload["keypoints"][0]["x"] == 0.5
     assert outliner.dry_run(outliner.task("image_detection"), [image])[0].error == "The task has no label"
+
+
+def test_the_adapters_of_each_family(monkeypatch) -> None:
+    from myhug import Image
+
+    monkeypatch.setattr(Image, "read", lambda self: b"bytes")
+    mod = load("model_adapters")
+    image = Image("https://x/a.png", width=200, height=100)
+    clip = mod.Clip()
+    clip.setup()
+    assert (
+        clip.dry_run(clip.task("image_classification", ["stop", "go"]), [image])[0].payload["label_id"] == "label:stop"
+    )
+    dino = mod.Dino()
+    dino.setup()
+    assert (
+        dino.dry_run(dino.task("image_detection", ["stop"]), [image])[0].payload["objects"][0]["label_id"]
+        == "label:stop"
+    )
+    yolo = mod.Yolo()
+    boxes = yolo.dry_run(yolo.task("image_detection", ["human", "vehicle"]), [image])[0].payload["objects"]
+    assert [o["label_id"] for o in boxes] == ["label:human", "label:vehicle"]  # bus is left out, as the parameter says
+    mood = mod.Mood()
+    mood.setup()
+    assert mood.dry_run(mood.task("classification", ["pos", "neg"]), ["fine"])[0].payload["label_id"] == "label:pos"

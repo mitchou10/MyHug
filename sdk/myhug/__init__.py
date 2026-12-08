@@ -3,6 +3,7 @@
 from myhug import errors
 from myhug._preannotator import Failed, Image, InvalidResult, Item, Param, PredictTask, Result, Served
 from myhug.aclient import AsyncClient
+from myhug.adapters import LLM, ClassMap, Detector, Grounding, Segmenter, ZeroShot
 from myhug.adatasets import AsyncDataset, AsyncVersionBuilder
 from myhug.amodels import AsyncModel
 from myhug.apreannotator import aserve
@@ -22,21 +23,27 @@ __all__ = [
     "AsyncTask",
     "AsyncVersionBuilder",
     "Client",
+    "ClassMap",
     "Dataset",
+    "Detector",
     "Failed",
+    "Grounding",
     "InvalidResult",
     "Image",
     "Item",
+    "LLM",
     "Model",
     "Param",
     "PredictTask",
     "Preannotator",
     "Result",
     "Run",
+    "Segmenter",
     "Served",
     "Stopwatch",
     "Task",
     "VersionBuilder",
+    "ZeroShot",
     "aserve",
     "errors",
     "serve",
