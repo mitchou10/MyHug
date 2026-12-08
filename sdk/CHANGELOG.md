@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.21.0...sdk-v0.22.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** choose a preannotator and follow its run in the annotation space ([7accb18](https://github.com/mitchou10/MyHug/commit/7accb18c2a98edc218a7f46a4e7c222fad42207b))
+
 ## [0.21.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.20.0...sdk-v0.21.0) (2026-12-08)
 
 

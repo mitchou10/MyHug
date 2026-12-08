@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.31.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.30.0...frontend-v0.31.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** choose a preannotator and follow its run in the annotation space ([7accb18](https://github.com/mitchou10/MyHug/commit/7accb18c2a98edc218a7f46a4e7c222fad42207b))
+
+
+### Bug Fixes
+
+* **frontend:** type the translation function of the run card ([a9e313f](https://github.com/mitchou10/MyHug/commit/a9e313fa7736836057250b251a105b162ad72c51))
+
 ## [0.30.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.29.0...frontend-v0.30.0) (2026-12-08)
 
 
