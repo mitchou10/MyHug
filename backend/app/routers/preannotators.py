@@ -1,7 +1,8 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 
+from app.config import settings
 from app.routers.deps import ActorDep, PreannotationQueueDep, PreannotatorServiceDep
 from app.routers.preannotations import proposal_body
 from app.schemas.preannotation import ClaimIn, ClaimOut, ResultsIn, ResultsOut
@@ -86,9 +87,13 @@ async def claim(owner: str, name: str, data: ClaimIn, actor: ActorDep, queue: Pr
     description="The proposals (checked like any others: one that is not valid is told in `rejected` and its row "
     "failed) and the rows it could not do. A row of the lease that is in neither stays under its lease and is given "
     "again when it ends. The same call twice changes nothing. 409 when the lease ended and its rows went elsewhere, "
-    "or when the run was stopped.",
+    "or when the run was stopped. 413 when what is sent is too big: send it in smaller batches.",
 )
 async def results(owner: str, name: str, data: ResultsIn, actor: ActorDep, queue: PreannotationQueueDep) -> ResultsOut:
+    if len(data.model_dump_json()) > settings.PREANNOTATION_MAX_RESULT_BYTES:
+        raise HTTPException(
+            status.HTTP_413_CONTENT_TOO_LARGE, "These results are too big: send them in smaller batches"
+        )
     done = await queue.results(
         actor,
         owner,

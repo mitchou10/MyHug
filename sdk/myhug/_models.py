@@ -13,6 +13,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
 class Scope(StrEnum):
     read = "read"
     write = "write"
+    preannotator = "preannotator"
 
 
 class ExpiresInDays(RootModel[int]):
@@ -489,6 +490,13 @@ class DatasetChange(BaseModel):
     license: Annotated[License | None, Field(title="License")] = None
     tags: Annotated[Tags | None, Field(title="Tags")] = None
     visibility: Annotated[Visibility | None, Field(title="Visibility")] = None
+    allow_external_preannotators: Annotated[
+        bool | None,
+        Field(
+            description="Let the rows go to a preannotator that its owner does not run (a person who is not the owner of this dataset). Off by default",
+            title="Allow External Preannotators",
+        ),
+    ] = None
     card: Annotated[Card | None, Field(title="Card")] = None
 
 
@@ -546,6 +554,9 @@ class DatasetSummaryOut(BaseModel):
     license: Annotated[str, Field(title="License")]
     tags: Annotated[list[str], Field(title="Tags")]
     visibility: Annotated[Visibility, Field(title="Visibility")]
+    allow_external_preannotators: Annotated[
+        bool | None, Field(title="Allow External Preannotators")
+    ] = False
     downloads: Annotated[int, Field(title="Downloads")]
     likes: Annotated[int, Field(title="Likes")]
     liked: Annotated[bool | None, Field(title="Liked")] = False
@@ -2681,6 +2692,9 @@ class DatasetOut(BaseModel):
     license: Annotated[str, Field(title="License")]
     tags: Annotated[list[str], Field(title="Tags")]
     visibility: Annotated[Visibility, Field(title="Visibility")]
+    allow_external_preannotators: Annotated[
+        bool | None, Field(title="Allow External Preannotators")
+    ] = False
     downloads: Annotated[int, Field(title="Downloads")]
     likes: Annotated[int, Field(title="Likes")]
     liked: Annotated[bool | None, Field(title="Liked")] = False

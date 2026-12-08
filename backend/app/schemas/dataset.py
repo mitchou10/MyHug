@@ -46,6 +46,11 @@ class DatasetChange(BaseModel):
     license: str | None = Field(None, max_length=100)
     tags: list[Tag] | None = Field(None, max_length=20)
     visibility: Visibility | None = None
+    allow_external_preannotators: bool | None = Field(
+        None,
+        description="Let the rows go to a preannotator that its owner does not run (a person who is not the owner of "
+        "this dataset). Off by default",
+    )
     card: str | None = Field(None, max_length=100_000)
 
     _distinct_tags = field_validator("tags")(lambda tags: None if tags is None else _distinct(tags))
@@ -73,6 +78,7 @@ class DatasetSummaryOut(BaseModel):
     license: str
     tags: list[str]
     visibility: Visibility
+    allow_external_preannotators: bool = False
     downloads: int
     likes: int = Field(validation_alias="likes_count")
     liked: bool = False

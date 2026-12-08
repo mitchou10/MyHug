@@ -66,6 +66,21 @@ class PreannotationRepository(Repository):
             query = query.where(PreannotationRun.id != except_id)
         return (await self._db.execute(query.limit(1))).scalar_one_or_none()
 
+    async def runs_given_since(self, task_id: uuid.UUID, since: datetime) -> int:
+        """How many runs given to a preannotator this task had since then, whatever became of them."""
+        return (
+            await self._db.scalar(
+                select(func.count())
+                .select_from(PreannotationRun)
+                .where(
+                    PreannotationRun.task_id == task_id,
+                    PreannotationRun.preannotator_id.is_not(None),
+                    PreannotationRun.created_at >= since,
+                )
+            )
+            or 0
+        )
+
     async def runs_to_do(self, preannotator_id: uuid.UUID) -> list[PreannotationRun]:
         """The runs a preannotator has to work on, the oldest first."""
         result = await self._db.execute(

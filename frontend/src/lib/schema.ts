@@ -1435,7 +1435,7 @@ export interface paths {
         put?: never;
         /**
          * Send what it made of a batch
-         * @description The proposals (checked like any others: one that is not valid is told in `rejected` and its row failed) and the rows it could not do. A row of the lease that is in neither stays under its lease and is given again when it ends. The same call twice changes nothing. 409 when the lease ended and its rows went elsewhere, or when the run was stopped.
+         * @description The proposals (checked like any others: one that is not valid is told in `rejected` and its row failed) and the rows it could not do. A row of the lease that is in neither stays under its lease and is given again when it ends. The same call twice changes nothing. 409 when the lease ended and its rows went elsewhere, or when the run was stopped. 413 when what is sent is too big: send it in smaller batches.
          */
         post: operations["results_api_preannotators__owner___name__results_post"];
         delete?: never;
@@ -1595,7 +1595,8 @@ export interface components {
     schemas: {
         /**
          * AccessTokenIn
-         * @description A token to make. `write` includes `read`.
+         * @description A token to make. `write` includes `read`. `preannotator` is for a program that preannotates: it can register,
+         *     take work and send results for its owner's preannotators, and do nothing else (not even read).
          */
         AccessTokenIn: {
             /**
@@ -1608,7 +1609,7 @@ export interface components {
              * @default read
              * @enum {string}
              */
-            scope: "read" | "write";
+            scope: "read" | "write" | "preannotator";
             /**
              * Expires In Days
              * @description Empty: it does not expire
@@ -1631,7 +1632,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "read" | "write";
+            scope: "read" | "write" | "preannotator";
             /** Prefix */
             prefix: string;
             /**
@@ -2207,7 +2208,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "read" | "write";
+            scope: "read" | "write" | "preannotator";
             /** Prefix */
             prefix: string;
             /**
@@ -2239,6 +2240,11 @@ export interface components {
             tags?: string[] | null;
             /** Visibility */
             visibility?: ("public" | "private") | null;
+            /**
+             * Allow External Preannotators
+             * @description Let the rows go to a preannotator that its owner does not run (a person who is not the owner of this dataset). Off by default
+             */
+            allow_external_preannotators?: boolean | null;
             /** Card */
             card?: string | null;
         };
@@ -2340,6 +2346,11 @@ export interface components {
              * @enum {string}
              */
             visibility: "public" | "private";
+            /**
+             * Allow External Preannotators
+             * @default false
+             */
+            allow_external_preannotators: boolean;
             /** Downloads */
             downloads: number;
             /** Likes */
@@ -2415,6 +2426,11 @@ export interface components {
              * @enum {string}
              */
             visibility: "public" | "private";
+            /**
+             * Allow External Preannotators
+             * @default false
+             */
+            allow_external_preannotators: boolean;
             /** Downloads */
             downloads: number;
             /** Likes */

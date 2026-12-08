@@ -222,6 +222,10 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
   mood.dry_run(mood.task("classification", ["pos", "neg"]), ["a great film", "dull"])
   mood.dry_run(mood.task("cell_review", ["outlier"]), [{"price": 5, "qty": 500}])  # a row: {"column": value}
   ```
+- **Trust**: run it with a token of the **Preannotator only** scope (made in your tokens page): it can register your
+  preannotators, take their work and send their results, and read nothing else. The rows of a dataset go to a
+  preannotator that somebody else runs only when the dataset's owner allows it (off by default); a preannotator only
+  receives the rows of the runs launched for it, under a lease, and cannot send results for a lease it does not hold.
 - **Give it work**: `task.give("ada/mood", params={"margin": 0.2}, selection="sample", size=100, seed=7)` (selections:
   `unannotated`, the default, `all`, `sample`). The proposals appear in the annotation space like any other.
 - Working examples in [`examples/`](examples): `classify_text.py`, `find_entities.py`, `review_cells.py`. Images,

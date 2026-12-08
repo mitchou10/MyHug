@@ -20,12 +20,14 @@ from app.services.annotations import TABULAR, AnnotationService
 from app.services.dataset_access import EDITORS
 from app.services.dataset_versions import splits_of
 from app.services.errors import (
+    ExternalPreannotatorRefused,
     InvalidRun,
     LeaseNotFound,
     NotAllowed,
     PreannotatorLeft,
     PreannotatorOffline,
     RunInProgress,
+    RunLimitReached,
     RunNotRunning,
     ServiceError,
 )
@@ -135,6 +137,11 @@ class PreannotationQueue:
             raise InvalidRun(f"This preannotator does not read {dataset.modality}")
         if found.left_at is not None or not is_online(found):
             raise PreannotatorOffline
+        if found.owner != dataset.owner.lower() and not dataset.allow_external_preannotators:
+            raise ExternalPreannotatorRefused
+        since = _now() - timedelta(days=1)
+        if await self._proposals.runs_given_since(task.id, since) >= settings.PREANNOTATION_MAX_RUNS_PER_DAY:
+            raise RunLimitReached
         if await self._proposals.busy_run(task.id) is not None:
             raise RunInProgress
         resolved = resolve_params(found.params, params)
@@ -191,9 +198,9 @@ class PreannotationQueue:
         if found.left_at is not None:
             raise PreannotatorLeft
         await self._preannotators.touch(found)
-        size = min(limit or found.max_batch, found.max_batch)
+        size = min(limit or found.max_batch, found.max_batch, settings.PREANNOTATION_MAX_LEASE_ITEMS)
         for run in await self._proposals.runs_to_do(found.id):
-            claim = await self._lease(run, size)
+            claim = await self._lease(run, size, found.owner)
             if claim is not None:
                 await self._proposals.commit()
                 return claim
@@ -201,7 +208,7 @@ class PreannotationQueue:
         await self._proposals.commit()
         return None
 
-    async def _lease(self, run: PreannotationRun, size: int) -> Claim | None:
+    async def _lease(self, run: PreannotationRun, size: int, owner: str) -> Claim | None:
         launcher = Actor(user_id=run.started_by, username=run.started_by_username)
         try:
             task, dataset, role = await self._annotations.load(launcher, run.task_id)
@@ -209,6 +216,9 @@ class PreannotationQueue:
                 raise NotAllowed
         except ServiceError:
             run.status, run.error = FAILED, "The person who launched this run can no longer read the dataset"
+            return None
+        if owner != dataset.owner.lower() and not dataset.allow_external_preannotators:  # the owner changed its mind
+            run.status, run.error = FAILED, "The owner of the dataset no longer lets this preannotator read its rows"
             return None
         now = _now()
         await self._proposals.give_up_leases(run.id, now, settings.PREANNOTATION_MAX_TRIES)

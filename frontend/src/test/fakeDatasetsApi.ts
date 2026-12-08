@@ -165,7 +165,7 @@ const build = (seed: SeedDataset): StoredDataset => {
     schema: {},
     wire: {
       id: uuid(), owner: seed.owner, name: seed.name, description: seed.description ?? '', modality: seed.modality ?? 'text', language: 'fr', license: 'mit',
-      tags: seed.tags ?? [], visibility: seed.visibility ?? 'public', downloads: seed.downloads ?? 0, likes: seed.likes ?? 0, liked: false, version: 1, rows,
+      tags: seed.tags ?? [], visibility: seed.visibility ?? 'public', allow_external_preannotators: false, downloads: seed.downloads ?? 0, likes: seed.likes ?? 0, liked: false, version: 1, rows,
       size_bytes: 3 * 1024 ** 2, created_by: 'u-0', created_by_username: seed.owner, created_at: T, updated_at: T, card: '# Card', can_edit: false,
       processing: null, splits: Object.entries(splits).map(([name, r]) => ({ name, rows: r.length, files: 1 })), columns: columns.map((name) => ({ name, dtype: 'string' })),
     },
@@ -259,6 +259,11 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       // A dataset that is private and not yours does not exist, as far as you can tell.
       if (!s || !canSee(s)) return fail(404, 'This dataset does not exist')
       const rest = one[3] ?? ''
+      if (rest === '' && method === 'PATCH') {
+        if (!canEdit(s)) return fail(403, 'You cannot change this dataset')
+        Object.assign(s.wire, body())
+        return new Reply(200, view(s))
+      }
       if (rest === '') return new Reply(200, view(s))
       if (rest === '/rows') {
         const split = pick(s, params.get('split'))
@@ -372,6 +377,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         if (!canEdit(dataset)) return fail(403, 'You cannot do this')
         const data = body()
         const given = data.preannotator as string | undefined
+        if (given && given.split('/')[0] !== datasetOf(task).wire.owner && !datasetOf(task).wire.allow_external_preannotators) return fail(403, 'The rows of this dataset do not go to a preannotator run by somebody else: its owner may allow it in its settings')
         const run = api.addRun(task.wire.id, { model: given ? given.split('/')[1] : data.model, version: given ? (api.preannotators.find((p) => `${p.owner}/${p.name}` === given)?.version ?? '') : (data.version ?? ''), status: given ? 'queued' : 'running' })
         run.expected = data.expected ?? null
         if (given) {
