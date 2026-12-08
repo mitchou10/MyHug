@@ -931,6 +931,14 @@
     "images": {
       "more": "{{count}} images de plus",
       "none": "Aucune image dans ce jeu de données pour le moment."
+    },
+    "audios": {
+      "none": "Aucun son dans ce jeu de données pour le moment.",
+      "more": "{{count}} sons de plus"
+    },
+    "videos": {
+      "none": "Aucune vidéo dans ce jeu de données pour le moment.",
+      "more": "{{count}} vidéos de plus"
     }
   },
   "models": {

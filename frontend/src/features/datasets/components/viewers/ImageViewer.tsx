@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { useDatasetFiles } from '../../api/datasets'
-import { base } from '../../api/keys'
 import type { Dataset } from '../../mockData'
+import { Files, fileUrl } from './files'
 import { hue, seeded } from './seed'
 
 const SHOWN = 24
@@ -10,22 +9,22 @@ const SHOWN = 24
  *  here: they belong to a task, and the annotation space draws them on the image. */
 function ApiImages({ dataset: d }: { dataset: Dataset }) {
   const { t } = useTranslation()
-  const files = useDatasetFiles(d.owner, d.name)
-  if (files.isPending) return <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-video animate-pulse rounded-lg bg-muted" />)}</div>
-  const images = (files.data ?? []).filter((f) => f.content_type.startsWith('image/')).sort((a, b) => a.path.localeCompare(b.path))
-  if (!images.length) return <p className="rounded-lg border border-dashed py-10 text-center text-muted-foreground">{t('datasets.images.none')}</p>
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {images.slice(0, SHOWN).map((f) => (
-          <figure key={f.path} className="overflow-hidden rounded-lg border">
-            <img src={`${base(d.owner, d.name)}/files/${f.path.split('/').map(encodeURIComponent).join('/')}`} alt={f.path} loading="lazy" className="aspect-video w-full bg-muted object-cover" />
-            <figcaption className="truncate px-2 py-1.5 text-xs text-muted-foreground">{f.path}</figcaption>
-          </figure>
-        ))}
-      </div>
-      {images.length > SHOWN && <p className="text-center text-sm text-muted-foreground">{t('datasets.images.more', { count: images.length - SHOWN })}</p>}
-    </div>
+    <Files dataset={d} kind="image">
+      {(images) => (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {images.slice(0, SHOWN).map((f) => (
+              <figure key={f.path} className="overflow-hidden rounded-lg border">
+                <img src={fileUrl(d, f.path)} alt={f.path} loading="lazy" className="aspect-video w-full bg-muted object-cover" />
+                <figcaption className="truncate px-2 py-1.5 text-xs text-muted-foreground">{f.path}</figcaption>
+              </figure>
+            ))}
+          </div>
+          {images.length > SHOWN && <p className="text-center text-sm text-muted-foreground">{t('datasets.images.more', { count: images.length - SHOWN })}</p>}
+        </div>
+      )}
+    </Files>
   )
 }
 
