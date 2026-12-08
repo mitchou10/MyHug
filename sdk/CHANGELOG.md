@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.32.1...sdk-v0.33.0) (2026-12-08)
+
+
+### Features
+
+* show the version of the backend and of the frontend in the profile ([dd25b3f](https://github.com/mitchou10/MyHug/commit/dd25b3fcbabb22d27eb5a2d4e990ccbef6a6e414))
+
 ## [0.32.1](https://github.com/mitchou10/MyHug/compare/sdk-v0.32.0...sdk-v0.32.1) (2026-12-08)
 
 
