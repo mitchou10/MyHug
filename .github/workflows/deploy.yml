@@ -40,15 +40,19 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check the version
+        id: version
         env:
-          VERSION: ${{ inputs.VERSION }}
+          RAW_VERSION: ${{ inputs.VERSION }}
         run: |
-          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "not a version: $VERSION"; exit 1; }
+          # A pasted version often carries a space or a line break: drop them before checking.
+          VERSION=$(printf '%s' "$RAW_VERSION" | tr -d '[:space:]')
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "not a version: $RAW_VERSION" | cat -A; exit 1; }
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         with:
           # The files of the version that is deployed, not those of the branch.
-          ref: v${{ inputs.VERSION }}
+          ref: v${{ steps.version.outputs.value }}
           persist-credentials: false
 
       - name: Connect
@@ -90,5 +94,5 @@ jobs:
       - name: Deploy
         env:
           VPS_PATH: ${{ secrets.VPS_PATH }}
-          VERSION: ${{ inputs.VERSION }}
+          VERSION: ${{ steps.version.outputs.value }}
         run: ssh vps "cd '${VPS_PATH:-myhug}' && ./deploy.sh '$VERSION'"
