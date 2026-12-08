@@ -1714,7 +1714,10 @@ export interface components {
         };
         /** Body_put_avatar_api_me_avatar_put */
         Body_put_avatar_api_me_avatar_put: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /**

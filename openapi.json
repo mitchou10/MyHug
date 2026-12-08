@@ -6816,6 +6816,7 @@
               {
                 "items": {
                   "type": "string",
+                  "format": "binary",
                   "contentMediaType": "application/octet-stream"
                 },
                 "type": "array"
@@ -6869,6 +6870,7 @@
               {
                 "items": {
                   "type": "string",
+                  "format": "binary",
                   "contentMediaType": "application/octet-stream"
                 },
                 "type": "array"
@@ -6895,6 +6897,7 @@
               {
                 "items": {
                   "type": "string",
+                  "format": "binary",
                   "contentMediaType": "application/octet-stream"
                 },
                 "type": "array"
@@ -6949,6 +6952,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
