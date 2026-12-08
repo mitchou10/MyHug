@@ -5057,6 +5057,54 @@
         }
       }
     },
+    "/api/tasks/{task_id}/columns/proposals": {
+      "get": {
+        "tags": [
+          "annotation"
+        ],
+        "summary": "What models proposed for the columns, that I have not decided on yet",
+        "description": "Nothing counts until you describe the column yourself (`PUT` with the `proposal_id`) or reject it (`POST /api/proposals/{id}/reject`).",
+        "operationId": "proposals_api_tasks__task_id__columns_proposals_get",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProposalOut"
+                  },
+                  "title": "Response Proposals Api Tasks  Task Id  Columns Proposals Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/{task_id}/columns/summary": {
       "get": {
         "tags": [
@@ -7979,6 +8027,46 @@
         "title": "CellWarningOut",
         "description": "A corrected value that does not follow the formats of its column: kept as written, and told."
       },
+      "ClaimColumnOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "dtype": {
+            "type": "string",
+            "title": "Dtype",
+            "description": "What the files hold: string, int, float..."
+          },
+          "value_type": {
+            "type": "string",
+            "title": "Value Type",
+            "description": "What the dataset says its values are, if somebody said it"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "What the dataset says of the column, if somebody said it"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "A few different values, read from the first rows (never the whole table)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "dtype",
+          "value_type",
+          "description",
+          "values"
+        ],
+        "title": "ClaimColumnOut"
+      },
       "ClaimImageOut": {
         "properties": {
           "path": {
@@ -8115,6 +8203,17 @@
               }
             ],
             "description": "A task on images: the image of the row"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClaimColumnOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A task that describes the columns: the column at this place, and a few of its values"
           }
         },
         "type": "object",
@@ -8393,6 +8492,33 @@
             "maxLength": 1000,
             "title": "Description",
             "default": ""
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id",
+            "description": "This description is about that proposal of a model. The server compares the two, says whether you kept or corrected it, and records your decision (once)."
+          },
+          "decision_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3600000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Ms",
+            "description": "How long you took on the column"
           }
         },
         "additionalProperties": false,
@@ -8489,6 +8615,75 @@
           "dtype"
         ],
         "title": "ColumnOut"
+      },
+      "ColumnProposalIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "description": "The column: the one at the place of the row"
+          },
+          "role_label_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role Label Id"
+          },
+          "value_type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "date",
+              "number",
+              "identifier",
+              "amount"
+            ],
+            "title": "Value Type",
+            "default": "text"
+          },
+          "formats": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Formats"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Description",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ColumnProposalIn",
+        "description": "What a model says a column of the table is (`column_schema`): the same fields as a description of a column."
       },
       "ColumnSummaryOut": {
         "properties": {
@@ -13926,6 +14121,17 @@
             ],
             "title": "Keypoints",
             "description": "The points of the instances of an image (`image_keypoints`)"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColumnProposalIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What one column of the table is (`column_schema`: a row is a column, by its place)"
           }
         },
         "additionalProperties": false,

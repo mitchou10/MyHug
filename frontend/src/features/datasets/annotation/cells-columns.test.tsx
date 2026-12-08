@@ -152,3 +152,41 @@ it('does not let anyone describe a column when the task is closed', async () => 
   backend.router.navigate(`/datasets/bob/prices/annotate/${task.id}`)
   expect(await screen.findByRole('button', { name: 'Save price' })).toBeDisabled()
 })
+
+// ---- the proposals of a model for the columns
+
+it('starts a column from the proposal of a model, and says whether it was kept or corrected', async () => {
+  const user = userEvent.setup()
+  const backend = await open()
+  const task = describing(backend)
+  const run = backend.datasets.addRun(task.id, { model: 'acme/columns', version: '1' })
+  const target = task.labels[1].id
+  backend.datasets.addProposal(run.id, 'columns', 2, { column: { name: 'price', role_label_id: target, value_type: 'amount', formats: [], unit: 'EUR', description: 'Rent' } }, 0.8)
+  backend.datasets.addProposal(run.id, 'columns', 1, { column: { name: 'city', role_label_id: null, value_type: 'text', formats: [], unit: null, description: '' } }, 0.4)
+  backend.router.navigate(`/datasets/bob/prices/annotate/${task.id}`)
+  expect(await screen.findByRole('button', { name: 'Keep the proposal for price' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Unit', { selector: '#col-price-unit' })).toHaveValue('EUR')
+  expect(screen.getByLabelText('Value type', { selector: '#col-price-type' })).toHaveValue('amount')
+  expect(backend.datasets.tasks[0].columns.size).toBe(0) // a proposal is not a description
+  await user.click(screen.getByRole('button', { name: 'Keep the proposal for price' }))
+  await waitFor(() => expect(backend.datasets.tasks[0].columns.size).toBe(1))
+  await user.clear(screen.getByLabelText('Unit', { selector: '#col-city-unit' }))
+  await user.type(screen.getByLabelText('Unit', { selector: '#col-city-unit' }), 'km')
+  await user.click(screen.getByRole('button', { name: 'Save city' }))
+  await waitFor(() => expect(backend.datasets.tasks[0].columns.size).toBe(2))
+  expect(backend.datasets.tasks[0].decisions.map((d) => d.outcome).sort()).toEqual(['accepted', 'edited'])
+  expect(screen.queryByRole('button', { name: /Keep the proposal/ })).not.toBeInTheDocument()
+})
+
+it('rejects the proposal of a model for a column', async () => {
+  const user = userEvent.setup()
+  const backend = await open()
+  const task = describing(backend)
+  const run = backend.datasets.addRun(task.id, { model: 'acme/columns', version: '1' })
+  backend.datasets.addProposal(run.id, 'columns', 1, { column: { name: 'city', role_label_id: null, value_type: 'text', formats: [], unit: null, description: '' } }, 0.4)
+  backend.router.navigate(`/datasets/bob/prices/annotate/${task.id}`)
+  await user.click(await screen.findByRole('button', { name: 'Reject the proposal for city' }))
+  await waitFor(() => expect(backend.datasets.tasks[0].decisions.map((d) => d.outcome)).toEqual(['rejected']))
+  await waitFor(() => expect(screen.queryByRole('button', { name: /Keep the proposal/ })).not.toBeInTheDocument())
+  expect(backend.datasets.tasks[0].columns.size).toBe(0)
+})

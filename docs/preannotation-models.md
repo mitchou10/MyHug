@@ -19,7 +19,7 @@ tâche, **par quel modèle commencer**, ce qu'il demande, et comment en choisir 
 | `qa` | un LLM qui écrit les paires | un modèle de QA extractif | `LLM` |
 | `regression` | un XGBoost ou LightGBM appris sur les réponses déjà faites | un LLM | `task.value` |
 | `cell_review` | des règles et un détecteur d'anomalies | un LLM pour la correction | `LLM`, ou `task.cells` |
-| `column_schema` | un LLM qui lit les noms et des valeurs | — | pas encore (issue 173) |
+| `column_schema` | un LLM qui lit les noms et des valeurs | — | `LLM` n'y est pas encore ; `task.column(item, ...)` |
 | `image_classification` | CLIP ou SigLIP, zéro-shot | ViT ou ConvNeXt fin-tuné | `ZeroShot` |
 | `image_caption`, `image_vqa` | Florence-2 ou PaliGemma | BLIP-2, Qwen-VL, LLaVA | `task.describe`, `task.answers` |
 | `image_detection` | YOLO (classes du modèle) ou Grounding DINO (labels en prompts) | RT-DETR, OWL-ViT | `Detector`, `Grounding` |
@@ -28,8 +28,9 @@ tâche, **par quel modèle commencer**, ce qu'il demande, et comment en choisir 
 | `image_polyline` | aucun modèle général | un modèle de votre domaine (routes, voies) | `Segmenter`, `task.lines` |
 | son, vidéo, séries | pas encore de proposition (issue 174) | Whisper, pyannote, SAM 2 + ByteTrack, Chronos, MOMENT | — |
 
-Les tâches sans modèle ci-dessus ont une raison écrite : `image_polyline` n'a pas de modèle général, `column_schema` et
-les sons, vidéos et séries n'ont pas encore de contrat de proposition. Un préannotateur sur une tâche d'image ne peut
+Les tâches sans modèle ci-dessus ont une raison écrite : `image_polyline` n'a pas de modèle général, et les sons, vidéos
+et séries n'ont pas encore de contrat de proposition. Pour `column_schema`, le contrat existe (`task.column`, exemple
+`describe_columns.py`) mais l'adapter `LLM` ne l'écrit pas encore : la fonction de votre modèle fait le prompt. Un préannotateur sur une tâche d'image ne peut
 pas appeler de modèle pour un clic (pas encore : issue 171).
 
 ## Ce que chaque famille demande

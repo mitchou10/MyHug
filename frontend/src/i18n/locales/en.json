@@ -858,7 +858,10 @@
             "formats": "formats",
             "unit": "unit",
             "description": "description"
-          }
+          },
+          "suggested": "A model described this column",
+          "keepOf": "Keep the proposal for {{column}}",
+          "rejectOf": "Reject the proposal for {{column}}"
         }
       },
       "labelsHintOne": "At least 1 label, each with a different name.",

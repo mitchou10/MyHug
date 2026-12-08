@@ -11,7 +11,7 @@ from app.models import (
     Proposal,
     ProposalDecision,
 )
-from app.models.annotation import OPEN, SUBMITTED
+from app.models.annotation import OPEN, SUBMITTED, VALUE_TYPES
 from app.models.preannotation import DELETED, DONE, QUEUED, RUNNING, STOPPED
 from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
@@ -22,10 +22,13 @@ from app.services.annotations import (
     COLUMNAR,
     MAX_CAPTION,
     MAX_CAPTIONS,
+    MAX_FORMATS,
+    MAX_TEXT,
     AnnotationService,
     AnswerBody,
     AnswerView,
     CellInput,
+    ColumnInput,
     KeypointInput,
     ObjectInput,
     PairInput,
@@ -64,6 +67,7 @@ PROPOSABLE = (
     "image_segmentation",
     "image_polyline",
     "image_keypoints",
+    "column_schema",
 )
 MAX_BATCH = 2000
 MAX_PARAMS_BYTES = 10_000
@@ -157,6 +161,7 @@ def body_of(payload: dict[str, Any]) -> AnswerBody:
     cells = payload.get("cells")
     objects = payload.get("objects")
     keypoints = payload.get("keypoints")
+    column = payload.get("column")
     return AnswerBody(
         label_id=uuid.UUID(payload["label_id"]) if payload.get("label_id") else None,
         reason=payload.get("reason"),
@@ -186,6 +191,16 @@ def body_of(payload: dict[str, Any]) -> AnswerBody:
         ],
         labels=None if payload.get("labels") is None else [uuid.UUID(i) for i in payload["labels"]],
         captions=payload.get("captions"),
+        column=None
+        if column is None
+        else ColumnInput(
+            column["name"],
+            uuid.UUID(column["role_label_id"]) if column.get("role_label_id") else None,
+            column.get("value_type") or "text",
+            tuple(column.get("formats") or ()),
+            column.get("unit"),
+            column.get("description") or "",
+        ),
         objects=None
         if objects is None
         else [
@@ -210,6 +225,23 @@ def _band(row: BandCounts) -> BandStats:
         rejected=row.rejected,
         accept_rate=row.accepted / (row.decided or 1),
     )
+
+
+def _check_column(column: ColumnInput, labels: dict[uuid.UUID, AnnotationLabel], expected: str | None) -> None:
+    """What a description of a column must hold: the column that is at this place, a role of the task, a known type."""
+    if expected is None or column.name != expected:
+        raise InvalidRun("The column is not the one at this place of the table")
+    if column.role_label_id is not None and column.role_label_id not in labels:
+        raise InvalidRun("This role is not a label of the task")
+    if column.value_type not in VALUE_TYPES:
+        raise InvalidRun(f"The type of a value is one of: {', '.join(VALUE_TYPES)}")
+    formats = [" ".join(f.split()) for f in column.formats]
+    if len(formats) > MAX_FORMATS or any(not f or len(f) > MAX_TEXT for f in formats):
+        raise InvalidRun(f"A column has at most {MAX_FORMATS} formats, of {MAX_TEXT} characters at most")
+    if len(" ".join((column.unit or "").split())) > 50:
+        raise InvalidRun("A unit has at most 50 characters")
+    if len(column.description) > 1000:
+        raise InvalidRun("A description has at most 1000 characters")
 
 
 def _stats(row: ModelCounts, bands: list[BandCounts]) -> ModelStats:
@@ -384,6 +416,7 @@ class PreannotationService:
         if not items or len(items) > MAX_BATCH:
             raise InvalidRun(f"A batch has between 1 and {MAX_BATCH} proposals")
         sizes = await self._annotations.row_counts(task, dataset)
+        names = await self._annotations.column_names(dataset) if task.type in COLUMNAR else []
         labels = {label.id: label for label in await self._labels.labels(task.id)}
         rejected: list[tuple[int, str]] = []
         kept: dict[tuple[str, int], dict[str, Any]] = {}
@@ -394,7 +427,7 @@ class PreannotationService:
                     raise InvalidRun("The dataset has no such row")
                 if key in kept:
                     raise InvalidRun("This row is in the batch twice")
-                self._check(task, labels, item.body)
+                self._check(task, labels, item.body, names[item.row_index] if names else None)
             except InvalidRun as error:
                 rejected.append((place, str(error)))
                 continue
@@ -415,11 +448,11 @@ class PreannotationService:
         return BatchResult(len(todo) - replaced, replaced, len(decided), rejected)
 
     @staticmethod
-    def _check(task: AnnotationTask, labels: dict[uuid.UUID, AnnotationLabel], body: AnswerBody) -> None:
+    def _check(
+        task: AnnotationTask, labels: dict[uuid.UUID, AnnotationLabel], body: AnswerBody, column: str | None = None
+    ) -> None:
         """What a proposal must hold, by kind of task. The offsets and the text are checked when a person validates
         it (that is when the text of the row is read), but the labels and the shape are checked here."""
-        if task.type in COLUMNAR:
-            raise InvalidRun("This task has no rows")
         used = {
             "label_id": body.label_id is not None,
             "value": body.value is not None,
@@ -430,6 +463,7 @@ class PreannotationService:
             "captions": body.captions is not None,
             "objects": body.objects is not None,
             "keypoints": body.keypoints is not None,
+            "column": body.column is not None,
         }
         wanted = {
             "classification": "label_id",
@@ -445,6 +479,7 @@ class PreannotationService:
             "image_segmentation": "objects",
             "image_polyline": "objects",
             "image_keypoints": "keypoints",
+            "column_schema": "column",
         }[task.type]
         if [k for k, v in used.items() if v] != [wanted]:
             raise InvalidRun(f"A proposal for this task holds {wanted} and nothing else")
@@ -479,6 +514,8 @@ class PreannotationService:
                 AnnotationService._keypoints(body.keypoints, labels)  # noqa: SLF001
         except (InvalidTask, LabelNotFound) as error:
             raise InvalidRun(str(error)) from error
+        if body.column is not None:
+            _check_column(body.column, labels, column)
         if body.cells is not None and (not body.cells or any(c.issue_label_id not in labels for c in body.cells)):
             raise InvalidRun("Cells need issues of the task")
 
@@ -528,6 +565,11 @@ class PreannotationService:
     async def accept(self, actor: Actor, proposal_id: uuid.UUID, *, decision_ms: int | None = None) -> AnswerView:
         """ "This proposal is right": it becomes my answer, as it was, and the decision is recorded."""
         proposal, task, _ = await self._open(actor, proposal_id)
+        if task.type in COLUMNAR:
+            raise InvalidRun(
+                "A description of a column is kept by describing the column: PUT /api/tasks/{id}/columns/{name} with "
+                "its `proposal_id`"
+            )
         return await self._annotations.answer(
             actor,
             task.id,

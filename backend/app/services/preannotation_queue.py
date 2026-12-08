@@ -16,7 +16,7 @@ from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.preannotations import PreannotationRepository
 from app.services.actor import Actor
-from app.services.annotations import IMAGES, TABULAR, AnnotationService
+from app.services.annotations import COLUMNAR, IMAGES, TABULAR, AnnotationService, ColumnSample
 from app.services.dataset_access import EDITORS
 from app.services.errors import (
     ExternalPreannotatorRefused,
@@ -58,6 +58,8 @@ class ClaimedItem:
     values: list[Any] | None = None
     # A task on images: the image, as an address that opens it for a while.
     image: SignedImage | None = None
+    # A task that describes the columns: the column and a few of its values (never the whole table).
+    column: ColumnSample | None = None
 
 
 @dataclass(frozen=True)
@@ -266,6 +268,8 @@ class PreannotationQueue:
         read in one go. A row that cannot be read failed."""
         if task.type in IMAGES:
             return await self._read_images(task, dataset, picked)
+        if task.type in COLUMNAR:
+            return await self._read_columns(launcher, dataset, picked)
         by_split: dict[str, list[PreannotationItem]] = {}
         for item in sorted(picked, key=lambda i: (i.split, i.row_index)):
             by_split.setdefault(item.split, []).append(item)
@@ -293,6 +297,26 @@ class PreannotationQueue:
                         out.append(ClaimedItem(split, item.row_index, text=str(row[column] or "")))
                 missing = group[len(rows) :]
                 await self._proposals.finish_items([i.id for i in missing], failed=True, error="The row is gone")
+        return out
+
+    async def _read_columns(self, launcher: Actor, dataset: Any, picked: list[PreannotationItem]) -> list[ClaimedItem]:
+        """The columns of the batch, each with a few of its values, read as the person who launched the run may read
+        them. A column that is no longer there failed."""
+        try:
+            found = await self._annotations.column_samples(launcher, dataset, [i.row_index for i in picked])
+        except ServiceError as error:
+            await self._proposals.finish_items([i.id for i in picked], failed=True, error=str(error)[:MAX_ERROR])
+            return []
+        names = await self._annotations.column_names(dataset)
+        by_name = {c.name: c for c in found}
+        out: list[ClaimedItem] = []
+        for item in picked:
+            place = item.row_index
+            column = by_name.get(names[place]) if 0 <= place < len(names) else None
+            if column is None:
+                await self._proposals.finish_items([item.id], failed=True, error="The column is gone")
+                continue
+            out.append(ClaimedItem(item.split, item.row_index, column=column))
         return out
 
     async def _read_images(

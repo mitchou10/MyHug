@@ -330,6 +330,19 @@ class CellIn(BaseModel):
     reason: str | None = Field(None, max_length=2000)
 
 
+class ColumnProposalIn(BaseModel):
+    """What a model says a column of the table is (`column_schema`): the same fields as a description of a column."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=255, description="The column: the one at the place of the row")
+    role_label_id: uuid.UUID | None = None
+    value_type: Literal["text", "date", "number", "identifier", "amount"] = "text"
+    formats: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=20)
+    unit: str | None = Field(None, max_length=50)
+    description: str = Field("", max_length=1000)
+
+
 class AnswerIn(BaseModel):
     """What a person says about a row. Which fields are used depends on the task: `label_id` for a classification,
     `spans` for an extraction, `pairs` for questions and answers. The server copies the passages from the text of the
@@ -402,6 +415,9 @@ class ProposalPayload(BaseModel):
     keypoints: list[KeypointIn] | None = Field(
         None, max_length=10000, description="The points of the instances of an image (`image_keypoints`)"
     )
+    column: ColumnProposalIn | None = Field(
+        None, description="What one column of the table is (`column_schema`: a row is a column, by its place)"
+    )
 
     @classmethod
     def of(cls, payload: dict[str, Any]) -> "ProposalPayload":
@@ -431,6 +447,7 @@ class ProposalPayload(BaseModel):
             captions=payload.get("captions"),
             objects=payload.get("objects"),
             keypoints=payload.get("keypoints"),
+            column=payload.get("column"),
         )
 
 

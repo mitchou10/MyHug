@@ -32,6 +32,16 @@ def payload_of(body: Any) -> dict[str, Any]:
             {"instance": k.instance, "label_id": str(k.label_id), "x": k.x, "y": k.y, "occluded": k.occluded}
             for k in body.keypoints
         ]
+    if body.column is not None:
+        c = body.column
+        out["column"] = {
+            "name": c.name,
+            "role_label_id": str(c.role_label_id) if c.role_label_id else None,
+            "value_type": c.value_type,
+            "formats": list(c.formats),
+            "unit": c.unit,
+            "description": c.description,
+        }
     if body.reason:
         out["reason"] = body.reason
     if body.value is not None:
@@ -87,6 +97,23 @@ def _keypoint(item: dict[str, Any]) -> tuple[int, str, float, float, bool]:
     return item["instance"], item["label_id"], round(item["x"], 6), round(item["y"], 6), bool(item.get("occluded"))
 
 
+COLUMN_FIELDS = ("role_label_id", "value_type", "formats", "unit", "description")
+
+
+def _column(item: dict[str, Any] | None) -> tuple[Any, ...] | None:
+    """What a description of a column says, to compare: the formats in any order, the texts without their margins."""
+    if not item:
+        return None
+    return (
+        item["name"],
+        item.get("role_label_id"),
+        item.get("value_type") or "text",
+        tuple(sorted(" ".join(f.split()) for f in item.get("formats") or [])),
+        " ".join((item.get("unit") or "").split()),
+        " ".join((item.get("description") or "").split()),
+    )
+
+
 def canonical(payload: dict[str, Any]) -> dict[str, Any]:
     """What counts when two payloads are compared: a reason is a comment, not a correction."""
     return {
@@ -99,6 +126,7 @@ def canonical(payload: dict[str, Any]) -> dict[str, Any]:
         "cells": sorted(_cell(c) for c in payload.get("cells") or []),
         "objects": sorted(_object(o) for o in payload.get("objects") or []),
         "keypoints": sorted(_keypoint(k) for k in payload.get("keypoints") or []),
+        "column": _column(payload.get("column")),
     }
 
 
@@ -279,6 +307,14 @@ def _keypoints_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]
     return 1 - kept / len(keys)
 
 
+def _column_effort(proposed: dict[str, Any] | None, given: dict[str, Any] | None) -> float:
+    """The part of the fields of a column (role, type, formats, unit, description) that differ."""
+    before, after = _column(proposed), _column(given)
+    if before is None or after is None or before[0] != after[0]:
+        return 1.0
+    return sum(1 for a, b in zip(before[1:], after[1:], strict=True) if a != b) / len(COLUMN_FIELDS)
+
+
 def _cells_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]]) -> float:
     """The part of the flagged cells that differ (a column flagged by one side only, or flagged otherwise)."""
     before, after = {c["column"]: _cell(c) for c in proposed}, {c["column"]: _cell(c) for c in given}
@@ -311,6 +347,8 @@ def effort(
         )
     elif task_type == "image_keypoints":
         score = _keypoints_effort(proposal.get("keypoints") or [], answer.get("keypoints") or [])
+    elif task_type == "column_schema":
+        score = _column_effort(proposal.get("column"), answer.get("column"))
     elif task_type == "image_caption":
         score = _captions_effort(proposal.get("captions") or [], answer.get("captions") or [])
     elif task_type == "image_classification" and (proposal.get("labels") or answer.get("labels")):

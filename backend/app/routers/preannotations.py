@@ -16,7 +16,7 @@ from app.schemas.preannotation import (
     RunPatch,
     StatsOut,
 )
-from app.services.annotations import AnswerBody
+from app.services.annotations import AnswerBody, ColumnInput
 
 router = APIRouter(tags=["preannotation"])
 
@@ -34,6 +34,16 @@ def proposal_body(data) -> AnswerBody:  # noqa: ANN001
         captions=p.captions,
         objects=AnswerOut.object_inputs(p.objects),
         keypoints=AnswerOut.keypoint_inputs(p.keypoints),
+        column=None
+        if p.column is None
+        else ColumnInput(
+            p.column.name,
+            p.column.role_label_id,
+            p.column.value_type,
+            tuple(p.column.formats),
+            p.column.unit,
+            p.column.description,
+        ),
     )
 
 

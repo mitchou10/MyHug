@@ -1,5 +1,5 @@
-import { ArrowLeft, Check } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, Check, Sparkles, X } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Container } from '@/components/Container'
@@ -9,25 +9,31 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { useApplyColumn, useColumnSummary, useDeleteColumn, useMyColumns, usePutColumn, useSchema } from './api/columns'
+import { useApplyColumn, useColumnSuggestions, useColumnSummary, useDeleteColumn, useMyColumns, usePutColumn, useRejectSuggestion, useSchema } from './api/columns'
 import { useProgress } from './api/tasks'
-import type { ApiColumnDescription, ApiColumnSummary, ApiSchemaColumn, ApiTask } from './api/types'
+import type { ApiColumnDescription, ApiColumnSuggestion, ApiColumnSummary, ApiSchemaColumn, ApiTask } from './api/types'
 import { VALUE_TYPES, type ValueType } from './format'
 import { StringListInput } from './StringListInput'
 
 /** What I say of one column. Made again when my saved description changes, so it starts from it without an effect. */
-function ColumnForm({ task, column, mine }: { task: ApiTask; column: ApiSchemaColumn; mine: ApiColumnDescription | undefined }) {
+function ColumnForm({ task, column, mine, suggestion }: { task: ApiTask; column: ApiSchemaColumn; mine: ApiColumnDescription | undefined; suggestion: ApiColumnSuggestion | undefined }) {
   const { t } = useTranslation()
   const put = usePutColumn(task.id)
   const remove = useDeleteColumn(task.id)
-  const [role, setRole] = useState(mine?.roleLabelId ?? '')
-  const [valueType, setValueType] = useState<ValueType>(mine?.valueType ?? column.valueType)
-  const [formats, setFormats] = useState(mine?.formats ?? column.formats)
-  const [unit, setUnit] = useState(mine?.unit ?? column.unit ?? '')
-  const [description, setDescription] = useState(mine?.description ?? column.description)
+  const reject = useRejectSuggestion(task.id)
+  const shown = useRef(Date.now())
+  // A proposal of a model is where the form starts, until I describe the column.
+  const start = mine ?? suggestion
+  const [role, setRole] = useState(start?.roleLabelId ?? '')
+  const [valueType, setValueType] = useState<ValueType>(start?.valueType ?? column.valueType)
+  const [formats, setFormats] = useState(start?.formats ?? column.formats)
+  const [unit, setUnit] = useState(start?.unit ?? column.unit ?? '')
+  const [description, setDescription] = useState(start?.description ?? column.description)
   const open = task.canAnnotate && task.status === 'open'
-  const busy = put.isPending || remove.isPending
+  const busy = put.isPending || remove.isPending || reject.isPending
   const id = `col-${column.name}`
+  const proposed = mine ? undefined : suggestion
+  const save = () => put.mutate({ column: column.name, roleLabelId: role || null, valueType, formats, unit: unit.trim() || null, description: description.trim(), proposalId: proposed?.id, decisionMs: proposed ? Date.now() - shown.current : undefined })
 
   return (
     <li className="space-y-3 rounded-xl border p-4">
@@ -37,6 +43,20 @@ function ColumnForm({ task, column, mine }: { task: ApiTask; column: ApiSchemaCo
         {column.role && <Badge variant="secondary">{column.role}</Badge>}
         {mine && <Badge><Check className="size-3" />{t('datasets.annotation.api.columns.described')}</Badge>}
       </div>
+      {proposed && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+          <Sparkles className="size-4 shrink-0 text-amber-600" />
+          <div className="min-w-0 flex-1">
+            <span className="font-medium">{t('datasets.annotation.api.columns.suggested')}</span>
+            {proposed.confidence !== null && <Badge variant="outline" className="ml-2">{t('datasets.annotation.pre.confidence', { n: Math.round(proposed.confidence * 100) })}</Badge>}
+            <p className="text-xs text-muted-foreground">{t('datasets.annotation.pre.hint')}</p>
+          </div>
+          <div className="flex gap-1.5">
+            <Button size="sm" variant="outline" disabled={!open || busy} aria-label={t('datasets.annotation.api.columns.rejectOf', { column: column.name })} onClick={() => reject.mutate({ id: proposed.id, decisionMs: Date.now() - shown.current })}><X />{t('datasets.annotation.pre.reject')}</Button>
+            <Button size="sm" disabled={!open || busy} aria-label={t('datasets.annotation.api.columns.keepOf', { column: column.name })} onClick={save}><Check />{t('datasets.annotation.pre.accept')}</Button>
+          </div>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1.5">
           <label htmlFor={`${id}-role`} className="text-sm font-medium">{t('datasets.annotation.api.columns.role')}</label>
@@ -64,11 +84,11 @@ function ColumnForm({ task, column, mine }: { task: ApiTask; column: ApiSchemaCo
         <label htmlFor={`${id}-desc`} className="text-sm font-medium">{t('datasets.annotation.labelDescription')}</label>
         <Textarea id={`${id}-desc`} rows={2} disabled={!open} value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
-      <ErrorNotice error={put.error ?? remove.error} />
+      <ErrorNotice error={put.error ?? remove.error ?? reject.error} />
       <div className="flex justify-end gap-2">
         {mine && open && <Button variant="ghost" disabled={busy} onClick={() => remove.mutate(column.name)}>{t('datasets.annotation.api.columns.remove')}</Button>}
         <Button disabled={!open || busy} aria-label={t('datasets.annotation.api.columns.saveOf', { column: column.name })}
-          onClick={() => put.mutate({ column: column.name, roleLabelId: role || null, valueType, formats, unit: unit.trim() || null, description: description.trim() })}>{t('datasets.annotation.save')}</Button>
+          onClick={save}>{t('datasets.annotation.save')}</Button>
       </div>
     </li>
   )
@@ -119,6 +139,8 @@ export function ColumnsWorkspace({ owner, name, task }: { owner: string; name: s
   const mine = useMyColumns(task.id)
   const progress = useProgress(task.id)
   const summary = useColumnSummary(task.id, task.canEdit)
+  const suggestions = useColumnSuggestions(task.id, task.canAnnotate)
+  const suggested = new Map((suggestions.data ?? []).map((s) => [s.column, s]))
   const described = new Map((mine.data ?? []).map((c) => [c.column, c]))
 
   return (
@@ -137,7 +159,7 @@ export function ColumnsWorkspace({ owner, name, task }: { owner: string; name: s
       {(schema.isPending || mine.isPending) && <Skeleton className="mt-4 h-64 rounded-xl" />}
       {schema.data && mine.data && (
         <ul className="mt-4 space-y-3" aria-label={t('datasets.annotation.api.columns.list')}>
-          {schema.data.columns.map((c) => <ColumnForm key={`${c.name}:${described.get(c.name)?.updatedAt ?? ''}:${c.role ?? ''}:${c.valueType}`} task={task} column={c} mine={described.get(c.name)} />)}
+          {schema.data.columns.map((c) => <ColumnForm key={`${c.name}:${described.get(c.name)?.updatedAt ?? ''}:${c.role ?? ''}:${c.valueType}:${suggested.get(c.name)?.id ?? ''}`} task={task} column={c} mine={described.get(c.name)} suggestion={suggested.get(c.name)} />)}
         </ul>
       )}
 

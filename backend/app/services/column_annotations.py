@@ -1,12 +1,21 @@
 import uuid
 from dataclasses import dataclass, field
 
-from app.models import ColumnAnnotation, DatasetColumn
+from app.models import ColumnAnnotation, DatasetColumn, Proposal
 from app.models.annotation import OPEN, VALUE_TYPES
 from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
+from app.services import proposal_diff
 from app.services.actor import Actor
-from app.services.annotations import ANNOTATORS, MAX_FORMATS, MAX_TEXT, AnnotationService
+from app.services.annotations import (
+    ANNOTATORS,
+    COLUMN_SPLIT,
+    MAX_FORMATS,
+    MAX_TEXT,
+    AnnotationService,
+    AnswerBody,
+    ColumnInput,
+)
 from app.services.dataset_access import EDITORS
 from app.services.errors import InvalidTask, LabelNotFound, NotAllowed, TaskClosed, VersionNotFound
 
@@ -64,14 +73,37 @@ class ColumnAnnotationService:
         task, _, _ = await self._load(actor, task_id)
         return await self._annotations.column_annotations(task.id, annotator=actor.user_id)
 
-    async def put(self, actor: Actor, task_id: uuid.UUID, column: str, body: ColumnBody) -> ColumnAnnotation:
-        """My description of a column: made, or replaced (sending the same thing twice changes nothing)."""
+    async def suggestions(self, actor: Actor, task_id: uuid.UUID) -> list[Proposal]:
+        """What models proposed for the columns, for the people who can describe them and have not decided yet."""
+        task, dataset, role = await self._load(actor, task_id)
+        if role not in ANNOTATORS:
+            raise NotAllowed
+        names = list(await self._columns(dataset.id))
+        found = await self._tasks.active_proposals(actor, task, COLUMN_SPLIT, list(range(len(names))))
+        mine = {c.column_name for c in await self._annotations.column_annotations(task.id, annotator=actor.user_id)}
+        return [p for i, p in sorted(found.items()) if names[i] not in mine]
+
+    async def put(
+        self,
+        actor: Actor,
+        task_id: uuid.UUID,
+        column: str,
+        body: ColumnBody,
+        *,
+        proposal_id: uuid.UUID | None = None,
+        decision_ms: int | None = None,
+    ) -> ColumnAnnotation:
+        """My description of a column: made, or replaced (sending the same thing twice changes nothing).
+
+        `proposal_id` says "this is about that proposal of a model": the server compares the two, and records whether
+        the proposal was kept or corrected (once)."""
         task, dataset, role = await self._load(actor, task_id)
         if role not in ANNOTATORS:
             raise NotAllowed
         if task.status != OPEN:
             raise TaskClosed
-        if column not in await self._columns(dataset.id):
+        names = list(await self._columns(dataset.id))
+        if column not in names:
             raise InvalidTask(f"The dataset has no column {column!r}")
         labels = {label.id: label for label in await self._annotations.labels(task.id)}
         if body.role_label_id is not None and body.role_label_id not in labels:
@@ -84,6 +116,17 @@ class ColumnAnnotationService:
         unit = " ".join((body.unit or "").split()) or None
         if unit and len(unit) > 50:
             raise InvalidTask("A unit has at most 50 characters")
+        proposal = None
+        given: dict = {}
+        if proposal_id is not None:
+            proposal = await self._tasks.proposal_for(actor, task, COLUMN_SPLIT, names.index(column), proposal_id)
+            given = proposal_diff.payload_of(
+                AnswerBody(
+                    column=ColumnInput(
+                        column, body.role_label_id, body.value_type, tuple(formats), unit, body.description
+                    )
+                )
+            )
         saved = await self._annotations.put_column(
             {
                 "task_id": task.id,
@@ -97,6 +140,8 @@ class ColumnAnnotationService:
                 "description": body.description.strip(),
             }
         )
+        if proposal is not None:
+            await self._tasks.record_decision(actor, task, dataset, proposal, given, decision_ms)
         await self._annotations.commit()
         return saved
 

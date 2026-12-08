@@ -1,6 +1,6 @@
 import type { ValueType } from '../format'
 import type { Scale } from '../store'
-import type { ApiAnswer, ApiModelStats, ApiProposal, ApiRun, ApiStats, ApiPreannotator, ApiFailedItem, AnswerOrigin, ApiColumnDescription, ApiColumnSummary, ApiLabel, ApiSchema, ApiSchemaColumn, ApiProgress, ApiRows, ApiMedia, ApiSeries, ApiTask, AnswerStatus } from './types'
+import type { ApiColumnSuggestion, ApiAnswer, ApiModelStats, ApiProposal, ApiRun, ApiStats, ApiPreannotator, ApiFailedItem, AnswerOrigin, ApiColumnDescription, ApiColumnSummary, ApiLabel, ApiSchema, ApiSchemaColumn, ApiProgress, ApiRows, ApiMedia, ApiSeries, ApiTask, AnswerStatus } from './types'
 import type { WireAnswer, WireProposal, WireRun, WireStats, WirePreannotator, WireFailedItem, WireColumnDescription, WireColumnSummary, WireLabel, WireProgress, WireRows, WireSchema, WireSchemaColumn, WireTask } from './wire'
 
 export const toLabel = (wire: WireLabel): ApiLabel => ({
@@ -146,4 +146,9 @@ export const toColumnDescription = (c: WireColumnDescription): ApiColumnDescript
   column: c.column, annotator: c.annotator, annotatorUsername: c.annotator_username, roleLabelId: c.role_label_id, valueType: c.value_type as ValueType, formats: c.formats, unit: c.unit, description: c.description, updatedAt: c.updated_at,
 })
 
+/** A proposal for a column, as the form of the column starts from it. */
+export const toColumnSuggestion = (wire: WireProposal): ApiColumnSuggestion => {
+  const c = wire.payload.column
+  return { id: wire.id, runId: wire.run_id, confidence: wire.confidence, column: c?.name ?? '', roleLabelId: c?.role_label_id ?? null, valueType: (c?.value_type ?? 'text') as ApiColumnSuggestion['valueType'], formats: c?.formats ?? [], unit: c?.unit ?? null, description: c?.description ?? '' }
+}
 export const toColumnSummary = (s: WireColumnSummary): ApiColumnSummary => ({ column: toSchemaColumn(s.column), proposals: s.proposals.map(toColumnDescription), disagreements: s.disagreements })

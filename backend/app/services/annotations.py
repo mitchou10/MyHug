@@ -119,6 +119,11 @@ MAX_OBJECTS = 500
 MAX_POINTS = 500
 MAX_POINTS_LIMIT = 5000
 MAX_INSTANCES = 100
+# A task that describes the columns has one "row" for each column, in a split of its own: the position of the column.
+COLUMN_SPLIT = "columns"
+COLUMN_SAMPLE_ROWS = 200  # the rows read to show some values of each column
+COLUMN_SAMPLE_VALUES = 20  # the values of a column given to a preannotator
+COLUMN_SAMPLE_CHARS = 200
 # How a review by confidence is ordered: the least sure first, or the most sure first.
 REVIEW_ORDERS = ("confidence_asc", "confidence_desc")
 # The tasks on a table: they read the whole row, not one column of text.
@@ -133,7 +138,7 @@ ANNOTATORS = (*EDITORS, ANNOTATOR)
 
 def modality_of(task_type: str) -> str:
     """The kind of data a task reads, as the statistics of the models tell it."""
-    return "image" if task_type in IMAGES else "table" if task_type in TABULAR else "text"
+    return "image" if task_type in IMAGES else "table" if task_type in (*TABULAR, *COLUMNAR) else "text"
 
 
 MAX_LABELS = 200
@@ -245,6 +250,29 @@ class KeypointInput:
 
 
 @dataclass(frozen=True)
+class ColumnInput:
+    """What a model says a column of the table is (a proposal for a task that describes the columns)."""
+
+    name: str
+    role_label_id: uuid.UUID | None = None
+    value_type: str = "text"
+    formats: tuple[str, ...] = ()
+    unit: str | None = None
+    description: str = ""
+
+
+@dataclass(frozen=True)
+class ColumnSample:
+    """A column of the table and a few of its values: what a preannotator reads to describe it."""
+
+    name: str
+    dtype: str
+    value_type: str
+    description: str
+    values: list[str]
+
+
+@dataclass(frozen=True)
 class CellInput:
     """A cell of a row that is flagged: which column, what is wrong, and what it should be."""
 
@@ -276,6 +304,8 @@ class AnswerBody:
     regions: list[RegionInput] | None = None
     # Objects followed through a video (tracking).
     tracks: list[TrackInput] | None = None
+    # A task that describes the columns: what a model says one column is.
+    column: ColumnInput | None = None
 
 
 @dataclass(frozen=True)
@@ -1004,8 +1034,42 @@ class AnnotationService:
         if task.type in ELEMENTS:
             _, found = await self._files(task, dataset)
             return {split: len(files) for split, files in found.items()}
+        if task.type in COLUMNAR:
+            version = await self._versions.latest(dataset.id)
+            return {COLUMN_SPLIT: len(await self._versions.columns(version.id))} if version else {}
         version = await self._versions.latest(dataset.id)
         return {s.name: s.rows for s in splits_of(await self._versions.files(version.id))} if version else {}
+
+    async def column_names(self, dataset: Dataset) -> list[str]:
+        """The names of the columns of the latest version, in order: the place of a column is its row."""
+        version = await self._versions.latest(dataset.id)
+        return [c.name for c in await self._versions.columns(version.id)] if version else []
+
+    async def column_samples(self, actor: Actor, dataset: Dataset, picked: list[int]) -> list[ColumnSample]:
+        """The columns at these places, each with a few of its different values, read from the first rows as the actor
+        may read them. A preannotator is given these, never the whole table."""
+        version = await self._versions.latest(dataset.id)
+        if version is None:
+            return []
+        columns = await self._versions.columns(version.id)
+        page = await self._read(actor, dataset, None, 0, COLUMN_SAMPLE_ROWS)
+        where = {c.name: i for i, c in enumerate(page.columns)}
+        out: list[ColumnSample] = []
+        for place in picked:
+            if not 0 <= place < len(columns):
+                continue
+            column = columns[place]
+            values: list[str] = []
+            index = where.get(column.name)
+            for row in page.rows if index is not None else []:
+                cell = row[index]
+                if cell is None or (text := str(cell).strip()) == "" or text[:COLUMN_SAMPLE_CHARS] in values:
+                    continue
+                values.append(text[:COLUMN_SAMPLE_CHARS])
+                if len(values) >= COLUMN_SAMPLE_VALUES:
+                    break
+            out.append(ColumnSample(column.name, column.dtype, column.value_type, column.description, values))
+        return out
 
     async def signed_images(
         self, task: AnnotationTask, dataset: Dataset, split: str, offset: int, limit: int, expires_in: int
@@ -1542,6 +1606,30 @@ class AnnotationService:
         if len(kept) > MAX_CAPTIONS or any(len(c) > MAX_CAPTION for c in kept):
             raise InvalidTask(f"An image has at most {MAX_CAPTIONS} descriptions of {MAX_CAPTION} characters")
         return [AnnotationCaption(position=n, text=c) for n, c in enumerate(kept)]
+
+    async def active_proposals(
+        self, actor: Actor, task: AnnotationTask, split: str, rows: list[int]
+    ) -> dict[int, Proposal]:
+        """The proposals of models to show to this person in these rows (for the services next to this one)."""
+        return await self._proposals.active_for(task.id, actor.user_id, split, rows)
+
+    async def proposal_for(
+        self, actor: Actor, task: AnnotationTask, split: str, row_index: int, proposal_id: uuid.UUID | None
+    ) -> Proposal | None:
+        """The proposal an answer is about (for the services next to this one): see `answer`."""
+        return await self._linked(actor, task, split, row_index, proposal_id)
+
+    async def record_decision(
+        self,
+        actor: Actor,
+        task: AnnotationTask,
+        dataset: Dataset,
+        proposal: Proposal,
+        given: dict[str, Any],
+        decision_ms: int | None,
+    ) -> None:
+        """Makes the decision of a person on a proposal from what they said (for the services next to this one)."""
+        await self._decide(actor, task, dataset, proposal, given, decision_ms)
 
     async def _linked(
         self, actor: Actor, task: AnnotationTask, split: str, row_index: int, proposal_id: uuid.UUID | None

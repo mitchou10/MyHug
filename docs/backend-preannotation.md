@@ -573,6 +573,37 @@ passe encore par une personne.
   propositions, retenu par tâche dans le navigateur (`localStorage`). Le dialogue de pré-annotation montre les tranches.
 - **Pas ici** : accepter en bloc au-dessus d'un seuil (voir les questions ouvertes), calibrer la confiance d'un modèle.
 
+## 12duodecies. La description des colonnes (issue 173, épopée 125)
+
+Sixième morceau, première partie : `column_schema`. Cette tâche n'a pas de lignes à répondre : une personne décrit chaque
+colonne (rôle, type, formats, unité, sens). Un préannotateur peut proposer ces descriptions.
+
+- **Une colonne est une « ligne »** d'un split à part, `columns`, et son numéro est sa **place** dans la dernière
+  version du jeu de données. Les propositions, la file, les baux, les décisions et les statistiques sont donc celles des
+  autres tâches. Une proposition porte `column = {name, role_label_id, value_type, formats, unit, description}` ;
+  elle est refusée (pour sa ligne seulement) si `name` n'est pas la colonne à cette place, si le rôle n'est pas un label de
+  la tâche, ou si le type, les formats, l'unité ou le texte sortent des limites d'une description.
+- **`claim`** donne à chaque élément un objet `column` : `name`, `dtype`, `value_type`, `description` (ce que le jeu de
+  données dit déjà) et `values`, au plus 20 valeurs différentes (200 caractères chacune) lues dans les 200 premières lignes
+  **comme la personne qui a lancé le traitement peut les lire**. Le préannotateur ne reçoit jamais le tableau. Les règles de
+  confidentialité sont celles des lignes (un préannotateur d'une autre personne ne lit les valeurs que si le propriétaire
+  l'autorise).
+- **Sélection** : `unannotated` donne toutes les colonnes (une description n'est pas une réponse de ligne : la file ne
+  saute pas les colonnes déjà décrites).
+- **Les décisions** : `PUT /api/tasks/{id}/columns/{colonne}` accepte `proposal_id` (et `decision_ms`) ; le serveur
+  compare la description à la proposition et enregistre la décision, une fois : « gardée » si rien ne diffère, sinon
+  « corrigée », avec un effort égal à la part des cinq champs (rôle, type, formats, unité, texte) qui diffèrent. Le rejet
+  est `POST /api/proposals/{id}/reject`. `POST /api/proposals/{id}/accept` est refusé (422) pour ces tâches : on garde une
+  proposition en décrivant la colonne. Les statistiques comptent comme pour les autres tâches (modalité `table`).
+- **`GET /api/tasks/{id}/columns/proposals`** : ce que les modèles ont proposé et que je n'ai pas décidé (une colonne que
+  j'ai déjà décrite n'y est plus).
+- **L'écran** (`ColumnsWorkspace`) : une colonne qui a une proposition démarre dessus, avec « valider tel quel » et
+  « rejeter » ; enregistrer avec des changements corrige.
+- **Le SDK** : `item.column` (`Column`), `task.column(item, type=..., role=..., formats=..., unit=..., description=...)`,
+  `dry_run` sur des `Column(...)`, l'exemple `sdk/examples/describe_columns.py`.
+- **Appliquer au schéma** reste le geste d'une personne qui édite le jeu de données (`/apply`) : une proposition de
+  modèle ne change jamais le schéma de référence.
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le
