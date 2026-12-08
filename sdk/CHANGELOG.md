@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.22.0...sdk-v0.23.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** privacy, limits and trust of a preannotator ([3ececb3](https://github.com/mitchou10/MyHug/commit/3ececb3169b784ace038984578af5415e0da9655))
+
 ## [0.22.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.21.0...sdk-v0.22.0) (2026-12-08)
 
 
