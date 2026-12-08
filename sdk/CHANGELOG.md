@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.16.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.15.0...sdk-v0.16.0) (2026-12-08)
+
+
+### Features
+
+* **annotation:** regions and tracks on sounds, videos and series ([4c7ad10](https://github.com/mitchou10/MyHug/commit/4c7ad1041aac21353869e5b109d53b969a828f21)), closes [#94](https://github.com/mitchou10/MyHug/issues/94)
+
+
+### Dependencies
+
+* bump the python group in /sdk with 3 updates ([6f0a9e3](https://github.com/mitchou10/MyHug/commit/6f0a9e39040477abac11c889b134b3446220afe0))
+* regenerate the SDK models for the new FastAPI ([9e7c268](https://github.com/mitchou10/MyHug/commit/9e7c2686faad05714e88ecbec244066578c9d4e0))
+
 ## [0.15.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.14.0...sdk-v0.15.0) (2026-12-07)
 
 

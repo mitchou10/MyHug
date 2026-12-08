@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.30.0](https://github.com/mitchou10/MyHug/compare/backend-v0.29.0...backend-v0.30.0) (2026-12-08)
+
+
+### Features
+
+* **annotation:** regions and tracks on sounds, videos and series ([4c7ad10](https://github.com/mitchou10/MyHug/commit/4c7ad1041aac21353869e5b109d53b969a828f21)), closes [#94](https://github.com/mitchou10/MyHug/issues/94)
+
+
+### Dependencies
+
+* bump the python group in /backend with 5 updates ([56d3c02](https://github.com/mitchou10/MyHug/commit/56d3c02852dce44195d051d0ea4f58f007f26455))
+
 ## [0.29.0](https://github.com/mitchou10/MyHug/compare/backend-v0.28.0...backend-v0.29.0) (2026-12-07)
 
 

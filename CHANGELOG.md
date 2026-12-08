@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.41.0](https://github.com/mitchou10/MyHug/compare/v0.40.0...v0.41.0) (2026-12-08)
+
+
+### Features
+
+* **annotation:** regions and tracks on sounds, videos and series ([4c7ad10](https://github.com/mitchou10/MyHug/commit/4c7ad1041aac21353869e5b109d53b969a828f21)), closes [#94](https://github.com/mitchou10/MyHug/issues/94)
+
+
+### Dependencies
+
+* bump the npm group in /frontend with 6 updates ([4c930f8](https://github.com/mitchou10/MyHug/commit/4c930f810c4a5ba3da6b815b0183685d446a1241))
+* bump the python group in /backend with 5 updates ([56d3c02](https://github.com/mitchou10/MyHug/commit/56d3c02852dce44195d051d0ea4f58f007f26455))
+* bump the python group in /sdk with 3 updates ([6f0a9e3](https://github.com/mitchou10/MyHug/commit/6f0a9e39040477abac11c889b134b3446220afe0))
+* regenerate the OpenAPI schema for the new FastAPI ([d408838](https://github.com/mitchou10/MyHug/commit/d408838271e4f279635918f2b3dd8a607867c05f))
+* regenerate the SDK models for the new FastAPI ([9e7c268](https://github.com/mitchou10/MyHug/commit/9e7c2686faad05714e88ecbec244066578c9d4e0))
+
 ## [0.40.0](https://github.com/mitchou10/MyHug/compare/v0.39.0...v0.40.0) (2026-12-07)
 
 

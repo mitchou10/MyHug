@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.26.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.25.0...frontend-v0.26.0) (2026-12-08)
+
+
+### Features
+
+* **annotation:** regions and tracks on sounds, videos and series ([4c7ad10](https://github.com/mitchou10/MyHug/commit/4c7ad1041aac21353869e5b109d53b969a828f21)), closes [#94](https://github.com/mitchou10/MyHug/issues/94)
+
+
+### Dependencies
+
+* bump the npm group in /frontend with 6 updates ([4c930f8](https://github.com/mitchou10/MyHug/commit/4c930f810c4a5ba3da6b815b0183685d446a1241))
+* regenerate the OpenAPI schema for the new FastAPI ([d408838](https://github.com/mitchou10/MyHug/commit/d408838271e4f279635918f2b3dd8a607867c05f))
+
 ## [0.25.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.24.0...frontend-v0.25.0) (2026-12-07)
 
 
