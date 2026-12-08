@@ -55,7 +55,6 @@
   "packages": {
     ".": {
       "release-type": "simple",
-      "component": "app",
       "include-component-in-tag": false,
       "initial-version": "0.1.0-rc.1",
       "changelog-path": "CHANGELOG.md",
