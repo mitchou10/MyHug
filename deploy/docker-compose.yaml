@@ -218,6 +218,8 @@ services:
       # Filled into the realm file when it is imported (the first start only).
       APP_DOMAIN: ${APP_DOMAIN:?}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?}
     volumes:
       - ./keycloak/realm-app.json:/opt/keycloak/data/import/realm-app.json:ro
       - ./keycloak/themes/app:/opt/keycloak/themes/app:ro
