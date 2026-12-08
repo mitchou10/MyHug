@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.59.2](https://github.com/mitchou10/MyHug/compare/v0.59.1...v0.59.2) (2026-12-08)
+
+
+### Dependencies
+
+* run on Python 3.15 ([e4eb60e](https://github.com/mitchou10/MyHug/commit/e4eb60e03616eaa5353112a74a67b31ba7d51812))
+
 ## [0.59.1](https://github.com/mitchou10/MyHug/compare/v0.59.0...v0.59.1) (2026-12-08)
 
 
