@@ -450,6 +450,22 @@ la raison) et la boucle continue. Les résultats sont renvoyés avec `retry=True
 changent rien (140). `task.give(...)` donne une tâche à un préannotateur. Mode d'emploi : `sdk/README.md`.
 Pas encore : les aides pour les images, sons, vidéos et séries, qui viennent avec leurs tâches (#125).
 
+## 12sexies. Le dialogue de préannotation (issue 142, épopée 144)
+
+Dans le dialogue de préannotation d'une tâche (`ApiPreannotationDialog`), la section « Demander à un préannotateur »
+(`PreannotatorPicker`) liste ceux qui répondent au type de la tâche et lisent le dataset (`GET /api/preannotators?dataset=…
+&task_type=…`, relue toutes les 15 s) : version, en ligne ou non, ce qu'ils savent faire, et les résultats de leurs versions
+tirés des statistiques de la tâche (#84). Un préannotateur hors ligne est montré et ne peut pas être choisi; si aucun n'est
+en ligne, le dialogue renvoie vers la documentation du SDK. Les paramètres qu'il déclare deviennent un formulaire (texte,
+nombre avec bornes, choix, case à cocher; les défauts sont préremplis, un champ vidé n'est pas envoyé). On choisit les
+lignes (sans réponse, toutes, ou un échantillon d'une taille donnée), puis on lance.
+
+Le suivi d'un run en file : avancement (lignes faites ou échouées sur les lignes choisies), temps restant d'après le
+rythme depuis le lancement, arrêt et reprise (un run `failed` ne reprend pas), lignes échouées avec leur message
+(`GET /api/preannotations/{id}/failures`, 200 premières, éditeurs seulement), et un avertissement quand le préannotateur
+ne donne plus signe de vie (`preannotator_online` sur le run) : le run n'est pas laissé en silence. Les propositions
+arrivent dans les écrans qui les montrent déjà.
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le

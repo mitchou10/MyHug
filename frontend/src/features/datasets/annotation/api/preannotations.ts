@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import { toAnswer, toRun, toStats } from './mappers'
+import { toAnswer, toFailedItem, toPreannotator, toRun, toStats } from './mappers'
 import { keys } from './tasks'
-import type { ApiAnswer, ApiRun, ApiStats } from './types'
-import type { WireAnswer, WireRun, WireStats } from './wire'
+import type { ApiAnswer, ApiFailedItem, ApiPreannotator, ApiRun, ApiStats } from './types'
+import type { WireAnswer, WireFailedItem, WirePreannotator, WireRun, WireStats } from './wire'
 
 const runsKey = (taskId: string) => ['preannotations', 'runs', taskId] as const
 const statsKey = (taskId: string) => ['preannotations', 'stats', taskId] as const
@@ -16,7 +16,7 @@ export function useRuns(taskId: string, enabled = true) {
     queryFn: async (): Promise<ApiRun[]> => (await api<WireRun[]>(`${task(taskId)}/preannotations`)).map(toRun),
     enabled,
     // A run that takes proposals moves: read it again while one is going.
-    refetchInterval: (q) => (q.state.data?.some((r) => r.status === 'running') ? 5000 : false),
+    refetchInterval: (q) => (q.state.data?.some((r) => r.status === 'running' || r.status === 'queued') ? 5000 : false),
   })
 }
 
@@ -41,6 +41,36 @@ export function useStartRun(taskId: string) {
     mutationFn: async (input: { model: string; version: string; expected?: number }): Promise<ApiRun> =>
       toRun(await api<WireRun>(`${task(taskId)}/preannotations`, { method: 'POST', json: { model: input.model, version: input.version, ...(input.expected ? { expected: input.expected } : {}) } })),
     onSuccess: refresh,
+  })
+}
+
+/** The preannotators that answer this kind of task and can read this dataset: mine, and the ones shared with me. */
+export function usePreannotators(dataset: string, taskType: string, enabled = true) {
+  return useQuery({
+    queryKey: ['preannotators', dataset, taskType] as const,
+    queryFn: async (): Promise<ApiPreannotator[]> => (await api<WirePreannotator[]>(`/api/preannotators?dataset=${encodeURIComponent(dataset)}&task_type=${encodeURIComponent(taskType)}`)).map(toPreannotator),
+    enabled,
+    // Whether one is there changes without anybody doing anything here.
+    refetchInterval: 15000,
+  })
+}
+
+/** Gives the task to a preannotator: the platform chooses the rows, it takes them and sends its proposals. */
+export function useGiveTask(taskId: string) {
+  const refresh = useRefreshRuns(taskId)
+  return useMutation({
+    mutationFn: async (input: { preannotator: string; params: Record<string, unknown>; selection: { mode: 'unannotated' | 'all' | 'sample'; size?: number } }): Promise<ApiRun> =>
+      toRun(await api<WireRun>(`${task(taskId)}/preannotations`, { method: 'POST', json: input })),
+    onSuccess: refresh,
+  })
+}
+
+/** The rows of a run that could not be done, and why. */
+export function useFailures(runId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['preannotations', 'failures', runId] as const,
+    queryFn: async (): Promise<ApiFailedItem[]> => (await api<WireFailedItem[]>(`/api/preannotations/${encodeURIComponent(runId)}/failures`)).map(toFailedItem),
+    enabled,
   })
 }
 

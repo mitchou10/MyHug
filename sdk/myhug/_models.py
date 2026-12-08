@@ -716,6 +716,15 @@ class Format1(StrEnum):
     parquet = "parquet"
 
 
+class FailedItemOut(BaseModel):
+    split: Annotated[str, Field(title="Split")]
+    row_index: Annotated[int, Field(title="Row Index")]
+    tries: Annotated[int, Field(title="Tries")]
+    message: Annotated[
+        str, Field(description="Why this row could not be done", title="Message")
+    ]
+
+
 class FeedbackChange(BaseModel):
     status_id: Annotated[UUID | None, Field(title="Status Id")] = None
     type_id: Annotated[UUID | None, Field(title="Type Id")] = None
@@ -1909,6 +1918,13 @@ class RunOut(BaseModel):
     ] = None
     queue: Annotated[
         QueueOut | None, Field(description="The rows of a run given to a preannotator")
+    ] = None
+    preannotator_online: Annotated[
+        bool | None,
+        Field(
+            description="Whether that preannotator is there now: a run that goes on without it is waiting",
+            title="Preannotator Online",
+        ),
     ] = None
 
 

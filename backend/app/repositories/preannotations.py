@@ -113,6 +113,15 @@ class PreannotationRepository(Repository):
             counts.setdefault(run_id, {})[status] = number
         return counts
 
+    async def failed_items(self, run_id: uuid.UUID, limit: int) -> list[PreannotationItem]:
+        result = await self._db.execute(
+            select(PreannotationItem)
+            .where(PreannotationItem.run_id == run_id, PreannotationItem.status == ITEM_FAILED)
+            .order_by(PreannotationItem.split, PreannotationItem.row_index)
+            .limit(limit)
+        )
+        return list(result.scalars())
+
     async def give_up_leases(self, run_id: uuid.UUID, now: datetime, max_tries: int) -> None:
         """Rows whose lease ended after the last try they had: they failed."""
         await self._db.execute(

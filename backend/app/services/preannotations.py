@@ -3,7 +3,14 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
-from app.models import AnnotationLabel, AnnotationTask, PreannotationRun, Proposal, ProposalDecision
+from app.models import (
+    AnnotationLabel,
+    AnnotationTask,
+    PreannotationItem,
+    PreannotationRun,
+    Proposal,
+    ProposalDecision,
+)
 from app.models.annotation import OPEN, SUBMITTED
 from app.models.preannotation import DELETED, DONE, QUEUED, RUNNING, STOPPED
 from app.repositories.annotations import AnnotationRepository
@@ -34,12 +41,14 @@ from app.services.errors import (
     TaskClosed,
     TaskNotFound,
 )
+from app.services.preannotators import is_online
 from app.services.proposal_diff import payload_of
 
 # The kinds of task a model can propose an answer for: the ones that are answered row by row.
 PROPOSABLE = ("classification", "ner", "qa", "row_label", "regression", "cell_review")
 MAX_BATCH = 2000
 MAX_PARAMS_BYTES = 10_000
+MAX_FAILURES = 200  # the rows that failed that are told with their reason
 # What a person may do to a run that is not deleted.
 MOVES = {QUEUED: (STOPPED,), RUNNING: (STOPPED, DONE), STOPPED: (RUNNING, DONE), DONE: (RUNNING,)}
 # A run given to a preannotator is done when its rows are: nobody says so, and it cannot be opened again.
@@ -67,6 +76,8 @@ class RunView:
     # A run given to a preannotator: who, and how its rows are (`todo`, `leased`, `done`, `failed`).
     preannotator: str | None = None
     queue: dict[str, int] | None = None
+    # Whether that preannotator is there now (not left, heard of lately); None for a run that is not given to one.
+    online: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -215,6 +226,7 @@ class PreannotationService:
                     {s: counts.get(s, 0) for s in ("todo", "leased", "done", "failed")}
                     if r.preannotator_id is not None
                     else None,
+                    (given.left_at is None and is_online(given)) if given is not None else None,
                 )
             )
         return views
@@ -277,6 +289,11 @@ class PreannotationService:
             await self._proposals.commit()
             await self._proposals.refresh(run)
         return await self._view(run, True)
+
+    async def failures(self, actor: Actor, run_id: uuid.UUID) -> list[PreannotationItem]:
+        """The rows of a run given to a preannotator that could not be done, with why (the first ones)."""
+        run, _ = await self._run(actor, run_id, edit=True)
+        return await self._proposals.failed_items(run.id, MAX_FAILURES)
 
     async def delete(self, actor: Actor, run_id: uuid.UUID) -> None:
         """Takes a run away with its proposals. What people decided stays, and so do the statistics of the model."""

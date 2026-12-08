@@ -1,7 +1,7 @@
 import type { ValueType } from '../format'
 import type { Scale } from '../store'
-import type { ApiAnswer, ApiModelStats, ApiProposal, ApiRun, ApiStats, AnswerOrigin, ApiColumnDescription, ApiColumnSummary, ApiLabel, ApiSchema, ApiSchemaColumn, ApiProgress, ApiRows, ApiMedia, ApiSeries, ApiTask, AnswerStatus } from './types'
-import type { WireAnswer, WireProposal, WireRun, WireStats, WireColumnDescription, WireColumnSummary, WireLabel, WireProgress, WireRows, WireSchema, WireSchemaColumn, WireTask } from './wire'
+import type { ApiAnswer, ApiModelStats, ApiProposal, ApiRun, ApiStats, ApiPreannotator, ApiFailedItem, AnswerOrigin, ApiColumnDescription, ApiColumnSummary, ApiLabel, ApiSchema, ApiSchemaColumn, ApiProgress, ApiRows, ApiMedia, ApiSeries, ApiTask, AnswerStatus } from './types'
+import type { WireAnswer, WireProposal, WireRun, WireStats, WirePreannotator, WireFailedItem, WireColumnDescription, WireColumnSummary, WireLabel, WireProgress, WireRows, WireSchema, WireSchemaColumn, WireTask } from './wire'
 
 export const toLabel = (wire: WireLabel): ApiLabel => ({
   id: wire.id,
@@ -92,7 +92,16 @@ export const toProposal = (wire: WireProposal): ApiProposal => {
 export const toRun = (r: WireRun): ApiRun => ({
   id: r.id, taskId: r.task_id, status: r.status, model: r.model, version: r.version, expected: r.expected, startedByUsername: r.started_by_username, createdAt: r.created_at,
   proposals: r.proposals, active: r.active, accepted: r.accepted, edited: r.edited, rejected: r.rejected, canEdit: r.can_edit,
+  updatedAt: r.updated_at, preannotator: r.preannotator ?? null, error: r.error ?? null, queue: r.queue ?? null, preannotatorOnline: r.preannotator_online ?? null,
+  params: r.params, selection: r.selection ?? {},
 })
+
+export const toPreannotator = (p: WirePreannotator): ApiPreannotator => ({
+  owner: p.owner, name: p.name, version: p.version, description: p.description, taskTypes: p.task_types, modalities: p.modalities, languages: p.languages, maxBatch: p.max_batch,
+  params: p.params.map((x) => ({ name: x.name, type: x.type as ApiPreannotator['params'][number]['type'], default: x.default, min: x.min, max: x.max, choices: x.choices, description: x.description })),
+  shared: p.shared, online: p.online, left: p.left, lastSeenAt: p.last_seen_at,
+})
+export const toFailedItem = (f: WireFailedItem): ApiFailedItem => ({ split: f.split, rowIndex: f.row_index, tries: f.tries, message: f.message })
 
 const toModelStats = (m: WireStats['models'][number]): ApiModelStats => ({
   model: m.model, version: m.version, decided: m.decided, accepted: m.accepted, edited: m.edited, rejected: m.rejected, acceptRate: m.accept_rate, editRate: m.edit_rate, rejectRate: m.reject_rate,

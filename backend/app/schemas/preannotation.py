@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.models import PreannotationItem
 from app.schemas.annotation import LabelOut, ProposalPayload
 from app.services.annotations import AnswerBody
 from app.services.preannotation_queue import Claim, Failure, Outcome, Selection
@@ -77,6 +78,17 @@ class QueueOut(BaseModel):
     failed: int
 
 
+class FailedItemOut(BaseModel):
+    split: str
+    row_index: int
+    tries: int
+    message: str = Field(description="Why this row could not be done")
+
+    @classmethod
+    def of(cls, item: PreannotationItem) -> "FailedItemOut":
+        return cls(split=item.split, row_index=item.row_index, tries=item.tries, message=item.error or "")
+
+
 class RunOut(BaseModel):
     id: uuid.UUID
     task_id: uuid.UUID
@@ -98,6 +110,9 @@ class RunOut(BaseModel):
     selection: dict[str, Any] = Field(default_factory=dict)
     error: str | None = Field(None, description="Why a run failed")
     queue: "QueueOut | None" = Field(None, description="The rows of a run given to a preannotator")
+    preannotator_online: bool | None = Field(
+        None, description="Whether that preannotator is there now: a run that goes on without it is waiting"
+    )
 
     @classmethod
     def of(cls, view: RunView) -> "RunOut":
@@ -123,6 +138,7 @@ class RunOut(BaseModel):
             selection=r.selection,
             error=r.error,
             queue=QueueOut(**view.queue) if view.queue is not None else None,
+            preannotator_online=view.online,
         )
 
 

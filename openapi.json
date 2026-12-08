@@ -5503,6 +5503,54 @@
         }
       }
     },
+    "/api/preannotations/{run_id}/failures": {
+      "get": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "The rows of a run given to a preannotator that could not be done, with why",
+        "description": "Only the people who can edit the task. The first 200, by split and row.",
+        "operationId": "failures_api_preannotations__run_id__failures_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FailedItemOut"
+                  },
+                  "title": "Response Failures Api Preannotations  Run Id  Failures Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/preannotations/{run_id}/proposals": {
       "post": {
         "tags": [
@@ -9656,6 +9704,35 @@
         ],
         "title": "EvaluationStartIn",
         "description": "An evaluation to start: which model version, on which part of which dataset, and the predictions that will be\nsent to compare with it. The platform computes the metrics; a person never sends one."
+      },
+      "FailedItemOut": {
+        "properties": {
+          "split": {
+            "type": "string",
+            "title": "Split"
+          },
+          "row_index": {
+            "type": "integer",
+            "title": "Row Index"
+          },
+          "tries": {
+            "type": "integer",
+            "title": "Tries"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Why this row could not be done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "split",
+          "row_index",
+          "tries",
+          "message"
+        ],
+        "title": "FailedItemOut"
       },
       "FeedbackChange": {
         "properties": {
@@ -14196,6 +14273,18 @@
               }
             ],
             "description": "The rows of a run given to a preannotator"
+          },
+          "preannotator_online": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preannotator Online",
+            "description": "Whether that preannotator is there now: a run that goes on without it is waiting"
           }
         },
         "type": "object",
