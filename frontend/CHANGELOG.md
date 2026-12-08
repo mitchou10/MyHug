@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.32.0...frontend-v0.33.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** proposals for images with a simple output ([b22f23a](https://github.com/mitchou10/MyHug/commit/b22f23a6b95c0d41521ce5fae5cec4476ddac48d)), closes [#167](https://github.com/mitchou10/MyHug/issues/167)
+
 ## [0.32.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.31.0...frontend-v0.32.0) (2026-12-08)
 
 

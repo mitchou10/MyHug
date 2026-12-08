@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.49.0](https://github.com/mitchou10/MyHug/compare/v0.48.0...v0.49.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** proposals for images with a simple output ([b22f23a](https://github.com/mitchou10/MyHug/commit/b22f23a6b95c0d41521ce5fae5cec4476ddac48d)), closes [#167](https://github.com/mitchou10/MyHug/issues/167)
+
 ## [0.48.0](https://github.com/mitchou10/MyHug/compare/v0.47.0...v0.48.0) (2026-12-08)
 
 
