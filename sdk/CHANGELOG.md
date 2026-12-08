@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.19.0...sdk-v0.20.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** a queue of work that a registered preannotator takes ([4043110](https://github.com/mitchou10/MyHug/commit/40431100bcb0559971253f0a6b62947bc4f60837))
+
 ## [0.19.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.18.0...sdk-v0.19.0) (2026-12-08)
 
 
