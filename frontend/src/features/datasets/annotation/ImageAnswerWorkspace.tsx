@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { isCaptioning, isRegional, isShapes, type ApiTask } from './api/types'
+import { isCaptioning, isRegional, isShapes, isTracking, type ApiTask } from './api/types'
 import { Footer, Picture, useAnswer, useKeys } from './imageParts'
 import { KeypointsForm, ShapesForm } from './ImageShapesForms'
 import { RegionsForm } from './RegionsForm'
+import { TracksForm } from './TracksForm'
 import { TaskShell, type RowFormProps } from './TaskShell'
 import { color } from './ui'
 
@@ -119,6 +120,7 @@ function QuestionForm(props: RowFormProps) {
 export function ImageAnswerWorkspace({ owner, name, task }: { owner: string; name: string; task: ApiTask }) {
   const form = (props: RowFormProps) => {
     if (isRegional(task.type)) return <RegionsForm {...props} />
+    if (isTracking(task.type)) return <TracksForm {...props} />
     if (isShapes(task.type)) return <ShapesForm {...props} />
     if (task.type === 'image_keypoints') return <KeypointsForm {...props} />
     return isCaptioning(task.type) ? <CaptionForm {...props} /> : task.type === 'image_vqa' ? <QuestionForm {...props} /> : <ClassifyForm {...props} />

@@ -424,9 +424,32 @@ Conversions au branchement:
 >   `srt` (un fichier par son, dans un zip), `rttm`, `csv` ou `json`; `video_segments` et `timeseries_segments` en `csv`
 >   ou `json` (une série en places, pas en dates). `consensus=true` exporte le consensus au lieu de la première réponse
 >   (ou de celle d'`annotator`). Une réponse donnée à un fichier qui a changé depuis n'est pas exportée.
-> - **Pas encore**: MOT et le suivi (#95), l'agrégation des descriptions, des formes des images, des questions-réponses, de
+> - **Pas encore**: l'agrégation des descriptions, des formes des images, des questions-réponses, de
 >   `cell_review` et de `column_schema`, la matrice d'accord entre annotateurs, le DER, l'export de
 >   classification et de descriptions des sons, vidéos et séries, ELAN et TextGrid, et l'interface de revue.
+
+> **Réalisé (#95), étape 4 de la section 8.** Ce qui existe, avec les écarts par rapport au texte de la section 2.4 :
+>
+> - `video_tracking` sur un dataset de vidéos. `annotation_tracks` (`position`, `label_id`, `reason`) et
+>   `track_keyframes` (`t` en `NUMERIC(12,4)`, `x1..y2` en double précision, `outside`; unique `(track_id, t)`, boîte
+>   vérifiée par une contrainte). Le `PUT` remplace toutes les pistes de la réponse (`tracks: [{label_id, keyframes:
+>   [{t, box: [x1, y1, x2, y2], outside}], reason}]`), qui reviennent triées par temps.
+> - Validations : un label de la tâche, `0 ≤ t ≤ durée`, `0 ≤ x1 < x2 ≤ 1` et `0 ≤ y1 < y2 ≤ 1`, une image clé par
+>   instant, au moins une image clé où l'objet est vu, 500 pistes, 5 000 images clés par piste et 50 000 par réponse. Une
+>   réponse sans piste veut dire « rien vu ». Pas de `config.tracks` : ce sont les pistes de régions, un autre sujet.
+> - `app/services/tracking.py` : `box_at` et `frames` (la boîte sur chaque image, l'image `n` étant au temps
+>   `(n - 1) / fps`). Les mêmes vecteurs servent au serveur et au frontend : `frontend/src/lib/trackingVectors.json`, lu
+>   par `backend/tests/services/test_tracking.py` et par `frontend/src/lib/tracking.test.ts`.
+> - **Export** : `mot` (un `gt/gt.txt` par vidéo dans un zip, `frame,id,left,top,w,h,1,classe,1` en pixels, images et
+>   identifiants depuis 1, `labels.txt` pour les classes), `csv` ou `json` (les images clés telles que données, en
+>   fractions). MOT demande la fréquence et la taille de chaque vidéo : sinon 422. Pas de consensus entre annotateurs.
+> - Correction au passage : supprimer une tâche dont des réponses avaient des régions, des formes ou des pistes échouait
+>   (clé étrangère vers les labels) ; les réponses sont maintenant supprimées avant la tâche.
+> - Frontend : un formulaire de pistes (label, images clés avec leur temps, leur boîte et « sorti du cadre ») ; `boxAt`
+>   est dans `src/lib/tracking.ts` et sert aussi à l'outil de démonstration. Le tracé de la boîte sur la vidéo et la
+>   frise des pistes restent à faire.
+> - **Pas encore** : l'appariement des pistes de plusieurs annotateurs et l'accord (IoU image par image, changements
+>   d'identité), COCO-vidéo, YouTube-VIS et CVAT, le suivi par polygones.
 
 ## 8. Ordre de construction proposé
 

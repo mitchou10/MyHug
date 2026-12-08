@@ -851,6 +851,18 @@
         "add": "Ajouter une région",
         "tracks": "Pistes",
         "tracksPlaceholder": "Piste 1 (séparez les noms par des virgules)"
+      },
+      "tracking": {
+        "hint": "Suivez chaque objet : une image clé donne sa boîte (coins en fractions de l'image, de 0 à 1) à un instant en secondes. La boîte entre deux images clés est calculée. Cochez « Sorti du cadre » quand l'objet sort.",
+        "none": "Aucun objet suivi dans cette vidéo.",
+        "label": "Label de la piste",
+        "noLabel": "Choisir un label",
+        "time": "Temps (s)",
+        "outside": "Sorti du cadre",
+        "addKeyframe": "Ajouter une image clé",
+        "addTrack": "Ajouter un objet",
+        "removeTrack": "Retirer la piste",
+        "removeKeyframe": "Retirer l'image clé"
       }
     },
     "loading": "Chargement…",

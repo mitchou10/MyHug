@@ -9,11 +9,13 @@ from app.models.annotation import (
     AnnotationRegionLabel,
     AnnotationSpan,
     AnnotationTask,
+    AnnotationTrack,
     ColumnAnnotation,
     ImageKeypoint,
     ImageObject,
     QaPair,
     QaSource,
+    TrackKeyframe,
 )
 from app.models.base import Base
 from app.models.dataset import Dataset
@@ -67,6 +69,8 @@ __all__ = [
     "ImageKeypoint",
     "AnnotationRegion",
     "AnnotationRegionLabel",
+    "AnnotationTrack",
+    "TrackKeyframe",
     "ImageObject",
     "Model",
     "ModelEndpoint",

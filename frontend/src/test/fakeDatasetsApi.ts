@@ -17,7 +17,7 @@ const COLUMNAR = ['column_schema']
 const GEOMETRIC = ['image_detection', 'image_segmentation', 'image_polyline']
 const PICTURES = ['image_classification', 'image_caption', 'image_vqa', ...GEOMETRIC, 'image_keypoints']
 const REGIONAL = ['audio_segments', 'audio_transcription', 'video_segments', 'timeseries_segments']
-const TIMED = ['audio_classification', 'audio_caption', 'video_classification', 'video_caption', 'timeseries_classification', 'timeseries_caption', ...REGIONAL]
+const TIMED = ['audio_classification', 'audio_caption', 'video_classification', 'video_caption', 'timeseries_classification', 'timeseries_caption', ...REGIONAL, 'video_tracking']
 const CHOOSING = ['image_classification', 'audio_classification', 'video_classification', 'timeseries_classification']
 const CAPTIONING = ['image_caption', 'audio_caption', 'video_caption', 'timeseries_caption']
 /** The tasks whose rows are not rows of a table: images, sounds, videos, series. */
@@ -83,7 +83,7 @@ export interface SeedDataset {
 export interface SeedTask {
   dataset: string
   name: string
-  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints' | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'timeseries_segments'
+  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints' | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'video_tracking' | 'timeseries_segments'
   /** A classification of images: an image may have several labels. */
   multiple?: boolean
   maxPoints?: number
@@ -250,7 +250,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         if (TEXTUAL.includes(data.type) && !s.wire.columns!.some((c) => c.name === data.text_column)) return fail(422, `The dataset has no column '${data.text_column}'`)
         if (![...TEXTUAL, ...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type)) return fail(422, 'Unknown kind of task')
         if (['qa', 'regression', 'image_vqa', ...CAPTIONING].includes(data.type) && data.labels?.length) return fail(422, 'A task of this kind has no labels')
-        if (['row_label', 'cell_review', 'column_schema', ...CHOOSING, ...GEOMETRIC, 'image_keypoints', 'audio_segments', 'video_segments', 'timeseries_segments'].includes(data.type) && !data.labels?.length) return fail(422, 'A task of this kind needs labels')
+        if (['row_label', 'cell_review', 'column_schema', ...CHOOSING, ...GEOMETRIC, 'image_keypoints', 'audio_segments', 'video_segments', 'video_tracking', 'timeseries_segments'].includes(data.type) && !data.labels?.length) return fail(422, 'A task of this kind needs labels')
         if (data.max_points !== undefined && (!GEOMETRIC.includes(data.type) || data.max_points < 3 || data.max_points > 5000)) return fail(422, 'A shape has between 3 and 5000 points at most')
         if (data.multiple && !CHOOSING.includes(data.type)) return fail(422, 'Only a classification of images can allow several labels')
         if ([...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type) && data.text_column) return fail(422, 'A task on a table has no text column')
@@ -292,7 +292,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         split: proposal.split, row_index: proposal.row_index, status: 'submitted', source: 'human', origin: 'model_accepted', proposal_id: proposal.id, label_id: p.label_id ?? null, reason: p.reason ?? null, value: p.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(owner.answers.size).padStart(2, '0')}Z`,
         spans: (p.spans ?? []).map((x) => ({ label_id: x.label_id, start: x.start, end: x.end, text: '', value: x.value ?? null, reason: x.reason ?? null })),
         pairs: (p.pairs ?? []).map((x) => ({ question: x.question, answer: x.answer ?? '', answer_span: x.answer_span ?? null, sources: [], reason: x.reason ?? null })),
-        warnings: [], cells: (p.cells ?? []).map((x, i) => ({ column: x.column, position: i, issue_label_id: x.issue_label_id, original_value: null, corrected_value: x.corrected_value ?? null, reason: x.reason ?? null })), cell_warnings: [], labels: [], captions: [], objects: [], keypoints: [], regions: [],
+        warnings: [], cells: (p.cells ?? []).map((x, i) => ({ column: x.column, position: i, issue_label_id: x.issue_label_id, original_value: null, corrected_value: x.corrected_value ?? null, reason: x.reason ?? null })), cell_warnings: [], labels: [], captions: [], objects: [], keypoints: [], regions: [], tracks: [],
       }
       owner.answers.set(`${proposal.split}/${proposal.row_index}`, answer)
       decide(owner, proposal, 'accepted', 0, data.decision_ms ?? null)
@@ -546,6 +546,21 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
           regions.push({ start: r.start, end: r.end, track: r.track ?? 0, label_ids: r.label_ids ?? [], text: r.text ?? null, reason: r.reason ?? null })
         }
       } else if (data.regions) return fail(422, 'Only a task of regions is answered with regions')
+      const tracks: WireAnswer['tracks'] = []
+      if (type === 'video_tracking') {
+        const given = (data.tracks ?? []) as { label_id: string; keyframes: { t: number; box: number[]; outside?: boolean }[]; reason?: string | null }[]
+        for (const x of given) {
+          if (!task.wire.labels.some((l) => l.id === x.label_id)) return fail(404, 'This label does not exist')
+          if (new Set(x.keyframes.map((k) => k.t)).size !== x.keyframes.length) return fail(422, 'A track has one keyframe at a time')
+          for (const k of x.keyframes) {
+            const [x1, y1, x2, y2] = k.box
+            if (!(k.t >= 0 && k.t <= 2.5)) return fail(422, 'A keyframe is within the video')
+            if (!(x1 >= 0 && x1 < x2 && x2 <= 1 && y1 >= 0 && y1 < y2 && y2 <= 1)) return fail(422, 'A box has its corners in the frame')
+          }
+          if (!x.keyframes.some((k) => !k.outside)) return fail(422, 'A track has a keyframe where the object is seen')
+          tracks.push({ label_id: x.label_id, keyframes: [...x.keyframes].sort((a, b) => a.t - b.t).map((k) => ({ t: k.t, box: k.box, outside: k.outside ?? false })), reason: x.reason ?? null })
+        }
+      } else if (data.tracks) return fail(422, 'Only a task of tracking is answered with tracks')
       const objects: WireAnswer['objects'] = []
       const keypoints: WireAnswer['keypoints'] = []
       const inside = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1
@@ -617,7 +632,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (['classification', 'row_label'].includes(type) && !data.label_id && (data.status ?? 'submitted') === 'submitted') return fail(422, 'An answer needs a label')
       const answer: WireAnswer = {
         split: decodeURIComponent(annotation[1]), row_index: Number(annotation[2]), status: data.status ?? 'submitted', source: 'human', origin: 'human', proposal_id: null, label_id: data.label_id ?? null,
-        reason: data.reason ?? null, value: data.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`, spans, pairs, warnings, cells, cell_warnings: cellWarnings, labels: choices, captions, objects, keypoints, regions,
+        reason: data.reason ?? null, value: data.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`, spans, pairs, warnings, cells, cell_warnings: cellWarnings, labels: choices, captions, objects, keypoints, regions, tracks,
       }
       const linked = data.proposal_id ? task.proposals.find((p) => p.id === data.proposal_id && `${p.split}/${p.row_index}` === key) : undefined
       if (data.proposal_id && !linked) return fail(404, 'This proposal does not exist')

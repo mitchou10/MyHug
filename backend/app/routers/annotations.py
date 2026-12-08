@@ -164,6 +164,7 @@ async def put_answer(
         objects=AnswerOut.object_inputs(data.objects),
         keypoints=AnswerOut.keypoint_inputs(data.keypoints),
         regions=AnswerOut.region_inputs(data.regions),
+        tracks=AnswerOut.track_inputs(data.tracks),
     )
     view = await service.answer(
         actor,

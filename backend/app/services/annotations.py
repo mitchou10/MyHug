@@ -16,6 +16,7 @@ from app.models import (
     AnnotationRegion,
     AnnotationSpan,
     AnnotationTask,
+    AnnotationTrack,
     Dataset,
     DatasetColumn,
     ImageKeypoint,
@@ -24,6 +25,7 @@ from app.models import (
     ProposalDecision,
     QaPair,
     QaSource,
+    TrackKeyframe,
 )
 from app.models.annotation import CLOSED, DRAFT, ENTITY, HUMAN, LABEL_KINDS, OPEN, SUBMITTED, TASK_TYPES, VALUE_TYPES
 from app.models.dataset_member import ANNOTATOR
@@ -70,6 +72,7 @@ IMPLEMENTED = (
     "audio_caption",
     "video_classification",
     "video_caption",
+    "video_tracking",
     "timeseries_classification",
     "timeseries_caption",
     "audio_segments",
@@ -97,7 +100,13 @@ TIMED = (
     "timeseries_classification",
     "timeseries_caption",
     *REGIONAL,
+    "video_tracking",
 )
+# The task that follows objects through a video: one track for each object, a box at each of its keyframes.
+TRACKING = ("video_tracking",)
+MAX_OBJECT_TRACKS = 500
+MAX_KEYFRAMES = 5000  # on a track
+MAX_ALL_KEYFRAMES = 50_000  # in an answer
 # What the answers of an element hold: a label (or several), or captions.
 CHOOSING = ("image_classification", "audio_classification", "video_classification", "timeseries_classification")
 CAPTIONING = ("image_caption", "audio_caption", "video_caption", "timeseries_caption")
@@ -188,6 +197,24 @@ class RegionInput:
 
 
 @dataclass(frozen=True)
+class KeyframeInput:
+    """Where the box of a track is at a time of the video (seconds): the corners are fractions of the frame."""
+
+    t: Decimal
+    box: tuple[float, float, float, float]
+    outside: bool = False
+
+
+@dataclass(frozen=True)
+class TrackInput:
+    """An object followed through a video: its label and its keyframes."""
+
+    label_id: uuid.UUID
+    keyframes: list[KeyframeInput] = field(default_factory=list)
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
 class ObjectInput:
     """A shape on an image: its label and its points, as fractions of the image (0 to 1)."""
 
@@ -237,6 +264,8 @@ class AnswerBody:
     keypoints: list[KeypointInput] | None = None
     # Stretches of a sound, a video or a series (segments, transcription).
     regions: list[RegionInput] | None = None
+    # Objects followed through a video (tracking).
+    tracks: list[TrackInput] | None = None
 
 
 @dataclass(frozen=True)
@@ -278,6 +307,7 @@ class AnswerView:
     objects: list[ImageObject] = field(default_factory=list)
     keypoints: list[ImageKeypoint] = field(default_factory=list)
     regions: list[tuple[AnnotationRegion, list[uuid.UUID]]] = field(default_factory=list)
+    tracks: list[tuple[AnnotationTrack, list[TrackKeyframe]]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -601,6 +631,7 @@ class AnnotationService:
                 "image_keypoints",
                 "audio_segments",
                 "video_segments",
+                "video_tracking",
                 "timeseries_segments",
             )
             and not labels
@@ -856,6 +887,7 @@ class AnnotationService:
         objects = await self._annotations.objects_of(ids)
         keypoints = await self._annotations.keypoints_of(ids)
         regions = await self._annotations.regions_of(ids)
+        tracks = await self._annotations.object_tracks_of(ids)
         return {
             i: AnswerView(
                 a,
@@ -869,6 +901,7 @@ class AnnotationService:
                 objects.get(a.id, []),
                 keypoints.get(a.id, []),
                 regions.get(a.id, []),
+                tracks.get(a.id, []),
             )
             for i, a in mine.items()
         }
@@ -1068,8 +1101,11 @@ class AnnotationService:
         objects: list[ImageObject] = []
         keypoints: list[ImageKeypoint] = []
         regions: list[tuple[AnnotationRegion, list[uuid.UUID]]] = []
+        object_tracks: list[tuple[AnnotationTrack, list[TrackKeyframe]]] = []
         if task.type not in REGIONAL and body.regions is not None:
             raise InvalidTask("Only a task of regions is answered with regions")
+        if task.type not in TRACKING and body.tracks is not None:
+            raise InvalidTask("Only a task of tracking is answered with tracks")
         if task.type in ELEMENTS:
             if body.spans is not None or body.value is not None or body.cells is not None:
                 raise InvalidTask("An answer on an element holds labels, descriptions, questions, shapes or points")
@@ -1107,6 +1143,10 @@ class AnnotationService:
             if body.label_id is not None or body.labels is not None or body.pairs is not None or body.captions:
                 raise InvalidTask("Stretches are answered with regions, each one with its label or its text")
             regions = self._regions(task, body.regions or [], labels, limit)
+        elif task.type in TRACKING:
+            if body.label_id is not None or body.labels is not None or body.pairs is not None or body.captions:
+                raise InvalidTask("Objects are followed with tracks, each one with its label")
+            object_tracks = self._object_tracks(body.tracks or [], labels, limit)
         elif task.type in CHOOSING:
             if body.pairs is not None or body.captions is not None:
                 raise InvalidTask("A classification is answered with a label")
@@ -1178,6 +1218,7 @@ class AnnotationService:
         await self._annotations.replace_image_content(annotation.id, choices, captions)
         await self._annotations.replace_shapes(annotation.id, objects, keypoints)
         await self._annotations.replace_regions(annotation.id, regions)
+        await self._annotations.replace_object_tracks(annotation.id, object_tracks)
         await self._annotations.commit()
         return AnswerView(
             annotation,
@@ -1191,7 +1232,46 @@ class AnnotationService:
             objects,
             keypoints,
             regions,
+            object_tracks,
         )
+
+    @staticmethod
+    def _object_tracks(
+        given: list[TrackInput], labels: dict[uuid.UUID, AnnotationLabel], limit: Decimal | None
+    ) -> list[tuple[AnnotationTrack, list[TrackKeyframe]]]:
+        """The objects followed through a video. The server checks them: a label of the task, a box inside the frame,
+        a time inside the video, one keyframe at a time at most, and at least one keyframe where the object is seen.
+        The keyframes are kept in the order of their time."""
+        if len(given) > MAX_OBJECT_TRACKS:
+            raise InvalidTask(f"An answer has at most {MAX_OBJECT_TRACKS} tracks")
+        if sum(len(t.keyframes) for t in given) > MAX_ALL_KEYFRAMES:
+            raise InvalidTask(f"An answer has at most {MAX_ALL_KEYFRAMES} keyframes")
+        out: list[tuple[AnnotationTrack, list[TrackKeyframe]]] = []
+        for item in given:
+            if item.label_id not in labels:
+                raise LabelNotFound
+            if len(item.keyframes) > MAX_KEYFRAMES:
+                raise InvalidTask(f"A track has at most {MAX_KEYFRAMES} keyframes")
+            frames: dict[Decimal, TrackKeyframe] = {}
+            for k in item.keyframes:
+                if not k.t.is_finite() or not all(math.isfinite(v) for v in k.box):
+                    raise InvalidTask("A keyframe is made of numbers")
+                t = k.t.quantize(Decimal("0.0001"))
+                x1, y1, x2, y2 = k.box
+                if t < 0 or (limit is not None and t > limit):
+                    raise InvalidTask(f"A keyframe is within the video, from 0 to {limit} s")
+                if not (0 <= x1 < x2 <= 1 and 0 <= y1 < y2 <= 1):
+                    raise InvalidTask("A box has its corners in the frame, from 0 to 1, the first before the second")
+                if t in frames:
+                    raise InvalidTask("A track has one keyframe at a time")
+                frames[t] = TrackKeyframe(t=t, x1=x1, y1=y1, x2=x2, y2=y2, outside=k.outside)
+            if not any(not f.outside for f in frames.values()):
+                raise InvalidTask("A track has a keyframe where the object is seen")
+            track = AnnotationTrack(
+                position=len(out), label_id=item.label_id, reason=(item.reason or "").strip() or None
+            )
+            out.append((track, sorted(frames.values(), key=lambda f: f.t)))
+        return out
 
     @staticmethod
     def _regions(

@@ -3,7 +3,7 @@ import { api } from '@/lib/api'
 import type { ValueType } from '../format'
 import type { Scale } from '../store'
 import { toAnswer, toProgress, toRows, toTask } from './mappers'
-import type { ApiAnswer, ApiKeypoint, ApiLabel, ApiProgress, ApiRange, ApiRegion, ApiRows, ApiShape, ApiTask, ApiTaskType } from './types'
+import type { ApiAnswer, ApiKeypoint, ApiLabel, ApiProgress, ApiRange, ApiRegion, ApiRows, ApiShape, ApiTask, ApiTaskType, ApiTrack } from './types'
 import type { WireAnswer, WireProgress, WireRows, WireTask } from './wire'
 
 export const keys = {
@@ -157,13 +157,15 @@ export interface AnswerInput {
   keypoints?: ApiKeypoint[]
   /** A sound, a video or a series: its stretches. */
   regions?: ApiRegion[]
+  /** A video: the objects followed through it. */
+  tracks?: ApiTrack[]
   status?: 'draft' | 'submitted'
   /** The proposal of a model this answer is about: the server says whether it was kept or corrected, and records it. */
   proposalId?: string | null
   decisionMs?: number
 }
 
-const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, captions, objects, keypoints, regions, status = 'submitted', proposalId, decisionMs }: AnswerInput) => ({
+const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, captions, objects, keypoints, regions, tracks, status = 'submitted', proposalId, decisionMs }: AnswerInput) => ({
   status,
   ...(proposalId ? { proposal_id: proposalId } : {}),
   ...(decisionMs !== undefined ? { decision_ms: Math.round(decisionMs) } : {}),
@@ -174,6 +176,7 @@ const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, capti
   ...(objects ? { objects: objects.map((o) => ({ label_id: o.labelId, points: o.points, reason: o.reason })) } : {}),
   ...(keypoints ? { keypoints: keypoints.map((k) => ({ instance: k.instance, label_id: k.labelId, x: k.x, y: k.y, occluded: k.occluded })) } : {}),
   ...(regions ? { regions: regions.map((r) => ({ start: r.start, end: r.end, track: r.track, label_ids: r.labelIds, text: r.text, reason: r.reason })) } : {}),
+  ...(tracks ? { tracks: tracks.map((x) => ({ label_id: x.labelId, keyframes: x.keyframes, reason: x.reason })) } : {}),
   ...(reason !== undefined ? { reason } : {}),
   ...(spans ? { spans: spans.map((s) => ({ label_id: s.labelId, start: s.start, end: s.end, value: s.value, reason: s.reason })) } : {}),
   ...(cells ? { cells: cells.map((c) => ({ column: c.column, issue_label_id: c.issueLabelId, corrected_value: c.correctedValue, reason: c.reason })) } : {}),

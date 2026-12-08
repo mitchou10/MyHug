@@ -120,3 +120,39 @@ it('asks for the tracks when it makes a task of regions', async () => {
   expect(await screen.findByText('Cuts')).toBeInTheDocument()
   expect(b.datasets.tasks[0].wire).toMatchObject({ type: 'audio_segments', config: { tracks: ['voice', 'noise'] } })
 })
+
+it('follows an object through a video with keyframes', async () => {
+  const user = userEvent.setup()
+  const TRACKING: SeedTask = { dataset: 'bob/clips', name: 'Follow', type: 'video_tracking', labels: ['cup', 'hand'], createdBy: 'bob' }
+  const b = await open('/datasets/bob/clips', [CLIPS], [TRACKING])
+  b.router.navigate(`/datasets/bob/clips/annotate/${b.task('Follow').wire.id}`)
+  await screen.findByLabelText('Video a.mp4')
+  expect(screen.getByText('No object followed in this video yet.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Add an object' }))
+  expect(screen.getByRole('button', { name: /Submit/ })).toBeDisabled() // a track needs its label and a box
+  await user.selectOptions(screen.getByLabelText('Label of track 1'), 'cup')
+  await user.type(screen.getByLabelText('Time (s) 1.1'), '1')
+  for (const [corner, value] of [['x1', '0.1'], ['y1', '0.2'], ['x2', '0.5'], ['y2', '0.6']]) await user.type(screen.getByLabelText(`${corner} 1.1`), value)
+  await user.click(screen.getByRole('button', { name: 'Add a keyframe' }))
+  await user.type(screen.getByLabelText('Time (s) 1.2'), '0.5') // out of order on purpose: the form sorts them
+  for (const [corner, value] of [['x1', '0'], ['y1', '0'], ['x2', '0.4'], ['y2', '0.4']]) await user.type(screen.getByLabelText(`${corner} 1.2`), value)
+  await user.click(screen.getAllByLabelText('Left the frame')[1])
+  expect(screen.getByRole('button', { name: /Submit/ })).toBeEnabled() // the other keyframe is seen
+  await user.click(screen.getByRole('button', { name: /Submit/ }))
+  await waitFor(() => expect(b.task('Follow').answers.get('train/0')?.tracks).toMatchObject([
+    { keyframes: [{ t: 0.5, box: [0, 0, 0.4, 0.4], outside: true }, { t: 1, box: [0.1, 0.2, 0.5, 0.6], outside: false }] },
+  ]))
+})
+
+it('does not submit a track of a box that is not in the frame', async () => {
+  const user = userEvent.setup()
+  const TRACKING: SeedTask = { dataset: 'bob/clips', name: 'Follow', type: 'video_tracking', labels: ['cup'], createdBy: 'bob' }
+  const b = await open('/datasets/bob/clips', [CLIPS], [TRACKING])
+  b.router.navigate(`/datasets/bob/clips/annotate/${b.task('Follow').wire.id}`)
+  await screen.findByLabelText('Video a.mp4')
+  await user.click(screen.getByRole('button', { name: 'Add an object' }))
+  await user.selectOptions(screen.getByLabelText('Label of track 1'), 'cup')
+  await user.type(screen.getByLabelText('Time (s) 1.1'), '0')
+  for (const [corner, value] of [['x1', '0.6'], ['y1', '0.2'], ['x2', '0.5'], ['y2', '0.6']]) await user.type(screen.getByLabelText(`${corner} 1.1`), value)
+  expect(screen.getByRole('button', { name: /Submit/ })).toBeDisabled() // the first corner is after the second
+})

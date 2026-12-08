@@ -932,6 +932,47 @@ class InferenceOut(BaseModel):
     origin: Annotated[Origin1, Field(title="Origin")]
 
 
+class BoxItem(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0, le=1.0)]
+
+
+class KeyframeIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    t: Annotated[
+        float,
+        Field(
+            description="Seconds from the start of the video",
+            ge=0.0,
+            le=1000000000.0,
+            title="T",
+        ),
+    ]
+    box: Annotated[
+        list[BoxItem],
+        Field(
+            description="`[x1, y1, x2, y2]`: fractions of the frame, the first corner before the second",
+            max_length=4,
+            min_length=4,
+            title="Box",
+        ),
+    ]
+    outside: Annotated[
+        bool | None,
+        Field(
+            description="The object left the frame: it is hidden from this time on",
+            title="Outside",
+        ),
+    ] = False
+
+
+class KeyframeOut(BaseModel):
+    t: Annotated[float, Field(title="T")]
+    box: Annotated[list[float], Field(title="Box")]
+    outside: Annotated[bool, Field(title="Outside")]
+
+
 class KeypointIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1901,16 +1942,17 @@ class Type(StrEnum):
     audio_segments = "audio_segments"
     audio_transcription = "audio_transcription"
     video_segments = "video_segments"
+    video_tracking = "video_tracking"
     timeseries_segments = "timeseries_segments"
 
 
-class Track(RootModel[str]):
+class Tracks1Item(RootModel[str]):
     root: Annotated[str, Field(max_length=100, min_length=1)]
 
 
-class Tracks(RootModel[list[Track]]):
+class Tracks1(RootModel[list[Tracks1Item]]):
     root: Annotated[
-        list[Track],
+        list[Tracks1Item],
         Field(
             description="A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)",
             max_length=16,
@@ -1956,7 +1998,7 @@ class TaskIn(BaseModel):
         ),
     ]
     tracks: Annotated[
-        Tracks | None,
+        Tracks1 | None,
         Field(
             description="A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)",
             title="Tracks",
@@ -2023,13 +2065,13 @@ class Status4(StrEnum):
     closed = "closed"
 
 
-class Tracks1Item(RootModel[str]):
+class Tracks2Item(RootModel[str]):
     root: Annotated[str, Field(max_length=100, min_length=1)]
 
 
-class Tracks1(RootModel[list[Tracks1Item]]):
+class Tracks2(RootModel[list[Tracks2Item]]):
     root: Annotated[
-        list[Tracks1Item],
+        list[Tracks2Item],
         Field(
             description="Replaces the tracks of a task of regions. The regions of a removed track go to the first one.",
             max_length=16,
@@ -2049,12 +2091,34 @@ class TaskPatch(BaseModel):
         Field(description="Changes the scale of a regression: the values given stay"),
     ] = None
     tracks: Annotated[
-        Tracks1 | None,
+        Tracks2 | None,
         Field(
             description="Replaces the tracks of a task of regions. The regions of a removed track go to the first one.",
             title="Tracks",
         ),
     ] = None
+
+
+class TrackIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    label_id: Annotated[UUID, Field(title="Label Id")]
+    keyframes: Annotated[
+        list[KeyframeIn],
+        Field(
+            description="At least one where the object is seen",
+            max_length=5000,
+            title="Keyframes",
+        ),
+    ]
+    reason: Annotated[Reason | None, Field(title="Reason")] = None
+
+
+class TrackOut(BaseModel):
+    label_id: Annotated[UUID, Field(title="Label Id")]
+    keyframes: Annotated[list[KeyframeOut], Field(title="Keyframes")]
+    reason: Annotated[str | None, Field(title="Reason")]
 
 
 class UnreadCountOut(BaseModel):
@@ -2235,6 +2299,17 @@ class Regions(RootModel[list[RegionIn]]):
             description="Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before.",
             max_length=20000,
             title="Regions",
+        ),
+    ]
+
+
+class Tracks(RootModel[list[TrackIn]]):
+    root: Annotated[
+        list[TrackIn],
+        Field(
+            description="Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server.",
+            max_length=500,
+            title="Tracks",
         ),
     ]
 
@@ -2561,6 +2636,13 @@ class AnswerIn(BaseModel):
             title="Regions",
         ),
     ] = None
+    tracks: Annotated[
+        Tracks | None,
+        Field(
+            description="Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server.",
+            title="Tracks",
+        ),
+    ] = None
     status: Annotated[Status | None, Field(title="Status")] = Status.submitted
     proposal_id: Annotated[
         UUID | None,
@@ -2597,6 +2679,7 @@ class AnswerOut(BaseModel):
     objects: Annotated[list[ObjectOut], Field(title="Objects")]
     keypoints: Annotated[list[KeypointOut], Field(title="Keypoints")]
     regions: Annotated[list[RegionOut], Field(title="Regions")]
+    tracks: Annotated[list[TrackOut], Field(title="Tracks")]
 
 
 class ProposalIn(BaseModel):

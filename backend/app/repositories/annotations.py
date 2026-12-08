@@ -13,11 +13,13 @@ from app.models import (
     AnnotationRegionLabel,
     AnnotationSpan,
     AnnotationTask,
+    AnnotationTrack,
     ColumnAnnotation,
     ImageKeypoint,
     ImageObject,
     QaPair,
     QaSource,
+    TrackKeyframe,
 )
 from app.repositories.base import Repository
 
@@ -50,6 +52,9 @@ class AnnotationRepository(Repository):
         return (await self._db.execute(query)).scalar_one() > 0
 
     async def delete_task(self, task: AnnotationTask) -> None:
+        # The answers and the column notes go first: what they hold points to the labels, which go with the task.
+        await self._db.execute(delete(Annotation).where(Annotation.task_id == task.id))
+        await self._db.execute(delete(ColumnAnnotation).where(ColumnAnnotation.task_id == task.id))
         await self._db.delete(task)
 
     # ---- labels
@@ -113,8 +118,15 @@ class AnnotationRepository(Repository):
             .where(Annotation.task_id == task_id)
             .group_by(AnnotationRegionLabel.label_id)
         )
+        followed = await self._db.execute(
+            select(AnnotationTrack.label_id, func.count(func.distinct(AnnotationTrack.annotation_id)))
+            .join(Annotation, Annotation.id == AnnotationTrack.annotation_id)
+            .where(Annotation.task_id == task_id)
+            .group_by(AnnotationTrack.label_id)
+        )
         usage: dict[uuid.UUID, int] = {}
         for label_id, count in [
+            *followed.all(),
             *marked_regions.all(),
             *chosen.all(),
             *marked.all(),
@@ -297,6 +309,45 @@ class AnnotationRepository(Repository):
             for label_id in label_ids:
                 self._db.add(AnnotationRegionLabel(region_id=region.id, label_id=label_id))
         await self._db.flush()
+
+    async def replace_object_tracks(
+        self, annotation_id: uuid.UUID, tracks: list[tuple[AnnotationTrack, list[TrackKeyframe]]]
+    ) -> None:
+        """The objects followed in my answer on a video, replaced as a whole."""
+        await self._db.execute(delete(AnnotationTrack).where(AnnotationTrack.annotation_id == annotation_id))
+        for track, keyframes in tracks:
+            track.annotation_id = annotation_id
+            self._db.add(track)
+            await self._db.flush()
+            for keyframe in keyframes:
+                keyframe.track_id = track.id
+                self._db.add(keyframe)
+        await self._db.flush()
+
+    async def object_tracks_of(
+        self, annotation_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, list[tuple[AnnotationTrack, list[TrackKeyframe]]]]:
+        found: dict[uuid.UUID, list[tuple[AnnotationTrack, list[TrackKeyframe]]]] = {}
+        if not annotation_ids:
+            return found
+        result = await self._db.execute(
+            select(AnnotationTrack)
+            .where(AnnotationTrack.annotation_id.in_(annotation_ids))
+            .order_by(AnnotationTrack.position)
+        )
+        tracks = list(result.scalars())
+        frames: dict[uuid.UUID, list[TrackKeyframe]] = {}
+        if tracks:
+            rows = await self._db.execute(
+                select(TrackKeyframe)
+                .where(TrackKeyframe.track_id.in_([t.id for t in tracks]))
+                .order_by(TrackKeyframe.t)
+            )
+            for frame in rows.scalars():
+                frames.setdefault(frame.track_id, []).append(frame)
+        for track in tracks:
+            found.setdefault(track.annotation_id, []).append((track, frames.get(track.id, [])))
+        return found
 
     async def regions_of(
         self, annotation_ids: list[uuid.UUID]

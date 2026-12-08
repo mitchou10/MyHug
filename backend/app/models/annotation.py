@@ -343,6 +343,41 @@ class AnnotationRegionLabel(Base):
     label_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_labels.id"), primary_key=True)
 
 
+class AnnotationTrack(Base):
+    """An object followed through a video: one of the tracks of an answer to a task of tracking, with its label. Its
+    keyframes say where its box is; the box between two of them is worked out (`app.services.tracking.box_at`)."""
+
+    __tablename__ = "annotation_tracks"
+    __table_args__ = (UniqueConstraint("annotation_id", "position", name="uq_annotation_tracks_position"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    annotation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    label_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_labels.id"))
+    reason: Mapped[str | None] = mapped_column(Text)
+
+
+class TrackKeyframe(Base):
+    """Where the box of a track is at a time of the video (seconds): its corners are fractions of the frame, between 0
+    and 1. `outside` says that the object left the frame at that time: it is hidden from there until the next keyframe
+    that is not outside. A track has one keyframe at a time at most."""
+
+    __tablename__ = "track_keyframes"
+    __table_args__ = (
+        UniqueConstraint("track_id", "t", name="uq_track_keyframes_time"),
+        CheckConstraint("t >= 0 AND x1 >= 0 AND x2 <= 1 AND x1 < x2 AND y1 >= 0 AND y2 <= 1 AND y1 < y2", name="box"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    track_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_tracks.id", ondelete="CASCADE"), index=True)
+    t: Mapped[Decimal] = mapped_column(Numeric(12, 4))
+    x1: Mapped[float] = mapped_column(Float)
+    y1: Mapped[float] = mapped_column(Float)
+    x2: Mapped[float] = mapped_column(Float)
+    y2: Mapped[float] = mapped_column(Float)
+    outside: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+
 class ImageObject(Base):
     """A shape drawn on an image: a polygon (detection, segmentation) or an open line, with its label. The points are
     fractions of the image, between 0 and 1, so that the answer holds if the image is shown at another size. The shape

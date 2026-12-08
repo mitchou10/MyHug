@@ -6737,6 +6737,22 @@
             "title": "Regions",
             "description": "Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before."
           },
+          "tracks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TrackIn"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracks",
+            "description": "Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -6931,6 +6947,13 @@
             },
             "type": "array",
             "title": "Regions"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/TrackOut"
+            },
+            "type": "array",
+            "title": "Tracks"
           }
         },
         "type": "object",
@@ -6955,7 +6978,8 @@
           "captions",
           "objects",
           "keypoints",
-          "regions"
+          "regions",
+          "tracks"
         ],
         "title": "AnswerOut"
       },
@@ -10210,6 +10234,68 @@
           "origin"
         ],
         "title": "InferenceOut"
+      },
+      "KeyframeIn": {
+        "properties": {
+          "t": {
+            "type": "number",
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "T",
+            "description": "Seconds from the start of the video"
+          },
+          "box": {
+            "items": {
+              "type": "number",
+              "maximum": 1.0,
+              "minimum": 0.0
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Box",
+            "description": "`[x1, y1, x2, y2]`: fractions of the frame, the first corner before the second"
+          },
+          "outside": {
+            "type": "boolean",
+            "title": "Outside",
+            "description": "The object left the frame: it is hidden from this time on",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "t",
+          "box"
+        ],
+        "title": "KeyframeIn"
+      },
+      "KeyframeOut": {
+        "properties": {
+          "t": {
+            "type": "number",
+            "title": "T"
+          },
+          "box": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Box"
+          },
+          "outside": {
+            "type": "boolean",
+            "title": "Outside"
+          }
+        },
+        "type": "object",
+        "required": [
+          "t",
+          "box",
+          "outside"
+        ],
+        "title": "KeyframeOut"
       },
       "KeypointIn": {
         "properties": {
@@ -13766,6 +13852,7 @@
               "audio_segments",
               "audio_transcription",
               "video_segments",
+              "video_tracking",
               "timeseries_segments"
             ],
             "title": "Type",
@@ -14014,6 +14101,77 @@
         "additionalProperties": false,
         "type": "object",
         "title": "TaskPatch"
+      },
+      "TrackIn": {
+        "properties": {
+          "label_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Label Id"
+          },
+          "keyframes": {
+            "items": {
+              "$ref": "#/components/schemas/KeyframeIn"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Keyframes",
+            "description": "At least one where the object is seen"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label_id",
+          "keyframes"
+        ],
+        "title": "TrackIn"
+      },
+      "TrackOut": {
+        "properties": {
+          "label_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Label Id"
+          },
+          "keyframes": {
+            "items": {
+              "$ref": "#/components/schemas/KeyframeOut"
+            },
+            "type": "array",
+            "title": "Keyframes"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label_id",
+          "keyframes",
+          "reason"
+        ],
+        "title": "TrackOut"
       },
       "UnreadCountOut": {
         "properties": {

@@ -9,6 +9,7 @@ from app.models import AnnotationLabel, Proposal
 from app.services.annotations import (
     AnswerView,
     CellInput,
+    KeyframeInput,
     KeypointInput,
     LabelInput,
     ObjectInput,
@@ -19,6 +20,7 @@ from app.services.annotations import (
     ScaleInput,
     SpanInput,
     TaskView,
+    TrackInput,
 )
 
 Name = Annotated[str, Field(min_length=1, max_length=100)]
@@ -126,6 +128,7 @@ class TaskIn(BaseModel):
         "audio_segments",
         "audio_transcription",
         "video_segments",
+        "video_tracking",
         "timeseries_segments",
     ] = Field(
         description="The kind of answer: a label, passages marked with labels, questions with their answers, a label "
@@ -266,6 +269,38 @@ class RegionOut(BaseModel):
     reason: str | None
 
 
+class KeyframeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    t: float = Field(ge=0, le=1e9, allow_inf_nan=False, description="Seconds from the start of the video")
+    box: list[Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]] = Field(
+        min_length=4,
+        max_length=4,
+        description="`[x1, y1, x2, y2]`: fractions of the frame, the first corner before the second",
+    )
+    outside: bool = Field(False, description="The object left the frame: it is hidden from this time on")
+
+
+class TrackIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label_id: uuid.UUID
+    keyframes: list[KeyframeIn] = Field(max_length=5000, description="At least one where the object is seen")
+    reason: str | None = Field(None, max_length=2000)
+
+
+class KeyframeOut(BaseModel):
+    t: float
+    box: list[float]
+    outside: bool
+
+
+class TrackOut(BaseModel):
+    label_id: uuid.UUID
+    keyframes: list[KeyframeOut]
+    reason: str | None
+
+
 class KeypointIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -325,6 +360,12 @@ class AnswerIn(BaseModel):
         max_length=20000,
         description="Segments and transcription: the stretches of a sound, a video or a series, in seconds or in "
         "points. They replace the ones given before.",
+    )
+    tracks: list[TrackIn] | None = Field(
+        None,
+        max_length=500,
+        description="Tracking: the objects followed through a video, each with the keyframes of its box. They replace "
+        "the ones given before. The box between two keyframes is worked out by the server.",
     )
     status: Literal["draft", "submitted"] = "submitted"
     proposal_id: uuid.UUID | None = Field(
@@ -474,6 +515,8 @@ class AnswerOut(BaseModel):
     keypoints: list[KeypointOut]
     # A sound, a video or a series: its stretches.
     regions: list[RegionOut]
+    # A video: the objects followed through it.
+    tracks: list[TrackOut]
 
     @classmethod
     def of(cls, view: AnswerView) -> "AnswerOut":
@@ -544,7 +587,33 @@ class AnswerOut(BaseModel):
                 )
                 for r, ids in view.regions
             ],
+            tracks=[
+                TrackOut(
+                    label_id=t.label_id,
+                    keyframes=[
+                        KeyframeOut(t=float(k.t), box=[k.x1, k.y1, k.x2, k.y2], outside=k.outside) for k in frames
+                    ],
+                    reason=t.reason,
+                )
+                for t, frames in view.tracks
+            ],
         )
+
+    @staticmethod
+    def track_inputs(tracks: list[TrackIn] | None) -> list[TrackInput] | None:
+        if tracks is None:
+            return None
+        return [
+            TrackInput(
+                t.label_id,
+                [
+                    KeyframeInput(Decimal(str(k.t)), (k.box[0], k.box[1], k.box[2], k.box[3]), k.outside)
+                    for k in t.keyframes
+                ],
+                t.reason,
+            )
+            for t in tracks
+        ]
 
     @staticmethod
     def region_inputs(regions: list[RegionIn] | None) -> list[RegionInput] | None:

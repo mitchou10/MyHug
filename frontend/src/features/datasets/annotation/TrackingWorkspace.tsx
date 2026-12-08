@@ -6,6 +6,7 @@ import { Container } from '@/components/Container'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { boxAt as sharedBoxAt } from '@/lib/tracking'
 import { cn } from '@/lib/utils'
 import { VideoFrame } from '../components/viewers/VideoFrame'
 import { hue } from '../components/viewers/seed'
@@ -26,18 +27,7 @@ const quantize = (t: number) => Math.round(t * FPS) / FPS
 const at = (k: Keyframe, t: number) => Math.abs(k.t - t) < 0.5 / FPS
 const stroke = (label: string) => `hsl(${hue(label)} 75% 45%)`
 
-/** Where the box of a track is at time `t`: interpolated between two keyframes, held after the last, hidden once it left the frame. */
-function boxAt(track: ObjectTrack, t: number): Box | null {
-  const k = [...track.keyframes].sort((a, b) => a.t - b.t)
-  if (!k.length || t < k[0].t - 1e-6) return null
-  const i = k.findIndex((x) => x.t > t + 1e-6)
-  const a = i < 0 ? k[k.length - 1] : k[i - 1]
-  const b = i < 0 ? undefined : k[i]
-  if (a.outside) return null
-  if (!b || b.outside) return a.box
-  const f = (t - a.t) / (b.t - a.t)
-  return a.box.map((v, j) => v + (b.box[j] - v) * f) as Box
-}
+const boxAt = (track: ObjectTrack, t: number): Box | null => sharedBoxAt(track.keyframes, t)
 
 /** The stretches during which a track is visible, in seconds. */
 function visibleSpans(track: ObjectTrack, duration: number): [number, number][] {
