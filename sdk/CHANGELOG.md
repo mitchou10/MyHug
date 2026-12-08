@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.17.0...sdk-v0.18.0) (2026-12-08)
+
+
+### Features
+
+* **annotation:** object tracking in video ([e0a1119](https://github.com/mitchou10/MyHug/commit/e0a1119c07b1e565d4c336934709516a844154c0))
+
 ## [0.17.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.16.0...sdk-v0.17.0) (2026-12-08)
 
 
