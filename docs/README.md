@@ -28,6 +28,7 @@ Written in French, one file for each part of the product.
 | [Annotation of text and tables](backend-tabular-annotation.md) | Tasks, answers, schemas of columns, review of cells |
 | [Sounds, videos and series](backend-timed-media.md) | Segments, transcription, agreement, consensus, tracking |
 | [Pre-annotation](backend-preannotation.md) | Proposals, preannotators, the queue of work, privacy and trust |
+| [Quels modèles pour pré-annoter](preannotation-models.md) | Par quel modèle commencer pour chaque type de tâche, ce qu'il demande, comment en choisir un autre |
 | [Images](image-annotation-ideas.md) | Ideas and choices for the annotation of images |
 
 The [SDK](../sdk/README.md) and the [Helm chart](../helm/README.md) have their own README.
