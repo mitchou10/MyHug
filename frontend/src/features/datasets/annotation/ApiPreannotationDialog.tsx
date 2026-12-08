@@ -1,4 +1,5 @@
 import { CircleAlert, CircleCheck, Play, Square, Trash2 } from 'lucide-react'
+import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -21,7 +22,7 @@ const pct = (x: number) => `${Math.round(x * 100)} %`
 const snippet = (task: ApiTask, run: ApiRun) =>
   `from myhug import MyHug\n\ntask = MyHug().tasks.get("${task.id}")\nrun = task.run("${run.id}")\nrun.send_proposals(proposals)  # [{"split": "train", "row_index": 0, "label": "...", "confidence": 0.9}, ...]`
 
-const duration = (seconds: number, t: (k: string, o?: Record<string, unknown>) => string) =>
+const duration = (seconds: number, t: TFunction) =>
   seconds < 90 ? t('datasets.annotation.pre.queue.seconds', { n: seconds }) : seconds < 5400 ? t('datasets.annotation.pre.queue.minutes', { n: Math.round(seconds / 60) }) : t('datasets.annotation.pre.queue.hours', { n: Math.round(seconds / 3600) })
 
 /** The rows a preannotator could not do, and why. Read only when the list is opened. */
