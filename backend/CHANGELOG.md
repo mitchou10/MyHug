@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.0](https://github.com/mitchou10/MyHug/compare/backend-v0.37.0...backend-v0.38.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** proposals of shapes and points for images ([acf684e](https://github.com/mitchou10/MyHug/commit/acf684efa04c0dfccaa9f41f243b5e9d89201bb1)), closes [#169](https://github.com/mitchou10/MyHug/issues/169)
+
 ## [0.37.0](https://github.com/mitchou10/MyHug/compare/backend-v0.36.0...backend-v0.37.0) (2026-12-08)
 
 

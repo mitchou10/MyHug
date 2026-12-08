@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.24.0...sdk-v0.25.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** proposals of shapes and points for images ([acf684e](https://github.com/mitchou10/MyHug/commit/acf684efa04c0dfccaa9f41f243b5e9d89201bb1)), closes [#169](https://github.com/mitchou10/MyHug/issues/169)
+
 ## [0.24.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.23.0...sdk-v0.24.0) (2026-12-08)
 
 
