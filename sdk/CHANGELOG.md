@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.31.0...sdk-v0.32.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** proposals for time series ([dc28b01](https://github.com/mitchou10/MyHug/commit/dc28b018d2e26d5df1f4213cf845c2346eb10d2b)), closes [#187](https://github.com/mitchou10/MyHug/issues/187)
+
 ## [0.31.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.30.0...sdk-v0.31.0) (2026-12-08)
 
 

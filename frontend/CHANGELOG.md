@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.40.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.39.0...frontend-v0.40.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** proposals for time series ([dc28b01](https://github.com/mitchou10/MyHug/commit/dc28b018d2e26d5df1f4213cf845c2346eb10d2b)), closes [#187](https://github.com/mitchou10/MyHug/issues/187)
+
 ## [0.39.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.38.0...frontend-v0.39.0) (2026-12-08)
 
 
