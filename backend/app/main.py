@@ -33,8 +33,9 @@ from app.routers import (
     profile,
 )
 from app.routers.errors import register_error_handlers
+from app.version import VERSION
 
-app = FastAPI(title=settings.APP_NAME, docs_url="/api/docs", openapi_url="/api/openapi.json")
+app = FastAPI(title=settings.APP_NAME, version=VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json")
 
 # Only carries state/PKCE during the login redirect (short-lived, signed).
 # The real session lives server-side, in app.auth.deps.store.

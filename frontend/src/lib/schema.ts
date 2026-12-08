@@ -4450,6 +4450,11 @@ export interface components {
         ProfileOut: {
             /** Avatar Version */
             avatar_version: number | null;
+            /**
+             * Backend Version
+             * @default 0.44.2
+             */
+            backend_version: string;
         };
         /** ProgressOut */
         ProgressOut: {

@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.main import app
 from app.models import UserProfile
+from app.version import VERSION
 from tests.conftest import MemoryStore
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
@@ -22,7 +23,7 @@ def upload(client: httpx2.AsyncClient, data: bytes, name: str = "me.png", conten
 
 
 async def test_no_photo_at_first(client: httpx2.AsyncClient) -> None:
-    assert (await client.get("/api/me/profile")).json() == {"avatar_version": None}
+    assert (await client.get("/api/me/profile")).json() == {"avatar_version": None, "backend_version": VERSION}
     assert (await client.get("/api/me/avatar")).status_code == 404
 
 
@@ -32,7 +33,7 @@ async def test_upload_then_read_the_photo(client: httpx2.AsyncClient, store: Mem
     version = response.json()["avatar_version"]
     assert isinstance(version, int)
 
-    assert (await client.get("/api/me/profile")).json() == {"avatar_version": version}
+    assert (await client.get("/api/me/profile")).json() == {"avatar_version": version, "backend_version": VERSION}
     photo = await client.get("/api/me/avatar")
     assert photo.status_code == 200
     assert photo.content == PNG
@@ -79,7 +80,7 @@ async def test_delete_removes_the_photo_and_the_object(client: httpx2.AsyncClien
     assert (await client.delete("/api/me/avatar")).status_code == 204
     assert store.objects == {}
     assert (await client.get("/api/me/avatar")).status_code == 404
-    assert (await client.get("/api/me/profile")).json() == {"avatar_version": None}
+    assert (await client.get("/api/me/profile")).json() == {"avatar_version": None, "backend_version": VERSION}
 
 
 async def test_delete_without_photo_is_fine(client: httpx2.AsyncClient) -> None:
