@@ -30,15 +30,20 @@ class FakeAnnotation:
         self.params: dict[str, Any] = {}
 
     def add_task(
-        self, dataset: str = "ada/reviews", name: str = "Sentiment", labels: tuple[str, ...] = ("pos", "neg")
+        self,
+        dataset: str = "ada/reviews",
+        name: str = "Sentiment",
+        labels: tuple[str, ...] = ("pos", "neg"),
+        type: str = "classification",
+        config: dict | None = None,
     ) -> dict:
         task = {
             "id": str(uuid.uuid4()),
             "dataset": dataset,
             "name": name,
-            "type": "classification",
+            "type": type,
             "status": "open",
-            "config": {"text_column": "text"},
+            "config": config if config is not None else {"text_column": "text"},
             "labels": [
                 {
                     "id": str(uuid.uuid4()),
@@ -64,6 +69,25 @@ class FakeAnnotation:
         """Rows of a task for the preannotator to take, in order."""
         self.work_task = task
         self.work += [{"split": split, "row_index": n, "text": text} for n, text in enumerate(texts)]
+
+    def give_images(self, task: dict, images: list[dict], split: str = "train") -> None:
+        """Images of a task for the preannotator to take, in order: `{"path", "width", "height"}`."""
+        self.work_task = task
+        self.work += [
+            {
+                "split": split,
+                "row_index": n,
+                "text": None,
+                "image": {
+                    "path": image["path"],
+                    "url": image.get("url", f"https://files.example.com/{image['path']}?signature=x"),
+                    "content_type": image.get("content_type", "image/png"),
+                    "width": image.get("width"),
+                    "height": image.get("height"),
+                },
+            }
+            for n, image in enumerate(images)
+        ]
 
     def preannotator(self, request: httpx2.Request, body: Any, found: re.Match[str]) -> httpx2.Response:
         owner, name, what = found.groups()
@@ -108,6 +132,7 @@ class FakeAnnotation:
                             "text": r["text"],
                             "columns": None,
                             "values": None,
+                            "image": r.get("image"),
                         }
                         for r in taken
                     ],

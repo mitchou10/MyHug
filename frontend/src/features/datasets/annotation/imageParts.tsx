@@ -55,7 +55,7 @@ export function useAnswer({ task, split, row, last, onNext }: RowFormProps, read
   const busy = put.isPending || remove.isPending
   const submit = () => {
     if (!open || !ready || busy) return
-    put.mutate({ split, rowIndex: row.rowIndex, ...body() }, { onSuccess: () => { if (!last) onNext() } })
+    put.mutate({ split, rowIndex: row.rowIndex, proposalId: row.mine ? undefined : row.proposal?.id, ...body() }, { onSuccess: () => { if (!last) onNext() } })
   }
   return { put, remove, open, busy, submit, error: put.error ?? remove.error }
 }

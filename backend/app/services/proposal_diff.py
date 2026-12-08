@@ -13,6 +13,10 @@ def payload_of(body: Any) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if body.label_id is not None:
         out["label_id"] = str(body.label_id)
+    if body.labels is not None:
+        out["labels"] = [str(i) for i in body.labels]
+    if body.captions is not None:
+        out["captions"] = list(body.captions)
     if body.reason:
         out["reason"] = body.reason
     if body.value is not None:
@@ -64,6 +68,8 @@ def canonical(payload: dict[str, Any]) -> dict[str, Any]:
     """What counts when two payloads are compared: a reason is a comment, not a correction."""
     return {
         "label_id": payload.get("label_id"),
+        "labels": sorted(payload.get("labels") or []),
+        "captions": [c.strip() for c in payload.get("captions") or []],
         "value": None if payload.get("value") is None else float(payload["value"]),
         "spans": sorted(_span(s) for s in payload.get("spans") or []),
         "pairs": [_pair(p) for p in payload.get("pairs") or []],
@@ -121,6 +127,24 @@ def _pairs_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]]) -
     return total / size
 
 
+def _labels_effort(proposed: list[str], given: list[str]) -> float:
+    """1 - Jaccard of the labels of an image: the labels both sides have, over the labels either has."""
+    before, after = set(proposed), set(given)
+    union = before | after
+    return 1 - len(before & after) / len(union) if union else 0.0
+
+
+def _captions_effort(proposed: list[str], given: list[str]) -> float:
+    """The descriptions in the same order: each is as far as its text differs; one added or removed counts 1."""
+    size = max(len(proposed), len(given))
+    if size == 0:
+        return 0.0
+    total = float(abs(len(proposed) - len(given)))
+    for p, g in zip(proposed, given, strict=False):
+        total += 1 - SequenceMatcher(None, p.strip(), g.strip()).ratio()
+    return total / size
+
+
 def _cells_effort(proposed: list[dict[str, Any]], given: list[dict[str, Any]]) -> float:
     """The part of the flagged cells that differ (a column flagged by one side only, or flagged otherwise)."""
     before, after = {c["column"]: _cell(c) for c in proposed}, {c["column"]: _cell(c) for c in given}
@@ -143,10 +167,14 @@ def effort(
         score = abs(float(answer["value"]) - float(proposal["value"])) / (high - low)
     elif task_type == "ner":
         score = _spans_effort(proposal.get("spans") or [], answer.get("spans") or [])
-    elif task_type == "qa":
+    elif task_type in ("qa", "image_vqa"):
         score = _pairs_effort(proposal.get("pairs") or [], answer.get("pairs") or [])
     elif task_type == "cell_review":
         score = _cells_effort(proposal.get("cells") or [], answer.get("cells") or [])
+    elif task_type == "image_caption":
+        score = _captions_effort(proposal.get("captions") or [], answer.get("captions") or [])
+    elif task_type == "image_classification" and (proposal.get("labels") or answer.get("labels")):
+        score = _labels_effort(proposal.get("labels") or [], answer.get("labels") or [])
     else:
         score = 1.0  # a label: it is the same or it is not
     return min(1.0, max(score, 1e-6))

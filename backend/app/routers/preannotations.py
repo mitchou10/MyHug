@@ -30,6 +30,8 @@ def proposal_body(data) -> AnswerBody:  # noqa: ANN001
         pairs=AnswerOut.pair_inputs(p.pairs),
         cells=AnswerOut.cell_inputs(p.cells),
         value=Decimal(str(p.value)) if p.value is not None else None,
+        labels=p.labels,
+        captions=p.captions,
     )
 
 

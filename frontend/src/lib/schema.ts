@@ -1983,6 +1983,28 @@ export interface components {
              */
             code: "format_mismatch";
         };
+        /** ClaimImageOut */
+        ClaimImageOut: {
+            /**
+             * Path
+             * @description Where the image is in the dataset
+             */
+            path: string;
+            /**
+             * Url
+             * @description A signed address of the storage that opens this image, and no other, until a little after the lease ends. Fetch it with a plain GET: it needs no token (and must not be sent one)
+             */
+            url: string;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Width
+             * @description In pixels, when the file could be read
+             */
+            width: number | null;
+            /** Height */
+            height: number | null;
+        };
         /** ClaimIn */
         ClaimIn: {
             /**
@@ -2017,6 +2039,8 @@ export interface components {
              * @description A task on a table: the cells of the row, in the order of `columns`
              */
             values: unknown[] | null;
+            /** @description A task on images: the image of the row */
+            image?: components["schemas"]["ClaimImageOut"] | null;
         };
         /** ClaimTaskOut */
         ClaimTaskOut: {
@@ -4123,6 +4147,16 @@ export interface components {
             pairs?: components["schemas"]["PairIn"][] | null;
             /** Cells */
             cells?: components["schemas"]["CellIn"][] | null;
+            /**
+             * Labels
+             * @description An image that allows several labels (`image_classification`, `multiple`)
+             */
+            labels?: string[] | null;
+            /**
+             * Captions
+             * @description The descriptions of an image (`image_caption`)
+             */
+            captions?: string[] | null;
         };
         /**
          * QueueOut

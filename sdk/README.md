@@ -173,7 +173,7 @@ from myhug import Failed, Param, Preannotator, serve
 class Mood(Preannotator):
     name = "ada/mood"  # `owner/name`: the owner is the person who runs it
     version = "1.0"
-    task_types = ("classification",)  # classification, ner, qa, row_label, regression, cell_review
+    task_types = ("classification",)  # classification, ner, qa, row_label, regression, cell_review, image_*
     max_batch = 50  # the most items it takes at once
     params = (Param("margin", "number", default=0.0, min=0, max=1),)  # what a person may set
 
@@ -207,6 +207,9 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
   | `ner` | `task.entities([(start, end, "label"), (start, end, "label", value)])` (offsets of characters, the end excluded) |
   | `qa` | `task.answers([{"question": …, "answer": …}])`, or `"answer_span": (start, end)`, `"sources": [(start, end)]` |
   | `cell_review` | `task.cells([(column, "issue label"), (column, "issue label", corrected_value)])` |
+  | `image_classification` | `task.label("stop")`, or `task.multilabel(["red", "round"])` when `task.config["multiple"]` |
+  | `image_caption` | `task.describe(["A red stop sign"])` (1 to 10 descriptions) |
+  | `image_vqa` | `task.answers([{"question": "What does it say?", "answer": "stop"}])` (typed answers, no passages) |
 
   An item that cannot be done is `Failed("why")`. `predict` may also be `async def` (with `aserve`, a plain function is
   run in a thread). `task.params` holds the parameters of the run, defaults filled in; `task.type`, `task.labels`
@@ -222,14 +225,19 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
   mood.dry_run(mood.task("classification", ["pos", "neg"]), ["a great film", "dull"])
   mood.dry_run(mood.task("cell_review", ["outlier"]), [{"price": 5, "qty": 500}])  # a row: {"column": value}
   ```
+- **Images**: a task on images gives `item.image`, with `path`, `width`, `height` and `content_type`. `item.image.read()`
+  (or `await item.image.aread()`) is the file: the address is signed by the storage, opens this image only, and stops
+  working a little after the lease ends. Only `http` and `https` addresses are read. `dry_run` takes files
+  (`Path("a.png")`) or `Image(url)`.
 - **Trust**: run it with a token of the **Preannotator only** scope (made in your tokens page): it can register your
   preannotators, take their work and send their results, and read nothing else. The rows of a dataset go to a
   preannotator that somebody else runs only when the dataset's owner allows it (off by default); a preannotator only
   receives the rows of the runs launched for it, under a lease, and cannot send results for a lease it does not hold.
 - **Give it work**: `task.give("ada/mood", params={"margin": 0.2}, selection="sample", size=100, seed=7)` (selections:
   `unannotated`, the default, `all`, `sample`). The proposals appear in the annotation space like any other.
-- Working examples in [`examples/`](examples): `classify_text.py`, `find_entities.py`, `review_cells.py`. Images,
-  sounds and videos come with their own tasks (#125); `task_types` will grow with them.
+- Working examples in [`examples/`](examples): `classify_text.py`, `find_entities.py`, `review_cells.py`,
+  `describe_images.py`. Shapes and points on images, sounds and videos come with their own tasks (#125);
+  `task_types` will grow with them.
 
 ## What the core does
 

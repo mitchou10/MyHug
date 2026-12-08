@@ -44,12 +44,11 @@ it('lists the tasks of a dataset of images and makes one of each kind', async ()
   expect(b.datasets.tasks[0].wire.labels.map((l) => l.name)).toEqual(['red', 'round'])
 })
 
-it('shows the image of the row with its size, and has no pre-annotation button', async () => {
+it('shows the image of the row with its size', async () => {
   const user = userEvent.setup()
   const b = await open('/datasets/bob/signs')
   await user.click(await screen.findByRole('tab', { name: 'Annotation' }))
   expect(await screen.findByText('Kind')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Pre-annotation' })).not.toBeInTheDocument()
   b.go('Kind')
   const image = await screen.findByAltText('Image train/a.png')
   expect(image).toHaveAttribute('src', '/api/datasets/bob/signs/files/train/a.png?version=1')
@@ -141,4 +140,64 @@ it('reads the other split of the images', async () => {
   await screen.findByAltText('Image train/a.png')
   await user.click(screen.getByRole('button', { name: 'test' }))
   expect(await screen.findByAltText('Image test/d.png')).toBeInTheDocument()
+})
+
+// ---- the proposals of a model
+
+it('offers the pre-annotation for the tasks on images a model can answer, and not for the others', async () => {
+  const user = userEvent.setup()
+  await open('/datasets/bob/signs', [KIND, { ...KIND, name: 'Boxes', type: 'image_detection' }])
+  await user.click(await screen.findByRole('tab', { name: 'Annotation' }))
+  expect(await screen.findByText('Boxes')).toBeInTheDocument()
+  const buttons = await screen.findAllByRole('button', { name: 'Pre-annotation' })
+  expect(buttons).toHaveLength(1) // the task of labels, not the one of shapes
+  await user.click(buttons[0])
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+})
+
+it('starts the form from the proposed label, and the answer says which proposal it corrects', async () => {
+  const user = userEvent.setup()
+  const b = await open('/datasets/bob/signs')
+  const kind = b.task('Kind')
+  const run = b.datasets.addRun(kind.wire.id, { model: 'acme/clip', version: '1' })
+  const [stop, yieldLabel] = kind.wire.labels
+  const proposal = b.datasets.addProposal(run.id, 'train', 0, { label_id: stop.id }, 0.8)
+  b.go('Kind')
+  await screen.findByAltText('Image train/a.png')
+  expect(await screen.findByText(/acme\/clip/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /stop/ })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(screen.getByRole('button', { name: /yield/ }))
+  await user.click(screen.getByRole('button', { name: /Submit/ }))
+  await waitFor(() => expect(kind.answers.size).toBe(1))
+  expect([...kind.answers.values()][0]).toMatchObject({ label_id: yieldLabel.id, origin: 'model_edited', proposal_id: proposal.id })
+})
+
+it('keeps a proposed label as it was with one click', async () => {
+  const user = userEvent.setup()
+  const b = await open('/datasets/bob/signs')
+  const kind = b.task('Kind')
+  const run = b.datasets.addRun(kind.wire.id, { model: 'acme/clip', version: '1' })
+  b.datasets.addProposal(run.id, 'train', 0, { label_id: kind.wire.labels[1].id })
+  b.go('Kind')
+  await screen.findByAltText('Image train/a.png')
+  await user.click(await screen.findByRole('button', { name: 'Validate as it is' }))
+  await waitFor(() => expect(kind.answers.size).toBe(1))
+  expect([...kind.answers.values()][0]).toMatchObject({ label_id: kind.wire.labels[1].id, origin: 'model_accepted' })
+})
+
+it('starts from the proposed labels of a task that allows several, and from the proposed descriptions and questions', async () => {
+  const b = await open('/datasets/bob/signs')
+  const tags = b.task('Tags'), describe = b.task('Describe'), ask = b.task('Ask')
+  b.datasets.addProposal(b.datasets.addRun(tags.wire.id, { model: 'm' }).id, 'train', 0, { labels: tags.wire.labels.map((l) => l.id) })
+  b.datasets.addProposal(b.datasets.addRun(describe.wire.id, { model: 'm' }).id, 'train', 0, { captions: ['A red sign'] })
+  b.datasets.addProposal(b.datasets.addRun(ask.wire.id, { model: 'm' }).id, 'train', 0, { pairs: [{ question: 'What does it say?', answer: 'stop' }] })
+  b.go('Tags')
+  await screen.findByAltText('Image train/a.png')
+  expect(await screen.findByRole('button', { name: /red/ })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: /round/ })).toHaveAttribute('aria-pressed', 'true')
+  b.go('Describe')
+  expect(await screen.findByDisplayValue('A red sign')).toBeInTheDocument()
+  b.go('Ask')
+  expect(await screen.findByDisplayValue('What does it say?')).toBeInTheDocument()
+  expect(screen.getByDisplayValue('stop')).toBeInTheDocument()
 })

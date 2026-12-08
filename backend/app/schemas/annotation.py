@@ -387,6 +387,12 @@ class ProposalPayload(BaseModel):
     spans: list[SpanIn] | None = Field(None, max_length=500)
     pairs: list[PairIn] | None = Field(None, max_length=50)
     cells: list[CellIn] | None = Field(None, max_length=1000)
+    labels: list[uuid.UUID] | None = Field(
+        None, max_length=200, description="An image that allows several labels (`image_classification`, `multiple`)"
+    )
+    captions: list[Annotated[str, Field(max_length=2000)]] | None = Field(
+        None, max_length=10, description="The descriptions of an image (`image_caption`)"
+    )
 
     @classmethod
     def of(cls, payload: dict[str, Any]) -> "ProposalPayload":
@@ -412,6 +418,8 @@ class ProposalPayload(BaseModel):
                 for p in pairs
             ],
             cells=payload.get("cells"),
+            labels=payload.get("labels"),
+            captions=payload.get("captions"),
         )
 
 

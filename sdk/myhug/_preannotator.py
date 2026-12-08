@@ -1,18 +1,34 @@
 """What the blocking `serve` and the asyncio `aserve` share: the items to read, the results to give, the helpers that
 build them, and the checks that a result is of the right shape for its task. Nothing here talks to the server."""
 
+import asyncio
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
+from urllib.request import urlopen
 
 from myhug._models import AppSchemasPreannotationClaimOut, ClaimItemOut
 
 # What a preannotator can answer for now (what the platform takes as a proposal).
-TASK_TYPES = ("classification", "ner", "qa", "row_label", "regression", "cell_review")
+TASK_TYPES = (
+    "classification",
+    "ner",
+    "qa",
+    "row_label",
+    "regression",
+    "cell_review",
+    "image_classification",
+    "image_caption",
+    "image_vqa",
+)
 PARAM_TYPES = ("string", "integer", "number", "boolean", "choice")
-PAYLOAD_KEYS = {"label_id", "reason", "value", "spans", "pairs", "cells"}
+PAYLOAD_KEYS = {"label_id", "reason", "value", "spans", "pairs", "cells", "labels", "captions"}
 MAX_ERROR = 2000
+MAX_CAPTIONS = 10
+READ_TIMEOUT = 60.0
 
 
 class InvalidResult(ValueError):
@@ -20,8 +36,41 @@ class InvalidResult(ValueError):
 
 
 @dataclass(frozen=True)
+class Image:
+    """The image of an item: where to read it, and what is known of it. `url` is a signed address of the storage that
+    opens this image for a while: `read()` fetches it (the bytes of the file), with no token."""
+
+    url: str
+    path: str = ""
+    content_type: str = ""
+    width: int | None = None
+    height: int | None = None
+    local: bool = field(default=False, repr=False)  # a file of this machine, made for a trial
+
+    def read(self) -> bytes:
+        """The bytes of the file (a PNG, a JPEG...). Only an `http` or `https` address is read, and a file of this
+        machine only when it was given by you for a trial."""
+        scheme = urlsplit(self.url).scheme
+        if scheme not in ("http", "https") and not (self.local and scheme == "file"):
+            raise ValueError(f"An image is read from an http address, not {scheme or 'this'!r}")
+        with urlopen(self.url, timeout=READ_TIMEOUT) as answer:  # noqa: S310 - the scheme is checked above
+            return answer.read()
+
+    async def aread(self) -> bytes:
+        """`read`, without holding the event loop."""
+        return await asyncio.to_thread(self.read)
+
+    @classmethod
+    def of_file(cls, path: str | Path) -> "Image":
+        """An image of this machine, for a trial (`dry_run`)."""
+        found = Path(path).resolve()
+        return cls(found.as_uri(), found.name, local=True)
+
+
+@dataclass(frozen=True)
 class Item:
-    """A row to do. A task on text gives `text`; a task on a table gives `columns` and `values`, and `row` is both."""
+    """A row to do. A task on text gives `text`; a task on a table gives `columns` and `values`, and `row` is both. A
+    task on images gives `image`."""
 
     ref: str
     text: str | None = None
@@ -29,6 +78,7 @@ class Item:
     values: tuple[Any, ...] | None = None
     split: str = ""
     row_index: int = 0
+    image: Image | None = None
 
     @property
     def row(self) -> dict[str, Any]:
@@ -44,14 +94,27 @@ class Item:
             values=tuple(claimed.values) if claimed.values is not None else None,
             split=claimed.split,
             row_index=claimed.row_index,
+            image=Image(
+                claimed.image.url,
+                claimed.image.path,
+                claimed.image.content_type,
+                claimed.image.width,
+                claimed.image.height,
+            )
+            if claimed.image is not None
+            else None,
         )
 
     @classmethod
-    def sample(cls, what: "str | dict[str, Any] | Item", place: int = 0) -> "Item":
-        """An item for a trial: a text, a row (`{"column": value}`), or an item as it is."""
+    def sample(cls, what: "str | Path | Image | dict[str, Any] | Item", place: int = 0) -> "Item":
+        """An item for a trial: a text, a file of an image (a `Path`), an `Image`, a row (`{"column": value}`), or an
+        item as it is."""
         if isinstance(what, Item):
             return what
         ref = f"trial:{place}"
+        if isinstance(what, Path | Image):
+            image = what if isinstance(what, Image) else Image.of_file(what)
+            return cls(ref=ref, split="trial", row_index=place, image=image)
         if isinstance(what, str):
             return cls(ref=ref, text=what, split="trial", row_index=place)
         return cls(ref=ref, columns=tuple(what), values=tuple(what.values()), split="trial", row_index=place)
@@ -108,11 +171,20 @@ class PredictTask:
     # ---- the helpers: one per kind of answer
 
     def label(self, name: str, *, confidence: float | None = None, reason: str | None = None) -> Result:
-        """`classification` and `row_label`: the label of the item."""
+        """`classification`, `row_label` and `image_classification`: the label of the item."""
         payload: dict[str, Any] = {"label_id": self._id(name)}
         if reason:
             payload["reason"] = reason
         return Result(payload, confidence)
+
+    def multilabel(self, names: Iterable[str], *, confidence: float | None = None) -> Result:
+        """`image_classification` of a task that allows several labels (`config["multiple"]`): the labels of the
+        image, each once."""
+        return Result({"labels": [self._id(name) for name in dict.fromkeys(names)]}, confidence)
+
+    def describe(self, texts: Iterable[str], *, confidence: float | None = None) -> Result:
+        """`image_caption`: one or several descriptions of the image, each a line of text."""
+        return Result({"captions": [str(text) for text in texts]}, confidence)
 
     def value(self, number: float, *, confidence: float | None = None) -> Result:
         """`regression`: the number."""
@@ -141,7 +213,7 @@ class PredictTask:
 
     def answers(self, pairs: Iterable[dict[str, Any]], *, confidence: float | None = None) -> Result:
         """`qa`: `{"question": …, "answer": …}`, or `"answer_span": (start, end)` for a passage of the text, and
-        `"sources": [(start, end)]`."""
+        `"sources": [(start, end)]`. `image_vqa`: `{"question": …, "answer": …}` only, an image has no passages."""
         out = []
         for pair in pairs:
             made: dict[str, Any] = {"question": pair["question"]}
@@ -215,6 +287,20 @@ def check(task: PredictTask, item: Item, result: Result) -> str | None:
     if task.type in ("classification", "row_label"):
         if payload.get("label_id") not in known:
             return "A label of the task is needed: use task.label(name)"
+    elif task.type == "image_classification":
+        return _check_image_labels(task, payload, known)
+    elif task.type == "image_caption":
+        texts = payload.get("captions")
+        if not isinstance(texts, list) or not 1 <= len(texts) <= MAX_CAPTIONS:
+            return f"1 to {MAX_CAPTIONS} descriptions are needed: use task.describe([...])"
+        if any(not isinstance(t, str) or not t.strip() for t in texts):
+            return "A description says something"
+    elif task.type == "image_vqa":
+        pairs = payload.get("pairs")
+        if not isinstance(pairs, list) or not pairs or any(not str(p.get("question", "")).strip() for p in pairs):
+            return "Questions with their answers are needed: use task.answers([...])"
+        if any(p.get("answer_span") or p.get("sources") for p in pairs):
+            return "An image has no passages: the answer is a text"
     elif task.type == "regression":
         number = payload.get("value")
         if isinstance(number, bool) or not isinstance(number, int | float) or not math.isfinite(number):
@@ -236,6 +322,16 @@ def check(task: PredictTask, item: Item, result: Result) -> str | None:
                 return f"The row has no column {cell.get('column')!r}"
     else:
         return f"A preannotator does not answer {task.type} yet"
+    return None
+
+
+def _check_image_labels(task: PredictTask, payload: dict[str, Any], known: set[str]) -> str | None:
+    if task.config.get("multiple"):
+        labels = payload.get("labels")
+        if not isinstance(labels, list) or not labels or any(i not in known for i in labels):
+            return "This task allows several labels: use task.multilabel([...]), with labels of the task"
+    elif payload.get("label_id") not in known:
+        return "A label of the task is needed: use task.label(name)"
     return None
 
 

@@ -117,6 +117,7 @@ const canon = (p: Payload) => JSON.stringify({
   spans: (p.spans ?? []).map((x) => [x.start, x.end, x.label_id, x.value ?? '']).sort(),
   pairs: (p.pairs ?? []).map((x) => [x.question.trim(), (x.answer ?? '').trim()]),
   cells: (p.cells ?? []).map((x) => [x.column, x.issue_label_id, x.corrected_value ?? '']).sort(),
+  labels: [...(p.labels ?? [])].sort(), captions: (p.captions ?? []).map((c) => c.trim()),
 })
 
 export interface FakeDatasetsApi {
@@ -327,7 +328,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         split: proposal.split, row_index: proposal.row_index, status: 'submitted', source: 'human', origin: 'model_accepted', proposal_id: proposal.id, label_id: p.label_id ?? null, reason: p.reason ?? null, value: p.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(owner.answers.size).padStart(2, '0')}Z`,
         spans: (p.spans ?? []).map((x) => ({ label_id: x.label_id, start: x.start, end: x.end, text: '', value: x.value ?? null, reason: x.reason ?? null })),
         pairs: (p.pairs ?? []).map((x) => ({ question: x.question, answer: x.answer ?? '', answer_span: x.answer_span ?? null, sources: [], reason: x.reason ?? null })),
-        warnings: [], cells: (p.cells ?? []).map((x, i) => ({ column: x.column, position: i, issue_label_id: x.issue_label_id, original_value: null, corrected_value: x.corrected_value ?? null, reason: x.reason ?? null })), cell_warnings: [], labels: [], captions: [], objects: [], keypoints: [], regions: [], tracks: [],
+        warnings: [], cells: (p.cells ?? []).map((x, i) => ({ column: x.column, position: i, issue_label_id: x.issue_label_id, original_value: null, corrected_value: x.corrected_value ?? null, reason: x.reason ?? null })), cell_warnings: [], labels: p.labels ?? [], captions: p.captions ?? [], objects: [], keypoints: [], regions: [], tracks: [],
       }
       owner.answers.set(`${proposal.split}/${proposal.row_index}`, answer)
       decide(owner, proposal, 'accepted', 0, data.decision_ms ?? null)
@@ -486,7 +487,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         const [owner, name] = task.wire.dataset.split('/')
         const kind = task.wire.type.split('_')[0]
         const rows = all.slice(offset, offset + limit).map((row, i) => ({
-          row_index: offset + i, text: '', values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: null,
+          row_index: offset + i, text: '', values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: proposalOf(task, split, offset + i),
           media: kind === 'audio' || kind === 'video' ? { path: String(row[0]), url: `/api/datasets/${owner}/${name}/files/${row[0]}?version=1&format=stream`, peaks_url: null, proxy_url: null, duration_s: 2.5, sample_rate: 44100, channels: 1, fps: kind === 'video' ? 25 : null, width: kind === 'video' ? 640 : null, height: kind === 'video' ? 360 : null } : null,
           series: kind === 'timeseries' ? { id: `00000000-0000-0000-0000-00000000000${i}`, key: String(row[0]), points: 2, time_column: 'time', start: '2026-01-01T00:00:00Z', end: '2026-01-01T01:00:00Z', freq: 'PT1H', value_columns: ['v'] } : null,
           image: kind !== 'image' ? null : { path: String(row[0]), url: `/api/datasets/${owner}/${name}/files/${row[0]}?version=1`, width: (row[1] as number | undefined) ?? null, height: (row[2] as number | undefined) ?? null },
@@ -680,7 +681,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (data.proposal_id && !linked) return fail(404, 'This proposal does not exist')
       if (linked && decidedBy(task, linked) && answer.status === 'submitted') return fail(409, 'You already decided on this proposal: a decision does not change')
       if (linked) {
-        const same = canon(linked.payload) === canon({ label_id: data.label_id, value: data.value, spans: data.spans, pairs: data.pairs, cells: data.cells })
+        const same = canon(linked.payload) === canon({ label_id: data.label_id, value: data.value, spans: data.spans, pairs: data.pairs, cells: data.cells, labels: data.labels, captions: data.captions })
         answer.origin = same ? 'model_accepted' : 'model_edited'
         answer.proposal_id = linked.id
         if (answer.status === 'submitted') decide(task, linked, same ? 'accepted' : 'edited', same ? 0 : 1, data.decision_ms ?? null)
