@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/mitchou10/MyHug/compare/worker-v0.6.0...worker-v0.6.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **docker:** take the Debian security fixes in the runtime images ([df64d1f](https://github.com/mitchou10/MyHug/commit/df64d1f8d3dffb3553fe0d1c85160322226b243a))
+
 ## [0.6.0](https://github.com/mitchou10/MyHug/compare/worker-v0.5.0...worker-v0.6.0) (2026-12-07)
 
 
