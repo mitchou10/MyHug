@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.26.0...frontend-v0.27.0) (2026-12-08)
+
+
+### Features
+
+* **annotation:** agreement between annotators, review of disagreements and consensus ([bcc55d9](https://github.com/mitchou10/MyHug/commit/bcc55d906edd46d16936c9458c1a33d53af15744))
+
 ## [0.26.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.25.0...frontend-v0.26.0) (2026-12-08)
 
 
