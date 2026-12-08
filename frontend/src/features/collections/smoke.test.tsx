@@ -5,13 +5,16 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { bob, stubBackend, testQueryClient } from '@/test/render'
+import type { SeedDataset } from '@/test/fakeDatasetsApi'
 import type { SeedModel } from '@/test/fakeModelsApi'
 import { DatasetDetailPage } from '../datasets/pages/DatasetDetailPage'
 import { ModelDetailPage } from '../models/pages/ModelDetailPage'
 import { CollectionDetailPage } from './pages/CollectionDetailPage'
 import { CollectionsPage } from './pages/CollectionsPage'
 
-// The models are the API's (the datasets and the collections are still local): the ones a collection mentions.
+// The models and the datasets are the API's (the collections are still local): the ones a collection mentions.
+const DATASETS: SeedDataset[] = [{ owner: 'mitchou', name: 'street-signs', description: 'Road signs.', modality: 'image' }]
+
 const MODELS: SeedModel[] = [
   { owner: 'mitchou', name: 'sentiment-fr-v2', description: 'Sentiment of French texts.' },
   { owner: 'lab', name: 'zero-shot-text' },
@@ -20,7 +23,7 @@ const MODELS: SeedModel[] = [
 ]
 
 function at(path: string) {
-  stubBackend(bob, undefined, { models: MODELS })
+  stubBackend(bob, undefined, { models: MODELS, datasets: DATASETS })
   return render(
     <QueryClientProvider client={testQueryClient()}>
       <AuthProvider>
@@ -47,9 +50,9 @@ describe('collections', () => {
     expect(container.textContent).not.toContain('Vision routière') // owned by lab
   })
 
-  it('shows the items of a collection with their notes, a model that is not there as missing', async () => {
+  it('shows the items of a collection with their notes, a model or dataset that is not there as missing', async () => {
     const { container } = at('/collections/lab/vision-routiere')
-    expect(container.textContent).toContain('mitchou/street-signs')
+    expect(await screen.findByText('mitchou/street-signs')).toBeTruthy() // a dataset of the API, drawn as a card
     expect(container.textContent).toContain('Détection des panneaux.')
     expect(await screen.findAllByText(/lab\/detector-v3 · /)).toBeTruthy() // not in the API: shown as missing
   })

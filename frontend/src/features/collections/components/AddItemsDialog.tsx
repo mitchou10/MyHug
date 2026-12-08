@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { DATASETS } from '@/features/datasets/mockData'
+import { useDatasetList } from '@/features/datasets/api/datasets'
+import { NO_FILTERS as NO_DATASET_FILTERS } from '@/features/datasets/api/keys'
 import { useModelList } from '@/features/models/api/models'
 import { NO_FILTERS } from '@/features/models/types'
 import { addItem, hasItem, useCollections, type ItemType } from '../store'
@@ -15,14 +16,16 @@ export function AddItemsDialog({ collectionId, open, onOpenChange }: { collectio
   const collection = useCollections().collections.find((c) => c.id === collectionId)
   const [type, setType] = useState<ItemType>('dataset')
   const [query, setQuery] = useState('')
-  // Models are searched on the server: only the ones the person can see come back.
-  const found = useModelList({ ...NO_FILTERS, q: useDeferredValue(query) }, type === 'model')
+  // Both are searched on the server: only the ones the person can see come back.
+  const search = useDeferredValue(query)
+  const foundModels = useModelList({ ...NO_FILTERS, q: search }, type === 'model')
+  const foundDatasets = useDatasetList({ ...NO_DATASET_FILTERS, q: search })
   if (!collection) return null
 
   const q = query.trim().toLowerCase()
   const rows = (type === 'dataset'
-    ? DATASETS.map((d) => ({ ref: `${d.owner}/${d.name}`, text: d.description, tags: d.tags }))
-    : found.items.filter((m) => m.visibility === 'public' || m.owner === collection.owner).map((m) => ({ ref: m.address, text: m.description, tags: m.tags }))
+    ? foundDatasets.items.filter((d) => d.visibility === 'public' || d.owner === collection.owner).map((d) => ({ ref: `${d.owner}/${d.name}`, text: d.description, tags: d.tags }))
+    : foundModels.items.filter((m) => m.visibility === 'public' || m.owner === collection.owner).map((m) => ({ ref: m.address, text: m.description, tags: m.tags }))
   ).filter((r) => !q || `${r.ref} ${r.text} ${r.tags.join(' ')}`.toLowerCase().includes(q))
 
   return (

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DatasetCard } from '@/features/datasets/components/DatasetCard'
 import { formatCount } from '@/features/datasets/format'
-import { getDataset } from '@/features/datasets/mockData'
+import { useDataset } from '@/features/datasets/api/datasets'
 import { ModelCard } from '@/features/models/components/ModelCard'
 import { useModel } from '@/features/models/api/models'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -26,6 +26,13 @@ function ModelItem({ owner, name, reference }: { owner: string; name: string; re
   const model = useModel(owner, name)
   if (model.data) return <ModelCard model={model.data} />
   return model.isPending ? <div className="h-40 animate-pulse rounded-xl bg-muted" /> : <Missing reference={reference} />
+}
+
+/** A dataset of a collection, asked of the API: one that is private (or gone) is shown as missing, never as forbidden. */
+function DatasetItem({ owner, name, reference }: { owner: string; name: string; reference: string }) {
+  const dataset = useDataset(owner, name)
+  if (dataset.data) return <DatasetCard dataset={dataset.data} />
+  return dataset.isPending ? <div className="h-40 animate-pulse rounded-xl bg-muted" /> : <Missing reference={reference} />
 }
 
 /** One collection: what its author gathered and why. The author can edit it, reorder it and write a note on each item. */
@@ -74,10 +81,9 @@ export function CollectionDetailPage() {
       <div className="mt-8 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
         {c.items.map((item, i) => {
           const [o, n] = item.ref.split('/')
-          const dataset = item.type === 'dataset' ? getDataset(o, n) : undefined
           return (
             <div key={`${item.type}:${item.ref}`} className="space-y-2">
-              {dataset ? <DatasetCard dataset={dataset} /> : item.type === 'model' ? <ModelItem owner={o} name={n} reference={item.ref} /> : <Missing reference={item.ref} />}
+              {item.type === 'dataset' ? <DatasetItem owner={o} name={n} reference={item.ref} /> : <ModelItem owner={o} name={n} reference={item.ref} />}
               {mine ? (
                 <div className="flex items-center gap-1">
                   <Input className="h-8" aria-label={t('collections.note')} placeholder={t('collections.note')} defaultValue={item.note ?? ''} onBlur={(e) => setNote(c.id, item.type, item.ref, e.target.value.trim())} />
