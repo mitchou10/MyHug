@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.0](https://github.com/mitchou10/MyHug/compare/v0.53.0...v0.54.0) (2026-12-08)
+
+
+### Features
+
+* **preannotation:** proposals for sounds and videos ([4093a9f](https://github.com/mitchou10/MyHug/commit/4093a9fa7369247bd23abb78c2fd4e56238eb21d)), closes [#174](https://github.com/mitchou10/MyHug/issues/174)
+
 ## [0.53.0](https://github.com/mitchou10/MyHug/compare/v0.52.0...v0.53.0) (2026-12-08)
 
 
