@@ -37,6 +37,39 @@ def _in(values: tuple[str, ...]) -> str:
     return ", ".join(repr(v) for v in values)
 
 
+class Preannotator(Base):
+    """A program that makes proposals (a worker, a script, a service) and **registered itself**: who it is, and what it
+    can do. It is known by its owner and its name. Whether it is there is not stored: it is worked out from the last
+    sign of life (`last_seen_at`), so a program that stops is offline a little later, without anybody saying so."""
+
+    __tablename__ = "preannotators"
+    __table_args__ = (
+        UniqueConstraint("owner", "name", name="uq_preannotators_name"),
+        CheckConstraint("max_batch >= 1", name="max_batch"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    # Whose it is: the sub of the identity provider and the username (lower case), which is in its address.
+    owner_id: Mapped[str] = mapped_column(String(255), index=True)
+    owner: Mapped[str] = mapped_column(String(255))
+    name: Mapped[str] = mapped_column(String(100))
+    version: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    description: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    # What it can do: the kinds of task it answers, the kinds of data it reads (empty: any), the languages it says it
+    # speaks (empty: not said), the largest batch it takes, and the parameters it accepts (a small schema).
+    task_types: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    modalities: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    languages: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    max_batch: Mapped[int] = mapped_column(Integer, default=100, server_default="100")
+    params: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    # Private to its owner, or usable by the people who can edit the dataset it is asked to work on.
+    shared: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    registered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set when it says it leaves: it is offline until it registers again.
+    left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class PreannotationRun(Base):
     """A batch of proposals that a model made for the rows of a task. The platform runs no model: whoever runs one
     (a script, a notebook) opens a run, sends what it predicted in batches, and closes it. `model` and `version` say

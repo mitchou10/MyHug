@@ -5663,6 +5663,303 @@
         }
       }
     },
+    "/api/preannotators": {
+      "get": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "The preannotators I can use, with whether they are there",
+        "description": "Mine; and, with `dataset` (one that I can edit), the ones others share that can read its data. `task_type` keeps those that answer that kind of task, `online` those that are (or are not) there: one that stopped is still listed, as offline.",
+        "operationId": "list_preannotators_api_preannotators_get",
+        "parameters": [
+          {
+            "name": "task_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 30
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Type"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300,
+                  "pattern": "^[^/]+/[^/]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`owner/name`",
+              "title": "Dataset"
+            },
+            "description": "`owner/name`"
+          },
+          {
+            "name": "online",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Online"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PreannotatorOut"
+                  },
+                  "title": "Response List Preannotators Api Preannotators Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/preannotators/{owner}/{name}": {
+      "put": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "Register: say that I am here and what I can do",
+        "description": "Only for its owner. The same call twice changes nothing; a call after a change replaces what it said, and brings back one that had left. The kinds of task are checked against the ones the platform has.",
+        "operationId": "register_api_preannotators__owner___name__put",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreannotatorIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreannotatorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "One of my preannotators",
+        "operationId": "get_preannotator_api_preannotators__owner___name__get",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreannotatorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "Leave: I am gone (doing it again changes nothing)",
+        "description": "It is offline from now and stays listed, so that what people decided of its proposals keeps its name.",
+        "operationId": "leave_api_preannotators__owner___name__delete",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/preannotators/{owner}/{name}/heartbeat": {
+      "post": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "Say that I am still there",
+        "description": "To send every half minute or so: after a few missed ones the preannotator is offline. Refused (409) for one that left: register it again.",
+        "operationId": "heartbeat_api_preannotators__owner___name__heartbeat_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreannotatorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/datasets/{owner}/{name}/schema": {
       "get": {
         "tags": [
@@ -12448,6 +12745,150 @@
         ],
         "title": "PairOut"
       },
+      "ParamIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "title": "Name",
+            "description": "Lower case letters, digits and _, starting with a letter"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "string",
+              "integer",
+              "number",
+              "boolean",
+              "choice"
+            ],
+            "title": "Type"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "choices": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Choices"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Description",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "ParamIn"
+      },
+      "ParamOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "default": {
+            "title": "Default"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "default",
+          "min",
+          "max",
+          "choices",
+          "description"
+        ],
+        "title": "ParamOut"
+      },
       "PartOut": {
         "properties": {
           "number": {
@@ -12511,6 +12952,179 @@
           "expires_in"
         ],
         "title": "PartsOut"
+      },
+      "PreannotatorIn": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Version",
+            "default": ""
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Description",
+            "default": ""
+          },
+          "task_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Task Types",
+            "description": "The kinds of task it answers, as the tasks name them (`ner`, …)"
+          },
+          "modalities": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "text",
+                "image",
+                "audio",
+                "video",
+                "tabular",
+                "timeseries"
+              ]
+            },
+            "type": "array",
+            "title": "Modalities",
+            "description": "The kinds of data it reads. Empty: any of the ones its tasks read"
+          },
+          "languages": {
+            "items": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Languages"
+          },
+          "max_batch": {
+            "type": "integer",
+            "maximum": 2000.0,
+            "minimum": 1.0,
+            "title": "Max Batch",
+            "description": "The most items it takes at once",
+            "default": 100
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/ParamIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Params",
+            "description": "What a person may set when it is asked to work"
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared",
+            "description": "Usable by the people who can edit the dataset it is asked to work on, not only by its owner",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task_types"
+        ],
+        "title": "PreannotatorIn",
+        "description": "What a preannotator says of itself when it registers."
+      },
+      "PreannotatorOut": {
+        "properties": {
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "task_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Task Types"
+          },
+          "modalities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Modalities"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "max_batch": {
+            "type": "integer",
+            "title": "Max Batch"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/ParamOut"
+            },
+            "type": "array",
+            "title": "Params"
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online"
+          },
+          "left": {
+            "type": "boolean",
+            "title": "Left"
+          },
+          "registered_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Registered At"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Seen At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "owner",
+          "name",
+          "version",
+          "description",
+          "task_types",
+          "modalities",
+          "languages",
+          "max_batch",
+          "params",
+          "shared",
+          "online",
+          "left",
+          "registered_at",
+          "last_seen_at"
+        ],
+        "title": "PreannotatorOut"
       },
       "PredictOut": {
         "properties": {
