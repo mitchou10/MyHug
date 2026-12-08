@@ -929,18 +929,20 @@
     "filesRows": "{{count}} rows",
     "notFound": "This dataset does not exist.",
     "images": {
-      "more": "{{count}} more images",
       "none": "No image in this dataset yet."
     },
     "audios": {
-      "none": "No sound in this dataset yet.",
-      "more": "{{count}} more sounds"
+      "none": "No sound in this dataset yet."
     },
     "videos": {
-      "none": "No video in this dataset yet.",
-      "more": "{{count}} more videos"
+      "none": "No video in this dataset yet."
     },
-    "downloadFile": "Download {{path}}"
+    "downloadFile": "Download {{path}}",
+    "pager": {
+      "prev": "Previous page",
+      "next": "Next page",
+      "shown": "{{from}}–{{to}} of {{total}}"
+    }
   },
   "models": {
     "title": "Models",

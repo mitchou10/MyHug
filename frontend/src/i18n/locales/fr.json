@@ -929,18 +929,20 @@
     "filesRows": "{{count}} lignes",
     "notFound": "Ce dataset n’existe pas.",
     "images": {
-      "more": "{{count}} images de plus",
       "none": "Aucune image dans ce jeu de données pour le moment."
     },
     "audios": {
-      "none": "Aucun son dans ce jeu de données pour le moment.",
-      "more": "{{count}} sons de plus"
+      "none": "Aucun son dans ce jeu de données pour le moment."
     },
     "videos": {
-      "none": "Aucune vidéo dans ce jeu de données pour le moment.",
-      "more": "{{count}} vidéos de plus"
+      "none": "Aucune vidéo dans ce jeu de données pour le moment."
     },
-    "downloadFile": "Télécharger {{path}}"
+    "downloadFile": "Télécharger {{path}}",
+    "pager": {
+      "prev": "Page précédente",
+      "next": "Page suivante",
+      "shown": "{{from}}–{{to}} sur {{total}}"
+    }
   },
   "models": {
     "title": "Modèles",
