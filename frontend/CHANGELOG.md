@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.45.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.44.0...frontend-v0.45.0) (2026-12-08)
+
+
+### Features
+
+* **datasets:** turn the pages of the list of files ([201d464](https://github.com/mitchou10/MyHug/commit/201d4643ab9c9dcb6b4ce5c6c3b2547bbcf941b4))
+
 ## [0.44.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.43.0...frontend-v0.44.0) (2026-12-08)
 
 
