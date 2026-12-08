@@ -633,6 +633,40 @@ et les séries temporelles ont chacun leur issue.
   `task.transcript([(début, fin, "texte")])`, `dry_run` sur des `Media(...)` (la durée sert à vérifier les plages),
   l'exemple `sdk/examples/mark_sounds.py`.
 
+## 12quaterdecies. Les propositions interactives (issue 171, épopée 125)
+
+Quatrième morceau : une personne clique un objet (ou trace une boîte autour) et un préannotateur qui est là rend le
+polygone en quelques secondes (SAM et ses semblables). Ce n'est ni un lot ni une proposition.
+
+- **Ce n'est pas une proposition.** Rien n'est gardé pour un modèle et rien n'est compté : le polygone est un
+  **brouillon de la personne**, qu'elle corrige et valide comme une forme dessinée ; sa réponse est `human`, sans
+  `proposal_id`. Les statistiques par modèle n'en parlent donc pas.
+- **Le préannotateur annonce `interactive`** à l'enregistrement (refusé s'il ne répond ni `image_detection` ni
+  `image_segmentation`). Comme tous les préannotateurs il vient chercher son travail : `POST
+  /api/preannotators/{owner}/{name}/calls/claim` retient la question quelques secondes (`INTERACTIVE_WAIT_SECONDS`) et rend
+  un appel (`id` nul s'il n'y en a pas : demander de nouveau tout de suite). Un appel porte l'image (adresse signée, valable
+  `INTERACTIVE_IMAGE_SECONDS`, sans jeton), les labels de la tâche et le prompt : `points` (`x`, `y`, `positive`) et/ou
+  `box` `[x1, y1, x2, y2]`, en fractions de l'image, et le label choisi. Il répond à `/calls/{id}/answer` par `points` (le
+  polygone, en fractions) ou `error` (pourquoi il n'y en a pas).
+- **L'appel de la personne** : `POST /api/tasks/{id}/rows/{split}/{ligne}/suggest` (clics et/ou boîte, label). Il faut
+  pouvoir répondre à la tâche, qu'elle soit ouverte et que ce soit une tâche de boîtes ou de contours. Le serveur choisit
+  un préannotateur **en ligne**, interactif, qui répond à ce type, qui est à la personne ou partagé, et qui peut lire les
+  données (règles de la 143 : celui d'un autre n'a l'image que si le propriétaire du jeu de données l'autorise). La requête
+  attend la réponse, au plus `INTERACTIVE_DEADLINE_SECONDS` : **504** passé le délai, **502** si le préannotateur dit qu'il
+  n'a pas pu ou rend une forme invalide (mêmes règles qu'une forme : dans l'image, 3 points au moins, pas trop de points),
+  **409** si personne n'est là, **429** au-delà de `INTERACTIVE_CALLS_PER_MINUTE` appels par personne et par minute.
+- **`GET /api/tasks/{id}/interactive`** dit si un préannotateur pourrait répondre maintenant : l'écran n'offre son outil
+  que dans ce cas.
+- **Où c'est gardé** : la table `interactive_calls` (appel, état `pending`/`taken`/`done`/`failed`/`expired`, résultat). Elle
+  ne sert qu'à passer l'appel et la réponse (plusieurs processus du serveur) et à limiter les appels ; un appel que la
+  personne n'attend plus n'est plus donné.
+- **L'écran** : l'éditeur de formes ajoute l'outil « Clic pour détourer » (touche O) quand un préannotateur est là. Un clic
+  ou une boîte tracée appelle ; le polygone arrive comme une forme avec le label choisi, sélectionnée pour être corrigée.
+  Une erreur s'affiche et la personne continue à la main.
+- **Le SDK** : `interactive = True` et `outline(task, image, prompt)` (`prompt.clicks`, `positives`, `negatives`, `box`,
+  `label`, `pixels(image)`), qui rend `[(x, y), ...]` en fractions ou `Failed("pourquoi")`. `serve` et `aserve` répondent
+  aux appels dans un autre fil, pendant que `predict` travaille. Exemple : `sdk/examples/outline_from_click.py`.
+
 ## 13. Questions ouvertes
 
 1. **Plusieurs traitements en parallèle** sur la même tâche (deux modèles pour les comparer sur les mêmes éléments)? Le

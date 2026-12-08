@@ -132,6 +132,8 @@ export interface FakeDatasetsApi {
   addProposal: (runId: string, split: string, rowIndex: number, payload: Payload, confidence?: number | null) => WireProposal
   /** Answers a call instead of the server (a failure, a slow call...): nothing, and the server answers as it should. */
   intercept: ((url: string, init?: RequestInit) => Reply | undefined) | null
+  /** A preannotator that outlines from a click: is it there, the polygon it gives (or why it fails), and the calls it got. */
+  outliner: { available: boolean; polygon: [number, number][]; error?: { status: number; detail: string }; calls: Record<string, unknown>[] }
   /** Makes a task, as the server would hold it. */
   addTask: (seed: SeedTask) => WireTask
   /** A preannotator that registered itself. */
@@ -180,11 +182,11 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
   const datasets = seed.map(build)
   const stored: StoredTask[] = []
   const api: FakeDatasetsApi = {
-    handle, datasets, tasks: stored, intercept: null, preannotators: [], failures: new Map(),
+    handle, datasets, tasks: stored, intercept: null, outliner: { available: false, polygon: [[0.2, 0.2], [0.6, 0.2], [0.6, 0.7], [0.2, 0.7]], calls: [] }, preannotators: [], failures: new Map(),
     addPreannotator: (seed) => {
       const p: WirePreannotator = {
         owner: seed.owner ?? 'ada', name: seed.name, version: seed.version ?? '1.0', description: seed.description ?? '', task_types: seed.taskTypes ?? ['classification'], modalities: [], languages: [],
-        max_batch: seed.maxBatch ?? 100, params: seed.params ?? [], shared: seed.shared ?? false, online: seed.online ?? true, left: false, registered_at: T, last_seen_at: T,
+        max_batch: seed.maxBatch ?? 100, params: seed.params ?? [], shared: seed.shared ?? false, interactive: false, online: seed.online ?? true, left: false, registered_at: T, last_seen_at: T,
       }
       api.preannotators.push(p)
       return p
@@ -237,6 +239,15 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
     const body = () => JSON.parse(String(init.body)) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!['/api/datasets', '/api/tasks', '/api/preannotations', '/api/proposals', '/api/preannotators'].some((p) => path.startsWith(p))) return undefined
     if (!user) return fail(401, 'Not authenticated')
+
+    const outlined = path.match(/^\/api\/tasks\/([^/]+)\/(interactive|rows\/[^/]+\/\d+\/suggest)$/)
+    if (outlined) {
+      if (outlined[2] === 'interactive') return new Reply(200, { available: api.outliner.available, preannotator: api.outliner.available ? 'ada/sam' : null })
+      if (!api.outliner.available) return fail(409, 'No preannotator that is there can outline this task from a click: start one, or draw by hand')
+      api.outliner.calls.push(body())
+      if (api.outliner.error) return fail(api.outliner.error.status, api.outliner.error.detail)
+      return new Reply(200, { points: api.outliner.polygon, label_id: body().label_id ?? null, preannotator: 'ada/sam' })
+    }
 
     if (path === '/api/preannotators' && method === 'GET') {
       const type = params.get('task_type')

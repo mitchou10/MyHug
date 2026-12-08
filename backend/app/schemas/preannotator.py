@@ -53,6 +53,13 @@ class PreannotatorIn(BaseModel):
         False, description="Usable by the people who can edit the dataset it is asked to work on, not only by its owner"
     )
 
+    interactive: bool = Field(
+        False,
+        description="It also answers interactively: one image and one prompt (clicks, a box) at a time, a polygon back "
+        "in a few seconds (`/api/preannotators/{owner}/{name}/calls/claim`). Only for `image_detection` and "
+        "`image_segmentation`",
+    )
+
     def to_input(self) -> PreannotatorInput:
         return PreannotatorInput(
             version=self.version,
@@ -63,6 +70,7 @@ class PreannotatorIn(BaseModel):
             max_batch=self.max_batch,
             params=[ParamInput(p.name, p.type, p.default, p.min, p.max, p.choices, p.description) for p in self.params],
             shared=self.shared,
+            interactive=self.interactive,
         )
 
 
@@ -77,6 +85,7 @@ class PreannotatorOut(BaseModel):
     max_batch: int
     params: list[ParamOut]
     shared: bool
+    interactive: bool
     # Worked out from the last sign of life: there, and not left.
     online: bool
     left: bool
@@ -97,6 +106,7 @@ class PreannotatorOut(BaseModel):
             max_batch=p.max_batch,
             params=[ParamOut(**item) for item in p.params],
             shared=p.shared,
+            interactive=p.interactive,
             online=view.online,
             left=p.left_at is not None,
             registered_at=p.registered_at,

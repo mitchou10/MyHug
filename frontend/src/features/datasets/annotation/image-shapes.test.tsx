@@ -159,3 +159,59 @@ it('starts from the shapes a model proposed, and says whether they were kept or 
   await waitFor(() => expect(points.answers.size).toBe(1))
   expect([...points.answers.values()][0]).toMatchObject({ origin: 'model_accepted' })
 })
+
+/** The tool that outlines: a press and a release on the drawing (a click, or a box when it moved). */
+const point = (x: number, y: number, to?: [number, number]) => {
+  fireEvent.pointerDown(board(), { clientX: x, clientY: y, pointerId: 1 })
+  if (to) fireEvent.pointerMove(board(), { clientX: to[0], clientY: to[1], pointerId: 1 })
+  fireEvent.pointerUp(board(), { pointerId: 1 })
+}
+
+it('outlines an object from a click when a preannotator is there, and the polygon is corrected like a drawn one', async () => {
+  const user = userEvent.setup()
+  const b = await open()
+  const seg = b.task('Small')
+  b.datasets.outliner.available = true
+  b.datasets.outliner.polygon = [[0.2, 0.2], [0.6, 0.2], [0.6, 0.7]]
+  b.go('Small')
+  await user.click(await screen.findByRole('button', { name: /Click to outline/ }))
+  point(320, 240) // a click on the object: 0.5, 0.5
+  expect(await screen.findByText('3 points')).toBeInTheDocument()
+  expect(b.datasets.outliner.calls[0]).toMatchObject({ points: [{ x: 0.5, y: 0.5, positive: true }], box: null, label_id: seg.wire.labels[0].id })
+  await user.click(screen.getByRole('button', { name: /Submit/ }))
+  await waitFor(() => expect(seg.answers.size).toBe(1))
+  expect([...seg.answers.values()][0]).toMatchObject({ origin: 'human', proposal_id: null, objects: [{ label_id: seg.wire.labels[0].id }] })
+})
+
+it('asks for the outline of a box when one is dragged', async () => {
+  const user = userEvent.setup()
+  const b = await open()
+  b.datasets.outliner.available = true
+  b.go('Detect')
+  await user.click(await screen.findByRole('button', { name: /Click to outline/ }))
+  point(64, 48, [320, 240])
+  await screen.findByText('4 points')
+  expect(b.datasets.outliner.calls[0]).toMatchObject({ points: [], box: [0.1, 0.1, 0.5, 0.5] })
+})
+
+it('shows no tool to outline without a preannotator', async () => {
+  const b = await open()
+  b.go('Small')
+  await screen.findByRole('button', { name: /Polygon/ })
+  expect(screen.queryByRole('button', { name: /Click to outline/ })).not.toBeInTheDocument()
+})
+
+it('says why a call failed, so that one goes on by hand', async () => {
+  const user = userEvent.setup()
+  const b = await open()
+  b.datasets.outliner.available = true
+  b.datasets.outliner.error = { status: 504, detail: 'The preannotator did not answer in time: draw by hand, or try again' }
+  b.go('Small')
+  await user.click(await screen.findByRole('button', { name: /Click to outline/ }))
+  point(100, 100)
+  expect(await screen.findByRole('alert')).toHaveTextContent('did not answer in time')
+  expect(screen.getByRole('alert')).toHaveTextContent('Draw it by hand.')
+  await user.click(screen.getByRole('button', { name: /Polygon/ })) // the person goes on by hand
+  click(100, 100); click(300, 100); click(300, 300); click(100, 100)
+  expect(await screen.findByText('3 points')).toBeInTheDocument()
+})

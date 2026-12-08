@@ -36,6 +36,7 @@ TASK_TYPES = (
     "video_caption",
     "video_segments",
 )
+INTERACTIVE_TYPES = ("image_detection", "image_segmentation")  # what a click can outline
 CHOOSING = ("image_classification", "audio_classification", "video_classification")
 CAPTIONING = ("image_caption", "audio_caption", "video_caption")
 REGIONAL = ("audio_segments", "audio_transcription", "video_segments")
@@ -139,6 +140,52 @@ class Media:
         against it."""
         found = Path(path).resolve()
         return cls(found.as_uri(), found.name, duration_s=duration_s, local=True)
+
+
+@dataclass(frozen=True)
+class Click:
+    """A click on the image, as fractions of it (0 to 1, the top left corner is 0, 0): on the object (`positive`),
+    or off it, where the outline must not go."""
+
+    x: float
+    y: float
+    positive: bool = True
+
+
+@dataclass(frozen=True)
+class Prompt:
+    """What a person points at in an interactive call: clicks and/or a box `(x1, y1, x2, y2)`, as fractions of the
+    image, and the label they chose, by name, if any."""
+
+    clicks: tuple[Click, ...] = ()
+    box: tuple[float, float, float, float] | None = None
+    label: str | None = None
+
+    @property
+    def positives(self) -> list[Click]:
+        return [c for c in self.clicks if c.positive]
+
+    @property
+    def negatives(self) -> list[Click]:
+        return [c for c in self.clicks if not c.positive]
+
+    def pixels(self, image: Image) -> "Prompt":
+        """The same prompt in pixels of `image` (a model reads pixels). Needs the size of the image."""
+        if not image.width or not image.height:
+            raise ValueError("The size of this image is not known")
+        w, h = image.width, image.height
+        box = None if self.box is None else (self.box[0] * w, self.box[1] * h, self.box[2] * w, self.box[3] * h)
+        return Prompt(tuple(Click(c.x * w, c.y * h, c.positive) for c in self.clicks), box, self.label)
+
+
+@dataclass(frozen=True)
+class Call:
+    """An interactive call: one image and what the person points at, to answer in a few seconds."""
+
+    id: str
+    task: "PredictTask"
+    image: Image
+    prompt: Prompt
 
 
 @dataclass(frozen=True)
@@ -714,6 +761,53 @@ def checked(task: PredictTask, items: Sequence[Item], outputs: Any) -> tuple[lis
             result = Failed(f"The result is not valid: {why}")
         results.append(result)
     return results, problems
+
+
+# ---- interactive calls
+
+
+def check_outline(points: Any) -> str | None:
+    """Why the platform would not take this polygon, or None: at least 3 points, as fractions of the image."""
+    if not isinstance(points, list | tuple) or len(points) < 3:
+        return "A polygon has at least 3 points"
+    for p in points:
+        if not (isinstance(p, list | tuple) and len(p) == 2 and _inside(*p)):
+            return "The points of a polygon are fractions of the image, between 0 and 1 (not pixels)"
+    return None
+
+
+def parse_call(raw: Any) -> Call | None:
+    """The call that `calls/claim` gave, or None when there is none."""
+    if not raw or not raw.get("id") or not raw.get("image"):
+        return None
+    labels = {label["name"]: label["id"] for label in raw.get("labels", [])}
+    names = {i: n for n, i in labels.items()}
+    task = PredictTask(raw["task"]["type"], labels, id=str(raw["task"]["id"]), config=raw["task"].get("config") or {})
+    image = raw["image"]
+    prompt = raw.get("prompt") or {}
+    box = prompt.get("box")
+    return Call(
+        str(raw["id"]),
+        task,
+        Image(
+            image["url"], image.get("path", ""), image.get("content_type", ""), image.get("width"), image.get("height")
+        ),
+        Prompt(
+            tuple(Click(p["x"], p["y"], p.get("positive", True)) for p in prompt.get("points") or []),
+            tuple(box) if box else None,
+            names.get(str(prompt.get("label_id"))) if prompt.get("label_id") else None,
+        ),
+    )
+
+
+def answer_of(outline: Any) -> dict[str, Any]:
+    """The body of the answer to a call: the polygon, or why there is none (`Failed("...")`, or a polygon that is not
+    valid)."""
+    if isinstance(outline, Result):
+        return {"error": (outline.error or "It could not outline it")[:500]}
+    if why := check_outline(outline):
+        return {"error": f"The polygon is not valid: {why}"[:500]}
+    return {"points": [[float(x), float(y)] for x, y in outline]}
 
 
 # ---- what the server gives and takes

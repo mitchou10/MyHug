@@ -3,7 +3,9 @@ import { SceneGraphics } from '../components/viewers/SceneGraphics'
 import { hue } from '../components/viewers/seed'
 import type { ImageObject, Pt } from './store'
 
-export type Tool = 'select' | 'polygon' | 'rect'
+export type Tool = 'select' | 'polygon' | 'rect' | 'outline'
+/** What the person points at with the tool that outlines: a click, or a box. */
+export type Pointed = { click: Pt } | { box: [number, number, number, number] }
 const stroke = (label: string, known: boolean) => (known ? `hsl(${hue(label)} 70% 42%)` : 'hsl(0 0% 45%)')
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 
@@ -21,13 +23,17 @@ interface Props {
   onChange: (objects: ImageObject[]) => void
   /** A polygon is closed (click on its first point, Enter) or a rectangle is released. */
   onFinish: (points: Pt[]) => void
+  /** The tool that outlines (a click, or a box) was used: the polygon is asked for. */
+  onPoint?: (what: Pointed) => void
+  /** A polygon is being asked for: the canvas shows it and takes no more clicks. */
+  busy?: boolean
   /** `segmentation` fills the regions; `detection` outlines the objects and tags them with their label; `polyline` draws open lines. */
   kind: 'detection' | 'segmentation' | 'polyline'
   labelName: (id: string) => string | undefined
 }
 
 /** The image with its polygons. Points are stored as fractions of the image, and drawn in its own pixel space. */
-export function PolygonCanvas({ file, src, width: W, height: H, objects, drawing, setDrawing, tool, selectedId, onSelect, onChange, onFinish, kind, labelName }: Props) {
+export function PolygonCanvas({ file, src, width: W, height: H, objects, drawing, setDrawing, tool, selectedId, onSelect, onChange, onFinish, onPoint, busy, kind, labelName }: Props) {
   const svg = useRef<SVGSVGElement>(null)
   const [drag, setDrag] = useState<{ id: string; i: number } | null>(null)
   const [rect, setRect] = useState<{ a: Pt; b: Pt } | null>(null)
@@ -48,7 +54,7 @@ export function PolygonCanvas({ file, src, width: W, height: H, objects, drawing
     if (tool === 'polygon') {
       if (nearFirst(p)) onFinish(drawing)
       else setDrawing([...drawing, p])
-    } else if (tool === 'rect') {
+    } else if (tool === 'rect' || (tool === 'outline' && !busy)) {
       svg.current!.setPointerCapture(e.pointerId)
       setRect({ a: p, b: p })
     } else onSelect(null)
@@ -63,14 +69,15 @@ export function PolygonCanvas({ file, src, width: W, height: H, objects, drawing
     if (rect) {
       const [x1, x2] = [Math.min(rect.a[0], rect.b[0]), Math.max(rect.a[0], rect.b[0])]
       const [y1, y2] = [Math.min(rect.a[1], rect.b[1]), Math.max(rect.a[1], rect.b[1])]
-      if (x2 - x1 > 0.01 && y2 - y1 > 0.01) onFinish([[x1, y1], [x2, y1], [x2, y2], [x1, y2]])
+      if (tool === 'outline') onPoint?.(x2 - x1 > 0.01 && y2 - y1 > 0.01 ? { box: [x1, y1, x2, y2] } : { click: rect.a })
+      else if (x2 - x1 > 0.01 && y2 - y1 > 0.01) onFinish([[x1, y1], [x2, y1], [x2, y2], [x1, y2]])
       setRect(null)
     }
     setDrag(null)
   }
 
   return (
-    <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="block w-full touch-none select-none rounded-lg border bg-muted" style={{ cursor: tool === 'select' ? 'default' : 'crosshair' }}
+    <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="block w-full touch-none select-none rounded-lg border bg-muted" style={{ cursor: busy ? 'progress' : tool === 'select' ? 'default' : 'crosshair' }}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => setHover(null)}
       onDoubleClick={() => { if (kind === 'polyline' && tool === 'polygon' && drawing.length >= 3) onFinish(drawing.slice(0, -1)) /* the double click placed the last point twice */ }}>
       {src ? <image href={src} width={W} height={H} preserveAspectRatio="none" /> : <SceneGraphics file={file} width={W} height={H} />}

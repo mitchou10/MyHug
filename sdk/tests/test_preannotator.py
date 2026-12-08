@@ -61,6 +61,7 @@ async def test_it_registers_says_what_it_does_takes_the_batches_and_leaves(drive
         "max_batch": 2,
         "params": [{"name": "threshold", "type": "number", "description": "", "default": 0.5, "min": 0, "max": 1}],
         "shared": False,
+        "interactive": False,
     }
     sent = platform.annotation.results
     assert [len(r["proposals"]) + len(r["failures"]) for r in sent] == [2, 2, 1]  # max_batch

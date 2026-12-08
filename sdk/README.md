@@ -249,6 +249,15 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
   validates them). `dry_run` takes `Media(url, duration_s=...)` or `Media.of_file(path, duration_s)`. The effort counts a
   stretch as kept when one of the person's overlaps it by half or more (with the same label); in a transcription, how
   much of its text was redone.
+- **Interactive** (one click, one outline): a preannotator of `image_detection` or `image_segmentation` that sets
+  `interactive = True` and writes `outline(task, image, prompt)` answers a person who clicks an object, while they wait
+  (a few seconds: the platform gives up after 20 s). `prompt.clicks` are fractions of the image (`positives` are on the
+  object, `negatives` off it), `prompt.box` is `(x1, y1, x2, y2)`, `prompt.label` the label they chose, and
+  `prompt.pixels(image)` gives the same in pixels. Give back `[(x, y), ...]` in fractions (3 points at least) or
+  `Failed("why")`; the person sees the reason. `serve` answers the calls in another thread, so `outline` may run while
+  `predict` works on a batch (`aserve` runs it in a thread too). The result is a draft of the person, not a proposal:
+  nothing is counted for the model. The usual trust rules hold: the image goes to a preannotator of somebody else only
+  when the dataset's owner allows it. See `examples/outline_from_click.py`.
 - **Adapters**: the glue to call a model, so that a preannotator over CLIP, a detector or an LLM is a few lines. The SDK
   depends on no model: an adapter takes **your function** and gives what `predict` must give, one result for each item
   (an item that goes wrong is `Failed`, alone).
@@ -273,7 +282,7 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
 - **Give it work**: `task.give("ada/mood", params={"margin": 0.2}, selection="sample", size=100, seed=7)` (selections:
   `unannotated`, the default, `all`, `sample`). The proposals appear in the annotation space like any other.
 - Working examples in [`examples/`](examples): `classify_text.py`, `find_entities.py`, `review_cells.py`,
-  `describe_images.py`, `outline_images.py`, `model_adapters.py`, `describe_columns.py`, `mark_sounds.py`. Video tracking and series come with their own tasks (#125).
+  `describe_images.py`, `outline_images.py`, `model_adapters.py`, `describe_columns.py`, `mark_sounds.py`, `outline_from_click.py`. Video tracking and series come with their own tasks (#125).
 
 ## What the core does
 

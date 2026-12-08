@@ -68,10 +68,44 @@ class Preannotator(Base):
     params: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     # Private to its owner, or usable by the people who can edit the dataset it is asked to work on.
     shared: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    # It also answers interactively: one image and one prompt (clicks, a box), in a few seconds.
+    interactive: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     registered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # Set when it says it leaves: it is offline until it registers again.
     left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# A call waits for a preannotator (`pending`), is taken by it (`taken`), and ends `done`, `failed` (it said so) or
+# `expired` (nobody answered before the deadline).
+CALL_PENDING, CALL_TAKEN, CALL_DONE, CALL_FAILED, CALL_EXPIRED = "pending", "taken", "done", "failed", "expired"
+CALL_STATUSES = (CALL_PENDING, CALL_TAKEN, CALL_DONE, CALL_FAILED, CALL_EXPIRED)
+
+
+class InteractiveCall(Base):
+    """A question put to a preannotator while a person waits: one image of a task and a prompt (points, a box), and
+    what it answered (a polygon). It is kept only to pass the call and the answer through, and to limit the calls of a
+    person: it is not a proposal, and nothing counts until the person validates what they make of it."""
+
+    __tablename__ = "interactive_calls"
+    __table_args__ = (
+        CheckConstraint(f"status IN ({_in(CALL_STATUSES)})", name="status"),
+        Index("ix_interactive_calls_waiting", "preannotator_id", "status"),
+        Index("ix_interactive_calls_person", "requested_by", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    task_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("annotation_tasks.id", ondelete="CASCADE"))
+    preannotator_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("preannotators.id", ondelete="CASCADE"))
+    split: Mapped[str] = mapped_column(String(50))
+    row_index: Mapped[int] = mapped_column(Integer)
+    requested_by: Mapped[str] = mapped_column(String(255))
+    prompt: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(10), default=CALL_PENDING, server_default=CALL_PENDING)
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    error: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PreannotationRun(Base):

@@ -133,3 +133,16 @@ def test_a_stretch_is_checked_against_the_file() -> None:
         model = ears(make)
         with pytest.raises(InvalidResult, match=why):
             model.dry_run(model.task(kind, ["bird"]), [sound])
+
+
+def test_the_click_outliner() -> None:
+    from myhug import Click, Image, Prompt
+    from myhug._preannotator import answer_of
+
+    mod = load("outline_from_click").ClickOutliner()
+    task = mod.task("image_segmentation", ["sign"])
+    image = Image("https://x/a.png", width=200, height=100)
+    got = mod.outline(task, image, Prompt((Click(0.5, 0.5),)))
+    assert answer_of(got) == {"points": [[0.4, 0.4], [0.6, 0.4], [0.6, 0.6], [0.4, 0.6]]}
+    assert answer_of(mod.outline(task, image, Prompt(box=(0.1, 0.1, 0.5, 0.5))))["points"][0] == [0.1, 0.1]
+    assert answer_of(mod.outline(task, image, Prompt()))["error"] == "Click on the object"

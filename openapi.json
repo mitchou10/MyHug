@@ -5321,6 +5321,122 @@
         }
       }
     },
+    "/api/tasks/{task_id}/interactive": {
+      "get": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "Whether a preannotator could outline from a click now",
+        "description": "For a task of boxes or of outlines: true when a preannotator that is there answers interactively, is the person's or shared, and may read the data of the dataset. The screen shows its tool only then.",
+        "operationId": "interactive_api_tasks__task_id__interactive_get",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InteractiveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/rows/{split}/{row_index}/suggest": {
+      "post": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "A polygon from a click or a box, from a preannotator",
+        "description": "The platform passes the call to a preannotator that answers interactively and gives back its polygon, or an error after a short deadline (504; 502 when it says it could not). **It is not a proposal**: nothing is stored for a model and nothing is counted; the polygon is a draft the person corrects and validates like a shape they drew. 409 when nobody is there, 429 past a number of calls a minute.",
+        "operationId": "suggest_api_tasks__task_id__rows__split___row_index__suggest_post",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "split",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Split"
+            }
+          },
+          {
+            "name": "row_index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Row Index"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/{task_id}/preannotations": {
       "post": {
         "tags": [
@@ -6208,6 +6324,123 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/preannotators/{owner}/{name}/calls/claim": {
+      "post": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "Take the next interactive call: an image and what a person points at",
+        "description": "Only for its owner (and it must have registered with `interactive`); asking is a sign of life. Waits a few seconds for a call. Without one, `id` is null: ask again at once. Each call carries the image (a signed address, as in a batch), the labels of the task and the prompt: clicks and a box, as fractions of the image. Answer at `/calls/{id}/answer` before `expires_at`: the person waits.",
+        "operationId": "claim_call_api_preannotators__owner___name__calls_claim_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/preannotators/{owner}/{name}/calls/{call_id}/answer": {
+      "post": {
+        "tags": [
+          "preannotation"
+        ],
+        "summary": "Answer an interactive call: a polygon, or why there is none",
+        "description": "`points` is the polygon (at least 3 points, fractions of the image); `error` says why it could not. Refused (409) after the person stopped waiting, for a call not taken, or answered already.",
+        "operationId": "answer_call_api_preannotators__owner___name__calls__call_id__answer_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallAnswerIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -7886,6 +8119,175 @@
         ],
         "title": "Body_put_avatar_api_me_avatar_put"
       },
+      "CallAnswerIn": {
+        "properties": {
+          "points": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number",
+                    "maximum": 1.0,
+                    "minimum": 0.0
+                  },
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array",
+                "maxItems": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points",
+            "description": "The polygon: `[x, y]` points, as fractions of the image"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CallAnswerIn",
+        "description": "A polygon, or the reason why there is none."
+      },
+      "CallLabelOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CallLabelOut"
+      },
+      "CallOut": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "Answer before: after it the person has stopped waiting"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallTaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/CallLabelOut"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClaimImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuggestIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "expires_at",
+          "task",
+          "labels",
+          "image",
+          "prompt"
+        ],
+        "title": "CallOut",
+        "description": "A call for a preannotator: one image and what the person points at. Without a call, `id` is null."
+      },
+      "CallTaskOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "config"
+        ],
+        "title": "CallTaskOut"
+      },
       "CellIn": {
         "properties": {
           "column": {
@@ -8357,6 +8759,37 @@
           "config"
         ],
         "title": "ClaimTaskOut"
+      },
+      "ClickIn": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X",
+            "description": "Across the image, from 0 (left) to 1 (right)"
+          },
+          "y": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "description": "Down the image, from 0 (top) to 1 (bottom)"
+          },
+          "positive": {
+            "type": "boolean",
+            "title": "Positive",
+            "description": "On the object (true), or off it, where the outline must not go (false)",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "ClickIn"
       },
       "CodeIn": {
         "properties": {
@@ -11320,6 +11753,32 @@
         ],
         "title": "InferenceOut"
       },
+      "InteractiveOut": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "A preannotator that is there can outline this task from a click"
+          },
+          "preannotator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preannotator"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "preannotator"
+        ],
+        "title": "InteractiveOut"
+      },
       "KeyframeIn": {
         "properties": {
           "t": {
@@ -13820,6 +14279,12 @@
             "title": "Shared",
             "description": "Usable by the people who can edit the dataset it is asked to work on, not only by its owner",
             "default": false
+          },
+          "interactive": {
+            "type": "boolean",
+            "title": "Interactive",
+            "description": "It also answers interactively: one image and one prompt (clicks, a box) at a time, a polygon back in a few seconds (`/api/preannotators/{owner}/{name}/calls/claim`). Only for `image_detection` and `image_segmentation`",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -13884,6 +14349,10 @@
             "type": "boolean",
             "title": "Shared"
           },
+          "interactive": {
+            "type": "boolean",
+            "title": "Interactive"
+          },
           "online": {
             "type": "boolean",
             "title": "Online"
@@ -13915,6 +14384,7 @@
           "max_batch",
           "params",
           "shared",
+          "interactive",
           "online",
           "left",
           "registered_at",
@@ -15558,6 +16028,101 @@
           "mine_only"
         ],
         "title": "StatsOut"
+      },
+      "SuggestIn": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ClickIn"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Points"
+          },
+          "box": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                "type": "array",
+                "maxItems": 4,
+                "minItems": 4
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box",
+            "description": "`[x1, y1, x2, y2]`: the first corner is the top left one"
+          },
+          "label_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Id",
+            "description": "The label the shape will have, when the person chose one"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SuggestIn",
+        "description": "What the person points at: clicks and/or a box, as fractions of the image."
+      },
+      "SuggestOut": {
+        "properties": {
+          "points": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Points",
+            "description": "The polygon, as fractions of the image"
+          },
+          "label_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Id",
+            "description": "The label asked for, if any"
+          },
+          "preannotator": {
+            "type": "string",
+            "title": "Preannotator",
+            "description": "`owner/name` of the one that gave it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "points",
+          "label_id",
+          "preannotator"
+        ],
+        "title": "SuggestOut"
       },
       "TaskIn": {
         "properties": {
