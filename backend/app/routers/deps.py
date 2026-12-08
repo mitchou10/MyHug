@@ -47,6 +47,7 @@ from app.services.factory import (
     build_dataset_versions,
     build_datasets,
     build_evaluation_processing,
+    build_interactive,
     build_model_code,
     build_model_evaluations,
     build_model_members,
@@ -63,6 +64,7 @@ from app.services.factory import (
 from app.services.feedback import FeedbackService
 from app.services.feedback_statuses import FeedbackStatusService
 from app.services.feedback_types import FeedbackTypeService
+from app.services.interactive import InteractiveService
 from app.services.messages import MessageService
 from app.services.model_code import ModelCodeResolution
 from app.services.model_evaluations import ModelEvaluationService
@@ -269,6 +271,13 @@ def get_preannotation_queue(db: DB, store: Store) -> PreannotationQueue:
 
 
 PreannotationQueueDep = Annotated[PreannotationQueue, Depends(get_preannotation_queue)]
+
+
+def get_interactive_service(db: DB, store: Store) -> InteractiveService:
+    return build_interactive(db, store)
+
+
+InteractiveServiceDep = Annotated[InteractiveService, Depends(get_interactive_service)]
 
 
 def get_preannotator_service(db: DB) -> PreannotatorService:

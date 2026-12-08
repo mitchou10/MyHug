@@ -12,6 +12,7 @@ from app.repositories.dataset_derivatives import DatasetDerivativeRepository
 from app.repositories.dataset_uploads import DatasetUploadRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.datasets import DatasetRepository
+from app.repositories.interactive import InteractiveRepository
 from app.repositories.model_evaluations import ModelEvaluationRepository
 from app.repositories.model_uploads import ModelUploadRepository
 from app.repositories.model_versions import ModelVersionRepository
@@ -33,6 +34,7 @@ from app.services.dataset_versions import DatasetVersionService
 from app.services.datasets import DatasetService
 from app.services.evaluation_processing import EvaluationProcessing
 from app.services.image_files import ImageFiles
+from app.services.interactive import InteractiveService
 from app.services.model_access import ModelAccess
 from app.services.model_code import ModelCodeResolution
 from app.services.model_evaluations import ModelEvaluationService
@@ -296,6 +298,16 @@ def build_preannotation_queue(db: AsyncSession, store: ObjectStore) -> Preannota
         PreannotationRepository(db),
         build_preannotators(db),
         DatasetVersionRepository(db),
+    )
+
+
+def build_interactive(db: AsyncSession, store: ObjectStore) -> InteractiveService:
+    return InteractiveService(
+        build_annotations(db, store),
+        AnnotationRepository(db),
+        InteractiveRepository(db),
+        build_preannotators(db),
+        PreannotatorRepository(db),
     )
 
 

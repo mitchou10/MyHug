@@ -1,13 +1,14 @@
-import { MousePointer2, Pentagon, RectangleHorizontal, Spline, Trash2 } from 'lucide-react'
+import { MousePointer2, Pentagon, RectangleHorizontal, Spline, Trash2, Wand2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { ApiImage, ApiKeypoint, ApiTask } from './api/types'
+import { useInteractive, useOutline } from './api/interactive'
 import { Footer, useAnswer } from './imageParts'
 import { KeypointsEditor } from './KeypointsEditor'
-import { PolygonCanvas, type Tool } from './PolygonCanvas'
+import { PolygonCanvas, type Pointed, type Tool } from './PolygonCanvas'
 import type { ImageObject, KeypointInstance, Pt } from './store'
 import type { RowFormProps } from './TaskShell'
 import { color } from './ui'
@@ -53,6 +54,15 @@ export function ShapesForm(props: RowFormProps) {
   const labelName = (id: string) => task.labels.find((l) => l.id === id)?.name
   const answer = useAnswer(props, true, () => ({ objects: objects.map((o) => ({ labelId: o.label, points: o.points, reason: o.reason?.trim() || null })) }))
   const open = answer.open
+  // A preannotator that is there can outline an object from a click or a box: the tool is offered only then.
+  const interactive = useInteractive(task.id, kind !== 'polyline')
+  const outline = useOutline(task.id, props.split, row.rowIndex)
+  const outlining = interactive.data === true && kind !== 'polyline'
+  const point = (what: Pointed) => {
+    if (!open || !active || outline.isPending) return
+    const prompt = 'box' in what ? { points: [], box: what.box, labelId: active } : { points: [{ x: what.click[0], y: what.click[1], positive: true }], labelId: active }
+    outline.mutate(prompt, { onSuccess: (got) => { setObjects((all) => [...all, { id: uid(), label: active, points: got.points }]); setTool('select') } })
+  }
 
   const finish = (points: Pt[]) => {
     if (!open || !active || points.length < minPoints || points.length > task.maxPoints) return
@@ -74,6 +84,7 @@ export function ShapesForm(props: RowFormProps) {
       else if (e.key === 'v') setTool('select')
       else if (e.key === 'p') setTool('polygon')
       else if (e.key === 'r' && kind === 'detection') setTool('rect')
+      else if (e.key === 'o' && outlining) setTool('outline')
       else if (e.key === 'Escape') { setDrawing([]); setSelected(null) }
       else if (e.key === 'Backspace' && drawing.length) setDrawing(drawing.slice(0, -1))
       else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) remove(selected)
@@ -83,7 +94,7 @@ export function ShapesForm(props: RowFormProps) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const tools: [Tool, string, typeof Pentagon][] = [['select', 'v', MousePointer2], ['polygon', 'p', kind === 'polyline' ? Spline : Pentagon], ...(kind === 'detection' ? [['rect', 'r', RectangleHorizontal] as [Tool, string, typeof Pentagon]] : [])]
+  const tools: [Tool, string, typeof Pentagon][] = [['select', 'v', MousePointer2], ['polygon', 'p', kind === 'polyline' ? Spline : Pentagon], ...(kind === 'detection' ? [['rect', 'r', RectangleHorizontal] as [Tool, string, typeof Pentagon]] : []), ...(outlining ? [['outline', 'o', Wand2] as [Tool, string, typeof Pentagon]] : [])]
   const current = tool === 'select' && selected ? objects.find((o) => o.id === selected)?.label : active
 
   if (!image) return null
@@ -91,16 +102,18 @@ export function ShapesForm(props: RowFormProps) {
     <div className="mt-4 grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
       <div className="space-y-2">
         <PolygonCanvas file={image.path} src={image.url} width={W} height={H} objects={objects} drawing={open ? drawing : []} setDrawing={setDrawing} tool={open ? tool : 'select'} selectedId={selected} onSelect={setSelected}
-          onChange={(next) => { if (open) setObjects(next) }} onFinish={finish} kind={kind} labelName={labelName} />
+          onChange={(next) => { if (open) setObjects(next) }} onFinish={finish} onPoint={point} busy={outline.isPending} kind={kind} labelName={labelName} />
         <p className="text-xs text-muted-foreground">
-          {tool === 'select' ? t('datasets.annotation.image.hintSelect') : t(kind === 'segmentation' ? 'datasets.annotation.image.hintSegment' : kind === 'polyline' ? 'datasets.annotation.image.hintPolyline' : 'datasets.annotation.image.hintDetect')}
+          {tool === 'outline' ? t('datasets.annotation.image.hintOutline') : tool === 'select' ? t('datasets.annotation.image.hintSelect') : t(kind === 'segmentation' ? 'datasets.annotation.image.hintSegment' : kind === 'polyline' ? 'datasets.annotation.image.hintPolyline' : 'datasets.annotation.image.hintDetect')}
           {drawing.length > 0 && ` · ${t('datasets.annotation.image.drawing', { n: drawing.length })}`}
         </p>
+        {outline.isPending && <p role="status" className="text-xs text-muted-foreground">{t('datasets.annotation.image.outlining')}</p>}
+        {outline.isError && <p role="alert" className="text-xs text-destructive">{outline.error.message} {t('datasets.annotation.image.byHand')}</p>}
         <p className="text-xs text-muted-foreground">{image.path} · {W}×{H}</p>
       </div>
 
       <aside className="space-y-4 rounded-lg border p-4 lg:sticky lg:top-4">
-        <div className={cn('grid gap-1.5', tools.length === 3 ? 'grid-cols-3' : 'grid-cols-2')} role="group">
+        <div className={cn('grid gap-1.5', tools.length >= 4 ? 'grid-cols-4' : tools.length === 3 ? 'grid-cols-3' : 'grid-cols-2')} role="group">
           {tools.map(([k, key, Icon]) => (
             <Button key={k} variant={tool === k ? 'default' : 'outline'} aria-pressed={tool === k} disabled={!open} title={`${t(`datasets.annotation.image.tools.${k}`)} (${key.toUpperCase()})`}
               className="h-auto flex-col gap-1 px-1 py-2 text-xs" onClick={() => { setTool(k); setDrawing([]) }}>

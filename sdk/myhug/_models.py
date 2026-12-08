@@ -233,6 +233,55 @@ class BodyPutAvatarApiMeAvatarPut(BaseModel):
     ]
 
 
+class PointItem(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0, le=1.0)]
+
+
+class Point(RootModel[list[PointItem]]):
+    root: Annotated[list[PointItem], Field(max_length=2, min_length=2)]
+
+
+class Points(RootModel[list[Point]]):
+    root: Annotated[
+        list[Point],
+        Field(
+            description="The polygon: `[x, y]` points, as fractions of the image",
+            max_length=2000,
+            title="Points",
+        ),
+    ]
+
+
+class Error(RootModel[str]):
+    root: Annotated[str, Field(max_length=500, title="Error")]
+
+
+class CallAnswerIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    points: Annotated[
+        Points | None,
+        Field(
+            description="The polygon: `[x, y]` points, as fractions of the image",
+            title="Points",
+        ),
+    ] = None
+    error: Annotated[Error | None, Field(title="Error")] = None
+
+
+class CallLabelOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    name: Annotated[str, Field(title="Name")]
+    description: Annotated[str | None, Field(title="Description")] = ""
+
+
+class CallTaskOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    type: Annotated[str, Field(title="Type")]
+    config: Annotated[dict[str, Any], Field(title="Config")]
+
+
 class CorrectedValue(RootModel[str]):
     root: Annotated[
         str,
@@ -385,6 +434,37 @@ class ClaimTaskOut(BaseModel):
         dict[str, Any],
         Field(description="The scale of a regression, for one", title="Config"),
     ]
+
+
+class ClickIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    x: Annotated[
+        float,
+        Field(
+            description="Across the image, from 0 (left) to 1 (right)",
+            ge=0.0,
+            le=1.0,
+            title="X",
+        ),
+    ]
+    y: Annotated[
+        float,
+        Field(
+            description="Down the image, from 0 (top) to 1 (bottom)",
+            ge=0.0,
+            le=1.0,
+            title="Y",
+        ),
+    ]
+    positive: Annotated[
+        bool | None,
+        Field(
+            description="On the object (true), or off it, where the outline must not go (false)",
+            title="Positive",
+        ),
+    ] = True
 
 
 class Ref(RootModel[str]):
@@ -1138,6 +1218,17 @@ class InferenceOut(BaseModel):
     origin: Annotated[Origin1, Field(title="Origin")]
 
 
+class InteractiveOut(BaseModel):
+    available: Annotated[
+        bool,
+        Field(
+            description="A preannotator that is there can outline this task from a click",
+            title="Available",
+        ),
+    ]
+    preannotator: Annotated[str | None, Field(title="Preannotator")]
+
+
 class BoxItem(RootModel[float]):
     root: Annotated[float, Field(ge=0.0, le=1.0)]
 
@@ -1635,12 +1726,12 @@ class NotificationRead(BaseModel):
     read: Annotated[bool, Field(title="Read")]
 
 
-class PointItem(RootModel[float]):
+class Point1Item(RootModel[float]):
     root: Annotated[float, Field(ge=0.0, le=1.0)]
 
 
-class Point(RootModel[tuple[PointItem, PointItem]]):
-    root: Annotated[tuple[PointItem, PointItem], Field(max_length=2, min_length=2)]
+class Point1(RootModel[tuple[Point1Item, Point1Item]]):
+    root: Annotated[tuple[Point1Item, Point1Item], Field(max_length=2, min_length=2)]
 
 
 class ObjectIn(BaseModel):
@@ -1649,7 +1740,7 @@ class ObjectIn(BaseModel):
     )
     label_id: Annotated[UUID, Field(title="Label Id")]
     points: Annotated[
-        list[Point],
+        list[Point1],
         Field(
             description="[x, y] as fractions of the image, between 0 and 1: at least 3 for a polygon, 2 for a line",
             max_length=5000,
@@ -1659,13 +1750,13 @@ class ObjectIn(BaseModel):
     reason: Annotated[Reason | None, Field(title="Reason")] = None
 
 
-class Point1(RootModel[tuple[float, float]]):
+class Point2(RootModel[tuple[float, float]]):
     root: Annotated[tuple[float, float], Field(max_length=2, min_length=2)]
 
 
 class ObjectOut(BaseModel):
     label_id: Annotated[UUID, Field(title="Label Id")]
-    points: Annotated[list[Point1], Field(title="Points")]
+    points: Annotated[list[Point2], Field(title="Points")]
     reason: Annotated[str | None, Field(title="Reason")]
 
 
@@ -1812,6 +1903,13 @@ class PreannotatorIn(BaseModel):
             title="Shared",
         ),
     ] = False
+    interactive: Annotated[
+        bool | None,
+        Field(
+            description="It also answers interactively: one image and one prompt (clicks, a box) at a time, a polygon back in a few seconds (`/api/preannotators/{owner}/{name}/calls/claim`). Only for `image_detection` and `image_segmentation`",
+            title="Interactive",
+        ),
+    ] = False
 
 
 class PreannotatorOut(BaseModel):
@@ -1825,6 +1923,7 @@ class PreannotatorOut(BaseModel):
     max_batch: Annotated[int, Field(title="Max Batch")]
     params: Annotated[list[ParamOut], Field(title="Params")]
     shared: Annotated[bool, Field(title="Shared")]
+    interactive: Annotated[bool, Field(title="Interactive")]
     online: Annotated[bool, Field(title="Online")]
     left: Annotated[bool, Field(title="Left")]
     registered_at: Annotated[AwareDatetime, Field(title="Registered At")]
@@ -2394,6 +2493,53 @@ class StatsOut(BaseModel):
     ]
 
 
+class Box(RootModel[list[BoxItem]]):
+    root: Annotated[
+        list[BoxItem],
+        Field(
+            description="`[x1, y1, x2, y2]`: the first corner is the top left one",
+            max_length=4,
+            min_length=4,
+            title="Box",
+        ),
+    ]
+
+
+class SuggestIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    points: Annotated[list[ClickIn] | None, Field(max_length=20, title="Points")] = None
+    box: Annotated[
+        Box | None,
+        Field(
+            description="`[x1, y1, x2, y2]`: the first corner is the top left one",
+            title="Box",
+        ),
+    ] = None
+    label_id: Annotated[
+        UUID | None,
+        Field(
+            description="The label the shape will have, when the person chose one",
+            title="Label Id",
+        ),
+    ] = None
+
+
+class SuggestOut(BaseModel):
+    points: Annotated[
+        list[Point2],
+        Field(description="The polygon, as fractions of the image", title="Points"),
+    ]
+    label_id: Annotated[
+        UUID | None, Field(description="The label asked for, if any", title="Label Id")
+    ]
+    preannotator: Annotated[
+        str,
+        Field(description="`owner/name` of the one that gave it", title="Preannotator"),
+    ]
+
+
 class Type1(StrEnum):
     classification = "classification"
     ner = "ner"
@@ -2823,6 +2969,21 @@ class BatchOut(BaseModel):
         ),
     ]
     rejected: Annotated[list[RejectedItem], Field(title="Rejected")]
+
+
+class CallOut(BaseModel):
+    id: Annotated[UUID | None, Field(title="Id")]
+    expires_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="Answer before: after it the person has stopped waiting",
+            title="Expires At",
+        ),
+    ]
+    task: CallTaskOut | None
+    labels: Annotated[list[CallLabelOut], Field(title="Labels")]
+    image: ClaimImageOut | None
+    prompt: SuggestIn | None
 
 
 class ClaimItemOut(BaseModel):

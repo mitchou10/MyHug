@@ -2,6 +2,7 @@
 a row sent again is replaced, a batch is at most 2000, an invalid proposal is told and the others are kept)."""
 
 import re
+import time
 import uuid
 from typing import Any
 
@@ -9,7 +10,9 @@ import httpx2
 
 NOW = "2026-12-07T10:00:00Z"
 ROUTE = re.compile(r"^/api/(tasks|preannotations|datasets)/(.+)$")
-PREANNOTATOR = re.compile(r"^/api/preannotators/([^/]+)/([^/]+)(?:/(heartbeat|claim|results))?$")
+PREANNOTATOR = re.compile(
+    r"^/api/preannotators/([^/]+)/([^/]+)(?:/(heartbeat|claim|results|calls/claim|calls/[^/]+/answer))?$"
+)
 
 
 class FakeAnnotation:
@@ -28,6 +31,8 @@ class FakeAnnotation:
         self.leases: dict[str, list[dict[str, Any]]] = {}
         self.results: list[dict[str, Any]] = []  # the bodies received by `results`
         self.params: dict[str, Any] = {}
+        self.calls: list[dict[str, Any]] = []  # interactive calls still to give
+        self.answers: dict[str, dict[str, Any]] = {}  # call id -> what was answered
 
     def add_task(
         self,
@@ -138,6 +143,15 @@ class FakeAnnotation:
                     ],
                 },
             )
+        if what == "calls/claim":
+            if not self.calls:
+                time.sleep(0.01)
+                empty = {"id": None, "expires_at": None, "task": None, "image": None, "prompt": None}
+                return httpx2.Response(200, json={**empty, "labels": []})
+            return httpx2.Response(200, json=self.calls.pop(0))
+        if what and what.startswith("calls/"):
+            self.answers[what.split("/")[1]] = body
+            return httpx2.Response(204)
         if what == "results":
             if body["lease"] not in self.leases:
                 return httpx2.Response(409, json={"detail": "This lease ended"})

@@ -30,8 +30,11 @@ from typing import Any, ClassVar
 
 from myhug import errors
 from myhug._preannotator import (
+    INTERACTIVE_TYPES,
     TASK_TYPES,
     Batch,
+    Call,
+    Click,
     Column,
     Failed,
     Image,
@@ -40,10 +43,13 @@ from myhug._preannotator import (
     Media,
     Param,
     PredictTask,
+    Prompt,
     Result,
     Served,
+    answer_of,
     checked,
     failing,
+    parse_call,
     parse_claim,
     results_body,
 )
@@ -52,6 +58,7 @@ from myhug.client import Client
 log = logging.getLogger("myhug.preannotator")
 
 __all__ = [
+    "Click",
     "Column",
     "Failed",
     "Image",
@@ -61,6 +68,7 @@ __all__ = [
     "Param",
     "PredictTask",
     "Preannotator",
+    "Prompt",
     "Result",
     "Served",
     "serve",
@@ -83,6 +91,7 @@ class Preannotator:
     max_batch: ClassVar[int] = 100  # the most items it takes at once
     params: ClassVar[Sequence[Param]] = ()  # what a person may set when asking it to work
     shared: ClassVar[bool] = False  # usable by the people who can edit the dataset, not only by its owner
+    interactive: ClassVar[bool] = False  # it also writes `outline`: a polygon from a click or a box, in a few seconds
 
     def setup(self) -> None:
         """Called once, before it registers: load the model here, so that it is not "online" while it is not ready."""
@@ -90,6 +99,12 @@ class Preannotator:
     def predict(self, task: PredictTask, items: list[Item]) -> Sequence[Result | dict[str, Any]]:
         """One result for each item, in the same order. Raise nothing for one bad item: give `Failed("why")`."""
         raise NotImplementedError("A preannotator writes predict(task, items)")
+
+    def outline(self, task: PredictTask, image: Image, prompt: Prompt) -> Sequence[Sequence[float]] | Result:
+        """Only for `interactive = True`: the polygon of the object a person points at, as `[(x, y), ...]` in fractions
+        of the image (3 points at least), or `Failed("why")`. It runs while a person waits, so keep it quick; it may run
+        while `predict` works on a batch, in another thread."""
+        raise NotImplementedError("An interactive preannotator writes outline(task, image, prompt)")
 
     # ---- what it says it is
 
@@ -112,6 +127,8 @@ class Preannotator:
             raise ValueError(f"task_types is the kinds of task it answers: {', '.join(TASK_TYPES)}")
         if unknown := [t for t in types if t not in TASK_TYPES]:
             raise ValueError(f"It cannot answer {', '.join(unknown)} (yet): {', '.join(TASK_TYPES)}")
+        if self.interactive and not any(t in INTERACTIVE_TYPES for t in types):
+            raise ValueError(f"Only {', '.join(INTERACTIVE_TYPES)} are answered interactively")
         if not 1 <= self.max_batch <= 2000:
             raise ValueError("max_batch is between 1 and 2000")
         return {
@@ -123,6 +140,7 @@ class Preannotator:
             "max_batch": self.max_batch,
             "params": [p.body() for p in self.params],
             "shared": self.shared,
+            "interactive": self.interactive,
         }
 
     # ---- trying it
@@ -207,6 +225,23 @@ def serve(
     def register() -> None:
         client.json("PUT", base, json=body)
 
+    def calls() -> None:
+        """What a person waits for: asks for calls (the server holds the question a few seconds) and answers them."""
+        failed = 0
+        while not stop.is_set():
+            try:
+                call = parse_call(client.json("POST", f"{base}/calls/claim"))
+                failed = 0
+                if call is not None:
+                    _answer_call(preannotator, client, base, call)
+            except errors.Conflict:
+                _try(register, "register again")
+                stop.wait(poll_every)
+            except (errors.ConnectionFailed, errors.ServerError, errors.RateLimited) as error:
+                log.warning("the server is not answering to the calls (%s): waiting", error)
+                stop.wait(_wait_of(failed, poll_every))
+                failed += 1
+
     def beat() -> None:
         while not stop.wait(heartbeat_every):
             try:
@@ -221,6 +256,8 @@ def serve(
         register()
         log.info("%s/%s is registered", owner, name)
         threading.Thread(target=beat, name="myhug-heartbeat", daemon=True).start()
+        if preannotator.interactive:
+            threading.Thread(target=calls, name="myhug-calls", daemon=True).start()
         failed = 0
         while not stop.is_set() and (max_batches is None or served.batches + served.lost < max_batches):
             try:
@@ -243,6 +280,21 @@ def serve(
         if own:
             client.close()
     return served
+
+
+def _answer_call(preannotator: Preannotator, client: Client, base: str, call: Call) -> None:
+    try:
+        outline = preannotator.outline(call.task, call.image, call.prompt)
+        body = answer_of(outline)
+    except Exception as error:  # noqa: BLE001 - what the model raises is not ours to know: the person is told
+        log.exception("outline raised")
+        body = {"error": f"The model failed: {type(error).__name__}"}
+    try:
+        client.json("POST", f"{base}/calls/{call.id}/answer", json=body)
+    except errors.Conflict:
+        log.info("the person stopped waiting for call %s", call.id)
+    except (errors.ConnectionFailed, errors.ApiError) as error:
+        log.warning("could not answer call %s: %s", call.id, error)
 
 
 def _try(action: Callable[[], Any], what: str) -> None:

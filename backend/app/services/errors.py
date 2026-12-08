@@ -401,6 +401,28 @@ class ExternalPreannotatorRefused(ServiceError):
     )
 
 
+class NoInteractivePreannotator(ServiceError):
+    message = "No preannotator that is there can outline this task from a click: start one, or draw by hand"
+
+
+class InteractiveLimitReached(ServiceError):
+    message = "Too many calls this minute: wait a little"
+
+
+class InteractiveTimeout(ServiceError):
+    message = "The preannotator did not answer in time: draw by hand, or try again"
+
+
+class InteractiveFailed(ServiceError):
+    """The preannotator answered that it could not: its reason is in the message."""
+
+    message = "The preannotator could not outline it"
+
+
+class CallNotFound(ServiceError):
+    message = "This call ended, or is not for you"
+
+
 class RunLimitReached(ServiceError):
     message = "Too many runs for this task today: wait, or stop asking"
 

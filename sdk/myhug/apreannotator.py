@@ -9,7 +9,18 @@ from collections.abc import Callable
 from typing import Any
 
 from myhug import errors
-from myhug._preannotator import Batch, InvalidResult, Served, checked, failing, parse_claim, results_body
+from myhug._preannotator import (
+    Batch,
+    Call,
+    InvalidResult,
+    Served,
+    answer_of,
+    checked,
+    failing,
+    parse_call,
+    parse_claim,
+    results_body,
+)
 from myhug.aclient import AsyncClient
 from myhug.preannotator import Preannotator, _wait_of
 
@@ -84,12 +95,32 @@ async def aserve(
             except (errors.ConnectionFailed, errors.ApiError) as error:
                 log.warning("heartbeat failed: %s", error)
 
+    async def calls() -> None:
+        failed = 0
+        while not stop.is_set():
+            try:
+                call = parse_call(await client.json("POST", f"{base}/calls/claim"))
+                failed = 0
+                if call is not None:
+                    await _answer_call(preannotator, client, base, call)
+                await asyncio.sleep(0)  # the server holds the question; this keeps the loop free if it does not
+            except errors.Conflict:
+                await _try(register(), "register again")
+                await _sleep(stop, poll_every)
+            except (errors.ConnectionFailed, errors.ServerError, errors.RateLimited) as error:
+                log.warning("the server is not answering to the calls (%s): waiting", error)
+                await _sleep(stop, _wait_of(failed, poll_every))
+                failed += 1
+
     heart: asyncio.Task[None] | None = None
+    answering: asyncio.Task[None] | None = None
     try:
         await asyncio.to_thread(preannotator.setup)
         await register()
         log.info("%s/%s is registered", owner, name)
         heart = asyncio.create_task(beat())
+        if preannotator.interactive:
+            answering = asyncio.create_task(calls())
         failed = 0
         while not stop.is_set() and (max_batches is None or served.batches + served.lost < max_batches):
             try:
@@ -110,10 +141,30 @@ async def aserve(
         restore()
         if heart is not None:
             await heart
+        if answering is not None:
+            answering.cancel()
+            await asyncio.gather(answering, return_exceptions=True)
         await _try(client.json("DELETE", base), "leave")
         if own:
             await client.aclose()
     return served
+
+
+async def _answer_call(preannotator: Preannotator, client: AsyncClient, base: str, call: Call) -> None:
+    try:
+        outline = await asyncio.to_thread(preannotator.outline, call.task, call.image, call.prompt)
+        if inspect.isawaitable(outline):
+            outline = await outline
+        body = answer_of(outline)
+    except Exception as error:  # noqa: BLE001 - what the model raises is not ours to know: the person is told
+        log.exception("outline raised")
+        body = {"error": f"The model failed: {type(error).__name__}"}
+    try:
+        await client.json("POST", f"{base}/calls/{call.id}/answer", json=body)
+    except errors.Conflict:
+        log.info("the person stopped waiting for call %s", call.id)
+    except (errors.ConnectionFailed, errors.ApiError) as error:
+        log.warning("could not answer call %s: %s", call.id, error)
 
 
 async def _try(action: Any, what: str) -> None:

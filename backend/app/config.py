@@ -90,6 +90,13 @@ class Settings(BaseSettings):
     PREANNOTATION_MAX_RUNS_PER_DAY: int = 20  # runs given to preannotators, per task, in the last 24 hours
     PREANNOTATION_MAX_RESULT_BYTES: int = 5_000_000  # a call that sends the results of a batch
     PREANNOTATION_ABANDON_AFTER_SECONDS: int = 3600
+    # Interactive proposals (a click or a box on an image): how long a person waits for the answer, how many calls
+    # a person may make in a minute, how long the address of the image opens it, and how long a preannotator that
+    # asks for calls waits before saying there are none.
+    INTERACTIVE_DEADLINE_SECONDS: int = 20
+    INTERACTIVE_CALLS_PER_MINUTE: int = 30
+    INTERACTIVE_IMAGE_SECONDS: int = 300
+    INTERACTIVE_WAIT_SECONDS: int = 15
     TOKEN_RATE_PER_MINUTE: int = 600
     TOKENS_MAX_ACTIVE: int = 20
 

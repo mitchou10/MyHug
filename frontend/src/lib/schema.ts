@@ -1222,6 +1222,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/interactive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a preannotator could outline from a click now
+         * @description For a task of boxes or of outlines: true when a preannotator that is there answers interactively, is the person's or shared, and may read the data of the dataset. The screen shows its tool only then.
+         */
+        get: operations["interactive_api_tasks__task_id__interactive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/rows/{split}/{row_index}/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A polygon from a click or a box, from a preannotator
+         * @description The platform passes the call to a preannotator that answers interactively and gives back its polygon, or an error after a short deadline (504; 502 when it says it could not). **It is not a proposal**: nothing is stored for a model and nothing is counted; the polygon is a draft the person corrects and validates like a shape they drew. 409 when nobody is there, 429 past a number of calls a minute.
+         */
+        post: operations["suggest_api_tasks__task_id__rows__split___row_index__suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}/preannotations": {
         parameters: {
             query?: never;
@@ -1458,6 +1498,46 @@ export interface paths {
          * @description The proposals (checked like any others: one that is not valid is told in `rejected` and its row failed) and the rows it could not do. A row of the lease that is in neither stays under its lease and is given again when it ends. The same call twice changes nothing. 409 when the lease ended and its rows went elsewhere, or when the run was stopped. 413 when what is sent is too big: send it in smaller batches.
          */
         post: operations["results_api_preannotators__owner___name__results_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/preannotators/{owner}/{name}/calls/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the next interactive call: an image and what a person points at
+         * @description Only for its owner (and it must have registered with `interactive`); asking is a sign of life. Waits a few seconds for a call. Without one, `id` is null: ask again at once. Each call carries the image (a signed address, as in a batch), the labels of the task and the prompt: clicks and a box, as fractions of the image. Answer at `/calls/{id}/answer` before `expires_at`: the person waits.
+         */
+        post: operations["claim_call_api_preannotators__owner___name__calls_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/preannotators/{owner}/{name}/calls/{call_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer an interactive call: a polygon, or why there is none
+         * @description `points` is the polygon (at least 3 points, fractions of the image); `error` says why it could not. Refused (409) after the person stopped waiting, for a call not taken, or answered already.
+         */
+        post: operations["answer_call_api_preannotators__owner___name__calls__call_id__answer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1971,6 +2051,66 @@ export interface components {
             file: string;
         };
         /**
+         * CallAnswerIn
+         * @description A polygon, or the reason why there is none.
+         */
+        CallAnswerIn: {
+            /**
+             * Points
+             * @description The polygon: `[x, y]` points, as fractions of the image
+             */
+            points?: number[][] | null;
+            /** Error */
+            error?: string | null;
+        };
+        /** CallLabelOut */
+        CallLabelOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+        };
+        /**
+         * CallOut
+         * @description A call for a preannotator: one image and what the person points at. Without a call, `id` is null.
+         */
+        CallOut: {
+            /** Id */
+            id: string | null;
+            /**
+             * Expires At
+             * @description Answer before: after it the person has stopped waiting
+             */
+            expires_at: string | null;
+            task: components["schemas"]["CallTaskOut"] | null;
+            /** Labels */
+            labels: components["schemas"]["CallLabelOut"][];
+            image: components["schemas"]["ClaimImageOut"] | null;
+            prompt: components["schemas"]["SuggestIn"] | null;
+        };
+        /** CallTaskOut */
+        CallTaskOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Type */
+            type: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+        };
+        /**
          * CellIn
          * @description A cell flagged in a row: the column (by its name), what is wrong with it, and what it should be.
          */
@@ -2169,6 +2309,25 @@ export interface components {
             config: {
                 [key: string]: unknown;
             };
+        };
+        /** ClickIn */
+        ClickIn: {
+            /**
+             * X
+             * @description Across the image, from 0 (left) to 1 (right)
+             */
+            x: number;
+            /**
+             * Y
+             * @description Down the image, from 0 (top) to 1 (bottom)
+             */
+            y: number;
+            /**
+             * Positive
+             * @description On the object (true), or off it, where the outline must not go (false)
+             * @default true
+             */
+            positive: boolean;
         };
         /**
          * CodeIn
@@ -3272,6 +3431,16 @@ export interface components {
              */
             origin: "declared" | "measured";
         };
+        /** InteractiveOut */
+        InteractiveOut: {
+            /**
+             * Available
+             * @description A preannotator that is there can outline this task from a click
+             */
+            available: boolean;
+            /** Preannotator */
+            preannotator: string | null;
+        };
         /** KeyframeIn */
         KeyframeIn: {
             /**
@@ -4181,6 +4350,12 @@ export interface components {
              * @default false
              */
             shared: boolean;
+            /**
+             * Interactive
+             * @description It also answers interactively: one image and one prompt (clicks, a box) at a time, a polygon back in a few seconds (`/api/preannotators/{owner}/{name}/calls/claim`). Only for `image_detection` and `image_segmentation`
+             * @default false
+             */
+            interactive: boolean;
         };
         /** PreannotatorOut */
         PreannotatorOut: {
@@ -4204,6 +4379,8 @@ export interface components {
             params: components["schemas"]["ParamOut"][];
             /** Shared */
             shared: boolean;
+            /** Interactive */
+            interactive: boolean;
             /** Online */
             online: boolean;
             /** Left */
@@ -4857,6 +5034,45 @@ export interface components {
              * @description The numbers are only my own decisions: I do not edit the task
              */
             mine_only: boolean;
+        };
+        /**
+         * SuggestIn
+         * @description What the person points at: clicks and/or a box, as fractions of the image.
+         */
+        SuggestIn: {
+            /** Points */
+            points?: components["schemas"]["ClickIn"][];
+            /**
+             * Box
+             * @description `[x1, y1, x2, y2]`: the first corner is the top left one
+             */
+            box?: number[] | null;
+            /**
+             * Label Id
+             * @description The label the shape will have, when the person chose one
+             */
+            label_id?: string | null;
+        };
+        /** SuggestOut */
+        SuggestOut: {
+            /**
+             * Points
+             * @description The polygon, as fractions of the image
+             */
+            points: [
+                number,
+                number
+            ][];
+            /**
+             * Label Id
+             * @description The label asked for, if any
+             */
+            label_id: string | null;
+            /**
+             * Preannotator
+             * @description `owner/name` of the one that gave it
+             */
+            preannotator: string;
         };
         /** TaskIn */
         TaskIn: {
@@ -8364,6 +8580,74 @@ export interface operations {
             };
         };
     };
+    interactive_api_tasks__task_id__interactive_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InteractiveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_api_tasks__task_id__rows__split___row_index__suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                split: string;
+                row_index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_tasks__task_id__preannotations_get: {
         parameters: {
             query?: never;
@@ -8916,6 +9200,73 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ResultsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_call_api_preannotators__owner___name__calls_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_call_api_preannotators__owner___name__calls__call_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

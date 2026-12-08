@@ -3,8 +3,9 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Response, status
 
-from app.routers.deps import ActorDep, PreannotationQueueDep, PreannotationServiceDep
+from app.routers.deps import ActorDep, InteractiveServiceDep, PreannotationQueueDep, PreannotationServiceDep
 from app.schemas.annotation import AnswerOut
+from app.schemas.interactive import InteractiveOut, SuggestIn, SuggestOut
 from app.schemas.preannotation import (
     BatchIn,
     BatchOut,
@@ -19,6 +20,30 @@ from app.schemas.preannotation import (
 from app.services.annotations import AnswerBody, ColumnInput
 
 router = APIRouter(tags=["preannotation"])
+
+
+@router.get(
+    "/api/tasks/{task_id}/interactive",
+    summary="Whether a preannotator could outline from a click now",
+    description="For a task of boxes or of outlines: true when a preannotator that is there answers interactively, is "
+    "the person's or shared, and may read the data of the dataset. The screen shows its tool only then.",
+)
+async def interactive(task_id: uuid.UUID, actor: ActorDep, service: InteractiveServiceDep) -> InteractiveOut:
+    return InteractiveOut.of(await service.availability(actor, task_id))
+
+
+@router.post(
+    "/api/tasks/{task_id}/rows/{split}/{row_index}/suggest",
+    summary="A polygon from a click or a box, from a preannotator",
+    description="The platform passes the call to a preannotator that answers interactively and gives back its polygon, "
+    "or an error after a short deadline (504; 502 when it says it could not). **It is not a proposal**: nothing is "
+    "stored for a model and nothing is counted; the polygon is a draft the person corrects and validates like a shape "
+    "they drew. 409 when nobody is there, 429 past a number of calls a minute.",
+)
+async def suggest(
+    task_id: uuid.UUID, split: str, row_index: int, data: SuggestIn, actor: ActorDep, service: InteractiveServiceDep
+) -> SuggestOut:
+    return SuggestOut.of(await service.suggest(actor, task_id, split, row_index, data.to_prompt()))
 
 
 def proposal_body(data) -> AnswerBody:  # noqa: ANN001

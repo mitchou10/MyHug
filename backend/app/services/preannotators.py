@@ -23,6 +23,7 @@ from app.services.errors import (
     TooManyPreannotators,
 )
 
+INTERACTIVE = ("image_detection", "image_segmentation")  # what a click can outline
 PARAM_TYPES = ("string", "integer", "number", "boolean", "choice")
 MAX_BATCH = 2000
 MAX_PARAMS = 50
@@ -55,6 +56,7 @@ class PreannotatorInput:
     max_batch: int = 100
     params: list[ParamInput] = field(default_factory=list)
     shared: bool = False
+    interactive: bool = False
 
 
 @dataclass(frozen=True)
@@ -173,6 +175,8 @@ class PreannotatorService:
         languages = list(dict.fromkeys(lang.strip().lower() for lang in data.languages if lang.strip()))
         if len(languages) > MAX_LANGUAGES or any(len(lang) > 20 for lang in languages):
             raise InvalidPreannotator(f"At most {MAX_LANGUAGES} languages of at most 20 characters")
+        if data.interactive and not any(t in INTERACTIVE for t in types):
+            raise InvalidPreannotator(f"Only {', '.join(INTERACTIVE)} are answered interactively")
         if not 1 <= data.max_batch <= MAX_BATCH:
             raise InvalidPreannotator(f"A batch is from 1 to {MAX_BATCH} items")
         if len(data.params) > MAX_PARAMS:
@@ -189,6 +193,7 @@ class PreannotatorService:
             "max_batch": data.max_batch,
             "params": params,
             "shared": data.shared,
+            "interactive": data.interactive,
         }
 
     @staticmethod

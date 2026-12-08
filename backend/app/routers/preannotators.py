@@ -1,10 +1,12 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.config import settings
-from app.routers.deps import ActorDep, PreannotationQueueDep, PreannotatorServiceDep
+from app.routers.deps import ActorDep, InteractiveServiceDep, PreannotationQueueDep, PreannotatorServiceDep
 from app.routers.preannotations import proposal_body
+from app.schemas.interactive import CallAnswerIn, CallOut
 from app.schemas.preannotation import ClaimIn, ClaimOut, ResultsIn, ResultsOut
 from app.schemas.preannotator import PreannotatorIn, PreannotatorOut
 
@@ -103,3 +105,31 @@ async def results(owner: str, name: str, data: ResultsIn, actor: ActorDep, queue
         [f.to_failure() for f in data.failures],
     )
     return ResultsOut.of(done)
+
+
+@router.post(
+    "/{owner}/{name}/calls/claim",
+    summary="Take the next interactive call: an image and what a person points at",
+    description="Only for its owner (and it must have registered with `interactive`); asking is a sign of life. "
+    "Waits a few seconds for a call. Without one, `id` is null: ask again at once. Each call carries the image (a "
+    "signed address, as in a batch), the labels of the task and the prompt: clicks and a box, as fractions of the "
+    "image. "
+    "Answer at `/calls/{id}/answer` before `expires_at`: the person waits.",
+)
+async def claim_call(owner: str, name: str, actor: ActorDep, service: InteractiveServiceDep) -> CallOut:
+    return CallOut.of(await service.claim(actor, owner, name))
+
+
+@router.post(
+    "/{owner}/{name}/calls/{call_id}/answer",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Answer an interactive call: a polygon, or why there is none",
+    description="`points` is the polygon (at least 3 points, fractions of the image); `error` says why it could not. "
+    "Refused (409) after the person stopped waiting, for a call not taken, or answered already.",
+)
+async def answer_call(
+    owner: str, name: str, call_id: uuid.UUID, data: CallAnswerIn, actor: ActorDep, service: InteractiveServiceDep
+) -> Response:
+    points = None if data.points is None else [(p[0], p[1]) for p in data.points]
+    await service.answer(actor, owner, name, call_id, points, data.error)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
