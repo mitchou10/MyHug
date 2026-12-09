@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.36.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.35.0...sdk-v0.36.0) (2026-12-09)
+
+
+### Features
+
+* **models:** a model says it is there and which versions it serves ([16e8acb](https://github.com/mitchou10/MyHug/commit/16e8acbe6bdf42d86bf3ccc1cbe46f1d463548b3)), closes [#269](https://github.com/mitchou10/MyHug/issues/269)
+* **models:** aliases of a version (latest, production) ([66d20a5](https://github.com/mitchou10/MyHug/commit/66d20a554b6322c81c350a10b20075bed8ba804e)), closes [#271](https://github.com/mitchou10/MyHug/issues/271)
+
 ## [0.35.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.34.0...sdk-v0.35.0) (2026-12-09)
 
 
