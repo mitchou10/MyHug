@@ -6984,7 +6984,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ResultFilesIn"
+                "$ref": "#/components/schemas/TrainingResultFilesIn"
               }
             }
           }
@@ -7055,7 +7055,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ResultPartsIn"
+                "$ref": "#/components/schemas/TrainingResultPartsIn"
               }
             }
           }
@@ -7127,7 +7127,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/app__schemas__training__ResultIn"
+                "$ref": "#/components/schemas/TrainingResultIn"
               }
             }
           }
@@ -7138,7 +7138,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResultOut"
+                  "$ref": "#/components/schemas/TrainingResultOut"
                 }
               }
             }
@@ -15713,34 +15713,6 @@
         ],
         "title": "PredictOut"
       },
-      "PredictionIn": {
-        "properties": {
-          "key": {
-            "type": "string",
-            "maxLength": 200,
-            "title": "Key"
-          },
-          "prediction": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Prediction"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "key",
-          "prediction"
-        ],
-        "title": "PredictionIn",
-        "description": "What the trainer predicts for one of the rows held out: its `key` (as the held-out file gives it) and the label\n(a name of the task) or the number."
-      },
       "ProfileOut": {
         "properties": {
           "avatar_version": {
@@ -16296,100 +16268,6 @@
           "message"
         ],
         "title": "RejectedItem"
-      },
-      "ResultFilesIn": {
-        "properties": {
-          "lease": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Lease"
-          },
-          "files": {
-            "items": {
-              "$ref": "#/components/schemas/UploadFileIn"
-            },
-            "type": "array",
-            "minItems": 1,
-            "title": "Files"
-          },
-          "message": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Message",
-            "default": ""
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "lease",
-          "files"
-        ],
-        "title": "ResultFilesIn",
-        "description": "The files of the model the training made, announced before they are sent (the same as for any version)."
-      },
-      "ResultOut": {
-        "properties": {
-          "model": {
-            "type": "string",
-            "title": "Model"
-          },
-          "version": {
-            "type": "integer",
-            "title": "Version"
-          },
-          "evaluation": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Evaluation"
-          }
-        },
-        "type": "object",
-        "required": [
-          "model",
-          "version",
-          "evaluation"
-        ],
-        "title": "ResultOut"
-      },
-      "ResultPartsIn": {
-        "properties": {
-          "lease": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Lease"
-          },
-          "file_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "File Id"
-          },
-          "numbers": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "maxItems": 100,
-            "minItems": 1,
-            "title": "Numbers",
-            "description": "The numbers of the parts, from 1"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "lease",
-          "file_id",
-          "numbers"
-        ],
-        "title": "ResultPartsIn"
       },
       "ResultsIn": {
         "properties": {
@@ -18557,6 +18435,34 @@
         ],
         "title": "TrainingOut"
       },
+      "TrainingPredictionIn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Key"
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Prediction"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "prediction"
+        ],
+        "title": "TrainingPredictionIn",
+        "description": "What the trainer predicts for one of the rows held out: its `key` (as the held-out file gives it) and the label\n(a name of the task) or the number."
+      },
       "TrainingProgressIn": {
         "properties": {
           "lease": {
@@ -18619,6 +18525,173 @@
           "stop"
         ],
         "title": "TrainingProgressOut"
+      },
+      "TrainingResultFilesIn": {
+        "properties": {
+          "lease": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/UploadFileIn"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Files"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Message",
+            "default": ""
+          },
+          "code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CodeIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A link to the code that trained it, if the trainer wants to give one"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lease",
+          "files"
+        ],
+        "title": "TrainingResultFilesIn",
+        "description": "The files of the model the training made, announced before they are sent (the same as for any version)."
+      },
+      "TrainingResultIn": {
+        "properties": {
+          "lease": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease"
+          },
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingPredictionIn"
+            },
+            "type": "array",
+            "title": "Predictions"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds",
+            "description": "How long it trained"
+          },
+          "hardware": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HardwareIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it ran on: what it says, not checked"
+          },
+          "energy_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Kwh",
+            "description": "What it measured (CodeCarbon...): declared too"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lease"
+        ],
+        "title": "TrainingResultIn",
+        "description": "The end of the job: the predictions on the rows held out (the platform scores them, the trainer sends no score)\nand what it says of its run. The files must all have been sent."
+      },
+      "TrainingResultOut": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "version",
+          "evaluation"
+        ],
+        "title": "TrainingResultOut"
+      },
+      "TrainingResultPartsIn": {
+        "properties": {
+          "lease": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease"
+          },
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Numbers",
+            "description": "The numbers of the parts, from 1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lease",
+          "file_id",
+          "numbers"
+        ],
+        "title": "TrainingResultPartsIn"
       },
       "TrainingTaskOut": {
         "properties": {
@@ -19371,68 +19444,6 @@
           "message"
         ],
         "title": "FailureIn"
-      },
-      "app__schemas__training__ResultIn": {
-        "properties": {
-          "lease": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Lease"
-          },
-          "predictions": {
-            "items": {
-              "$ref": "#/components/schemas/PredictionIn"
-            },
-            "type": "array",
-            "title": "Predictions"
-          },
-          "seconds": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 10000000.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Seconds",
-            "description": "How long it trained"
-          },
-          "hardware": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HardwareIn"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What it ran on: what it says, not checked"
-          },
-          "energy_kwh": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 1000000000.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Energy Kwh",
-            "description": "What it measured (CodeCarbon...): declared too"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "lease"
-        ],
-        "title": "ResultIn",
-        "description": "The end of the job: the predictions on the rows held out (the platform scores them, the trainer sends no score)\nand what it says of its run. The files must all have been sent."
       }
     }
   }

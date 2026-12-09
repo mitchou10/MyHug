@@ -135,3 +135,13 @@ n'est pas une colonne): le job se termine avec sa version et sans évaluation, e
 ligne est utilisée), la préparation des fichiers hors de la requête de lancement (elle se fait pendant le `POST`, d'où la
 limite `TRAINING_MAX_ROWS`, 100 000 lignes par défaut), et les prédictions envoyées en plusieurs parties
 (`TRAINING_MAX_PREDICTIONS_BYTES` borne la requête).
+
+## 4. Écrire un entraîneur (#159)
+
+Le SDK (`sdk/myhug/trainer.py`, `atrainer.py`, `_trainer.py`) ne donne que le contrat: `Trainer` (ce qu'il déclare, et
+`train(job)`), `serve_trainer` / `aserve_trainer` (inscription, battements pendant l'entraînement, `claim`, téléchargement
+des lignes par les adresses signées, envoi des fichiers par `result/files` et `result/parts`, puis `result`, départ sur
+signal). `job.train` et `job.validation` relisent leur fichier ligne à ligne; `job.report` appelle `progress` et lève
+`Stopped` quand une personne a arrêté le job; un job qui lève échoue avec la raison. La durée, le matériel et l'énergie
+(CodeCarbon si présent) sont lus et envoyés comme déclarés. `dry_run` essaie `train` sur quelques lignes en mémoire et
+vérifie la forme du résultat. Un lien vers le code (`Artifact.code`) passe par `result/files`.

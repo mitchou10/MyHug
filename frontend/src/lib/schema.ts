@@ -4817,17 +4817,6 @@ export interface components {
             /** Took Ms */
             took_ms: number;
         };
-        /**
-         * PredictionIn
-         * @description What the trainer predicts for one of the rows held out: its `key` (as the held-out file gives it) and the label
-         *     (a name of the task) or the number.
-         */
-        PredictionIn: {
-            /** Key */
-            key: string;
-            /** Prediction */
-            prediction: string | number;
-        };
         /** ProfileOut */
         ProfileOut: {
             /** Avatar Version */
@@ -5036,51 +5025,6 @@ export interface components {
             index: number;
             /** Message */
             message: string;
-        };
-        /**
-         * ResultFilesIn
-         * @description The files of the model the training made, announced before they are sent (the same as for any version).
-         */
-        ResultFilesIn: {
-            /**
-             * Lease
-             * Format: uuid
-             */
-            lease: string;
-            /** Files */
-            files: components["schemas"]["UploadFileIn"][];
-            /**
-             * Message
-             * @default
-             */
-            message: string;
-        };
-        /** ResultOut */
-        ResultOut: {
-            /** Model */
-            model: string;
-            /** Version */
-            version: number;
-            /** Evaluation */
-            evaluation: string | null;
-        };
-        /** ResultPartsIn */
-        ResultPartsIn: {
-            /**
-             * Lease
-             * Format: uuid
-             */
-            lease: string;
-            /**
-             * File Id
-             * Format: uuid
-             */
-            file_id: string;
-            /**
-             * Numbers
-             * @description The numbers of the parts, from 1
-             */
-            numbers: number[];
         };
         /** ResultsIn */
         ResultsIn: {
@@ -5947,6 +5891,17 @@ export interface components {
             updated_at: string;
         };
         /**
+         * TrainingPredictionIn
+         * @description What the trainer predicts for one of the rows held out: its `key` (as the held-out file gives it) and the label
+         *     (a name of the task) or the number.
+         */
+        TrainingPredictionIn: {
+            /** Key */
+            key: string;
+            /** Prediction */
+            prediction: string | number;
+        };
+        /**
          * TrainingProgressIn
          * @description How it goes, as the trainer says it: it is shown as declared by the trainer.
          */
@@ -5975,6 +5930,79 @@ export interface components {
         TrainingProgressOut: {
             /** Stop */
             stop: boolean;
+        };
+        /**
+         * TrainingResultFilesIn
+         * @description The files of the model the training made, announced before they are sent (the same as for any version).
+         */
+        TrainingResultFilesIn: {
+            /**
+             * Lease
+             * Format: uuid
+             */
+            lease: string;
+            /** Files */
+            files: components["schemas"]["UploadFileIn"][];
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** @description A link to the code that trained it, if the trainer wants to give one */
+            code?: components["schemas"]["CodeIn"] | null;
+        };
+        /**
+         * TrainingResultIn
+         * @description The end of the job: the predictions on the rows held out (the platform scores them, the trainer sends no score)
+         *     and what it says of its run. The files must all have been sent.
+         */
+        TrainingResultIn: {
+            /**
+             * Lease
+             * Format: uuid
+             */
+            lease: string;
+            /** Predictions */
+            predictions?: components["schemas"]["TrainingPredictionIn"][];
+            /**
+             * Seconds
+             * @description How long it trained
+             */
+            seconds?: number | null;
+            /** @description What it ran on: what it says, not checked */
+            hardware?: components["schemas"]["HardwareIn"] | null;
+            /**
+             * Energy Kwh
+             * @description What it measured (CodeCarbon...): declared too
+             */
+            energy_kwh?: number | null;
+        };
+        /** TrainingResultOut */
+        TrainingResultOut: {
+            /** Model */
+            model: string;
+            /** Version */
+            version: number;
+            /** Evaluation */
+            evaluation: string | null;
+        };
+        /** TrainingResultPartsIn */
+        TrainingResultPartsIn: {
+            /**
+             * Lease
+             * Format: uuid
+             */
+            lease: string;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /**
+             * Numbers
+             * @description The numbers of the parts, from 1
+             */
+            numbers: number[];
         };
         /** TrainingTaskOut */
         TrainingTaskOut: {
@@ -6267,32 +6295,6 @@ export interface components {
              * @description Why this row could not be done
              */
             message: string;
-        };
-        /**
-         * ResultIn
-         * @description The end of the job: the predictions on the rows held out (the platform scores them, the trainer sends no score)
-         *     and what it says of its run. The files must all have been sent.
-         */
-        app__schemas__training__ResultIn: {
-            /**
-             * Lease
-             * Format: uuid
-             */
-            lease: string;
-            /** Predictions */
-            predictions?: components["schemas"]["PredictionIn"][];
-            /**
-             * Seconds
-             * @description How long it trained
-             */
-            seconds?: number | null;
-            /** @description What it ran on: what it says, not checked */
-            hardware?: components["schemas"]["HardwareIn"] | null;
-            /**
-             * Energy Kwh
-             * @description What it measured (CodeCarbon...): declared too
-             */
-            energy_kwh?: number | null;
         };
     };
     responses: never;
@@ -10379,7 +10381,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ResultFilesIn"];
+                "application/json": components["schemas"]["TrainingResultFilesIn"];
             };
         };
         responses: {
@@ -10416,7 +10418,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ResultPartsIn"];
+                "application/json": components["schemas"]["TrainingResultPartsIn"];
             };
         };
         responses: {
@@ -10453,7 +10455,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["app__schemas__training__ResultIn"];
+                "application/json": components["schemas"]["TrainingResultIn"];
             };
         };
         responses: {
@@ -10463,7 +10465,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResultOut"];
+                    "application/json": components["schemas"]["TrainingResultOut"];
                 };
             };
             /** @description Validation Error */

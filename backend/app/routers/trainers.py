@@ -9,14 +9,14 @@ from app.schemas.dataset import PartsOut, SignedPartOut, UploadOut
 from app.schemas.trainer import TrainerIn, TrainerOut
 from app.schemas.training import (
     HeartbeatOut,
-    ResultFilesIn,
-    ResultIn,
-    ResultOut,
-    ResultPartsIn,
     TrainingClaimOut,
     TrainingFailIn,
     TrainingProgressIn,
     TrainingProgressOut,
+    TrainingResultFilesIn,
+    TrainingResultIn,
+    TrainingResultOut,
+    TrainingResultPartsIn,
 )
 from app.services.dataset_uploads import PlannedFile
 from app.services.training_results import Declared, Prediction
@@ -133,10 +133,16 @@ async def fail(
     "able to change it. Asking again gives up the first announcement.",
 )
 async def result_files(
-    owner: str, name: str, job_id: uuid.UUID, data: ResultFilesIn, actor: ActorDep, service: TrainingResultServiceDep
+    owner: str,
+    name: str,
+    job_id: uuid.UUID,
+    data: TrainingResultFilesIn,
+    actor: ActorDep,
+    service: TrainingResultServiceDep,
 ) -> UploadOut:
     files = [PlannedFile(path=f.path, size=f.size, content_type=f.content_type, sha256=f.sha256) for f in data.files]
-    view = await service.start(actor, owner, name, job_id, data.lease, files=files, message=data.message)
+    code = data.code.model_dump() if data.code else None
+    view = await service.start(actor, owner, name, job_id, data.lease, files=files, message=data.message, code=code)
     return UploadOut.from_view(view)
 
 
@@ -145,7 +151,12 @@ async def result_files(
     summary="Signed addresses to send parts of a file of the model to",
 )
 async def result_parts(
-    owner: str, name: str, job_id: uuid.UUID, data: ResultPartsIn, actor: ActorDep, service: TrainingResultServiceDep
+    owner: str,
+    name: str,
+    job_id: uuid.UUID,
+    data: TrainingResultPartsIn,
+    actor: ActorDep,
+    service: TrainingResultServiceDep,
 ) -> PartsOut:
     signed = await service.part_urls(actor, owner, name, job_id, data.lease, data.file_id, data.numbers)
     return PartsOut(
@@ -165,8 +176,8 @@ async def result_parts(
     "gives the same answer.",
 )
 async def result(
-    owner: str, name: str, job_id: uuid.UUID, data: ResultIn, actor: ActorDep, service: TrainingResultServiceDep
-) -> ResultOut:
+    owner: str, name: str, job_id: uuid.UUID, data: TrainingResultIn, actor: ActorDep, service: TrainingResultServiceDep
+) -> TrainingResultOut:
     if len(data.model_dump_json()) > settings.TRAINING_MAX_PREDICTIONS_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "The predictions are too big")
     done = await service.complete(
@@ -180,6 +191,6 @@ async def result(
             data.seconds, data.hardware.model_dump(exclude_none=True) if data.hardware else None, data.energy_kwh
         ),
     )
-    return ResultOut(
+    return TrainingResultOut(
         model=done.model, version=done.version.number, evaluation=done.evaluation.id if done.evaluation else None
     )

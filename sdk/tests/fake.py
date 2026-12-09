@@ -13,6 +13,7 @@ import httpx2
 
 from tests.annotation_fake import FakeAnnotation
 from tests.catalog import Catalog
+from tests.training_fake import FakeTraining
 
 API = "https://api.test"
 STORAGE = "storage.test"
@@ -61,6 +62,7 @@ class FakePlatform:
         self.most_running = 0
         self.catalog = Catalog(self)
         self.annotation = FakeAnnotation()
+        self.training = FakeTraining(self)
         self.upload_entity: dict[
             str, tuple[Any, dict]
         ] = {}  # upload id -> the dataset or model it is for, its announcement
@@ -116,7 +118,11 @@ class FakePlatform:
             return httpx2.Response(302, headers={"location": self.address(name)})
         if method == "GET" and path == "/api/nowhere":
             return httpx2.Response(200, json={"not": "a redirection"})
-        answer = self.annotation.handle(request, body) or self.catalog.handle(request, body)
+        answer = (
+            self.annotation.handle(request, body)
+            or self.training.handle(request, body)
+            or self.catalog.handle(request, body)
+        )
         if answer is not None:
             return answer
         return self.uploads_api(request, method, path, body, params)

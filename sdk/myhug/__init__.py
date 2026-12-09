@@ -16,20 +16,34 @@ from myhug._preannotator import (
     Series,
     Served,
 )
+from myhug._trainer import Artifact, InvalidArtifact, Job, Row, Rows, Stopped, TrainTask
 from myhug.aclient import AsyncClient
 from myhug.adapters import LLM, ClassMap, Detector, Grounding, Segmenter, ZeroShot
 from myhug.adatasets import AsyncDataset, AsyncVersionBuilder
 from myhug.amodels import AsyncModel
 from myhug.apreannotator import aserve
 from myhug.atasks import AsyncRun, AsyncTask
+from myhug.atrainer import aserve as aserve_trainer
 from myhug.client import Client
 from myhug.datasets import Dataset, VersionBuilder
 from myhug.hardware import Stopwatch
 from myhug.models import Model
 from myhug.preannotator import Preannotator, serve
 from myhug.tasks import Run, Task
+from myhug.trainer import Trainer
+from myhug.trainer import serve as serve_trainer
 
 __all__ = [
+    "Artifact",
+    "InvalidArtifact",
+    "Job",
+    "Row",
+    "Rows",
+    "Stopped",
+    "TrainTask",
+    "Trainer",
+    "aserve_trainer",
+    "serve_trainer",
     "AsyncClient",
     "AsyncDataset",
     "AsyncModel",

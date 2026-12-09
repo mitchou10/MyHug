@@ -281,3 +281,13 @@ async def test_the_truth_goes_when_the_score_failed_too(client, ready, small, st
     await client.post("/api/internal/dataset-uploads/expire", headers=WORKER)
     assert not [k for k in store.objects if k.endswith("/truth.jsonl")]
     assert made["version"] == 1
+
+
+async def test_the_trainer_can_link_the_code_that_trained_the_model(client, ready, small, store) -> None:
+    _, job = await started(client)
+    taken = await claim(client)
+    code = {"url": "https://github.com/ada/mood", "ref": "main", "entrypoint": "train.py"}
+    await send_model(client, store, job["id"], taken["lease"], code=code)
+    assert (await end(client, job["id"], taken["lease"])).status_code == 200
+    version = (await client.get("/api/models/ada/movie-reviews-sentiment/versions/1")).json()
+    assert version["code"]["url"] == code["url"] and version["code"]["entrypoint"] == "train.py"
