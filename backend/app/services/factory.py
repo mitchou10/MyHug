@@ -294,6 +294,7 @@ def build_trainings(db: AsyncSession, store: ObjectStore) -> TrainingService:
         TrainingRepository(db),
         build_trainers(db),
         DatasetVersionRepository(db),
+        store,
     )
 
 

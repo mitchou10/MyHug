@@ -706,6 +706,12 @@ class CreatedAccessTokenOut(BaseModel):
     token: Annotated[str, Field(title="Token")]
 
 
+class DataFileOut(BaseModel):
+    url: Annotated[str, Field(title="Url")]
+    rows: Annotated[int, Field(title="Rows")]
+    format: Annotated[str, Field(title="Format")]
+
+
 class Description(RootModel[str]):
     root: Annotated[str, Field(max_length=1000, title="Description")]
 
@@ -3773,6 +3779,7 @@ class TrainingClaimOut(BaseModel):
     train_rows: Annotated[int | None, Field(title="Train Rows")] = 0
     held_out_rows: Annotated[int | None, Field(title="Held Out Rows")] = 0
     dataset_version: Annotated[int | None, Field(title="Dataset Version")] = None
+    data: Annotated[dict[str, DataFileOut] | None, Field(title="Data")] = None
 
 
 class AppSchemasPreannotationClaimOut(BaseModel):

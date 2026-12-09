@@ -77,6 +77,15 @@ class TrainingRepository(Repository):
         result = await self._db.execute(select(TrainingJob).where(TrainingJob.status.in_(OPEN_JOB_STATUSES)))
         return list(result.scalars())
 
+    async def ended_with_data(self) -> list[TrainingJob]:
+        """The jobs that are over and still hold files in the storage."""
+        result = await self._db.execute(
+            select(TrainingJob).where(
+                TrainingJob.status.notin_(OPEN_JOB_STATUSES), func.jsonb_array_length(TrainingJob.data_keys) > 0
+            )
+        )
+        return list(result.scalars())
+
     async def stopped_with_lease(self) -> list[TrainingJob]:
         result = await self._db.execute(
             select(TrainingJob).where(TrainingJob.status == STOPPED, TrainingJob.lease_token.is_not(None))

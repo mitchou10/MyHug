@@ -81,6 +81,16 @@ entraîneur; l'entraîneur vient prendre le travail (pull). La plateforme n'entr
 - **L'arrêt.** Un travail en attente s'arrête tout de suite. Pour un travail en cours, l'entraîneur l'apprend au battement
   suivant (`stop`) ou à son prochain `progress` (`stop: true`), qui lui retire le bail: il s'arrête proprement.
 
-**Pas encore là**: les données remises à l'entraîneur par adresses signées (un fichier par split) et la fin d'un travail
-avec un modèle et son score (#158). Le claim donne pour l'instant la tâche, les labels, les hyperparamètres et les
-comptes.
+- **Les données remises à l'entraîneur.** Deux fichiers `jsonl` faits **au lancement**, à partir des réponses comptées (ce
+  qui est appris est donc ce qui a été annoncé, même si une réponse change ensuite), dans le stockage sous
+  `training/{job}/`: `train` (une ligne par ligne du jeu: `split`, `row_index`, son entrée et sa `answer`) et `held_out`
+  (les entrées seulement: **aucune réponse**). L'entrée est `text`, ou `columns` et `values` pour un tableau. La réponse a
+  la forme de la tâche: `{"label"}` (classification, `row_label`), `{"value"}` (régression), `{"entities": [{start, end,
+  label, text}]}` (NER), `{"pairs": [{question, answer, start, end}]}` (questions-réponses). Les autres types de tâche
+  sont refusés au lancement. Le claim donne, pour ce bail seulement, une **adresse signée** par fichier (valable
+  `TRAINING_LEASE_SECONDS` + `TRAINING_DATA_URL_GRACE_SECONDS`). Les fichiers sont supprimés quand le job s'arrête, échoue
+  ou se termine; le balayage retire ceux qu'un plantage aurait laissés.
+
+**Pas encore là**: la fin d'un travail avec un modèle et son score calculé par la plateforme (#158), le format `parquet`
+(seul `jsonl` pour l'instant), et la préparation des fichiers hors de la requête de lancement (elle se fait pendant le
+`POST`, d'où la limite `TRAINING_MAX_ROWS`, 100 000 lignes par défaut).
