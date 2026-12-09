@@ -12832,6 +12832,33 @@
         ],
         "title": "HeartbeatOut"
       },
+      "HistoryPointOut": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Metrics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "step",
+          "metrics"
+        ],
+        "title": "HistoryPointOut"
+      },
       "HoldoutIn": {
         "properties": {
           "split": {
@@ -18330,6 +18357,24 @@
             "type": "object",
             "title": "Declared Metrics"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPointOut"
+            },
+            "type": "array",
+            "title": "History"
+          },
           "logs": {
             "items": {
               "type": "string"
@@ -18380,6 +18425,17 @@
             "type": "object",
             "title": "Declared"
           },
+          "trainer_online": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainer Online"
+          },
           "started_by": {
             "type": "string",
             "title": "Started By"
@@ -18422,12 +18478,15 @@
           "dataset_version",
           "step",
           "declared_metrics",
+          "progress",
+          "history",
           "logs",
           "error",
           "model",
           "version",
           "evaluation",
           "declared",
+          "trainer_online",
           "started_by",
           "created_at",
           "started_at",
@@ -18482,6 +18541,20 @@
             ],
             "title": "Step",
             "description": "`epoch 2/5`, `rows seen: 1200`"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress",
+            "description": "How far it is, from 0 to 1: the time left is told from it"
           },
           "metrics": {
             "additionalProperties": {

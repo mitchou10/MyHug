@@ -1,7 +1,7 @@
 import { ArrowLeft, Download, ExternalLink, Heart, Plus, Sparkles, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Container } from '@/components/Container'
 import { Badge } from '@/components/ui/badge'
@@ -41,6 +41,7 @@ export function ModelDetailPage() {
 function Detail({ m }: { m: Model }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const tab = useSearchParams()[0].get('tab')
   const { projects, runs, decisions } = useAnnotations()
   const like = useLike(m)
   const remove = useDeleteModel(m)
@@ -96,7 +97,7 @@ function Detail({ m }: { m: Model }) {
       )}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_16rem]">
-        <Tabs defaultValue="card">
+        <Tabs defaultValue={tab ?? 'card'}>
           <TabsList>
             <TabsTrigger value="card">{t('models.tabs.card')}</TabsTrigger>
             {m.serving && <TabsTrigger value="try">{t('models.tabs.try')}</TabsTrigger>}

@@ -105,7 +105,15 @@ async def progress(
     if len(data.model_dump_json()) > settings.TRAINING_MAX_PROGRESS_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "This is too big: send less of the log at once")
     stop = await queue.progress(
-        actor, owner, name, job_id, data.lease, step=data.step, metrics=data.metrics, log=data.log
+        actor,
+        owner,
+        name,
+        job_id,
+        data.lease,
+        step=data.step,
+        metrics=data.metrics,
+        log=data.log,
+        progress=data.progress,
     )
     return TrainingProgressOut(stop=stop)
 

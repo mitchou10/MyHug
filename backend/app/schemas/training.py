@@ -11,7 +11,7 @@ from app.schemas.dataset import UploadFileIn
 from app.schemas.evaluation import HardwareIn
 from app.schemas.model import CodeIn
 from app.schemas.trainer import TrainerOut
-from app.services.trainings import Beat, Claim, Holdout, Plan
+from app.services.trainings import Beat, Claim, Holdout, Outcome, Plan
 
 
 class HoldoutIn(BaseModel):
@@ -76,6 +76,12 @@ class TrainingIn(BaseModel):
     )
 
 
+class HistoryPointOut(BaseModel):
+    at: datetime
+    step: str
+    metrics: dict[str, float]
+
+
 class TrainingOut(BaseModel):
     id: uuid.UUID
     task_id: uuid.UUID
@@ -92,6 +98,9 @@ class TrainingOut(BaseModel):
     # What the trainer says of how it goes. Declared by the trainer: the platform did not measure any of it.
     step: str
     declared_metrics: dict[str, float]
+    # How far it says it is (0 to 1), and what it reported each time (declared too), to draw its curve.
+    progress: float | None
+    history: list["HistoryPointOut"]
     logs: list[str]
     error: str | None
     # The model (`owner/name`) that gets the result. Once the job is `done`: the number of the version it made and the
@@ -101,14 +110,17 @@ class TrainingOut(BaseModel):
     evaluation: uuid.UUID | None
     # What the trainer says of its run (`seconds`, `hardware`, `energy_kwh`): declared, the platform could not see it.
     declared: dict[str, Any]
+    # Whether the trainer of a job that waits or goes on is there: false is shown on the job, which is not abandoned.
+    trainer_online: bool | None
     started_by: str
     created_at: datetime
     started_at: datetime | None
     updated_at: datetime
 
     @classmethod
-    def of(cls, job: Any, outcome: tuple[int | None, uuid.UUID | None] = (None, None)) -> "TrainingOut":
+    def of(cls, job: Any, outcome: Outcome | None = None) -> "TrainingOut":
         plan = job.plan
+        outcome = outcome or Outcome()
         return cls(
             id=job.id,
             task_id=job.task_id,
@@ -126,8 +138,11 @@ class TrainingOut(BaseModel):
             logs=job.logs,
             error=job.error,
             model=job.model,
-            version=outcome[0],
-            evaluation=outcome[1],
+            version=outcome.version,
+            evaluation=outcome.evaluation,
+            trainer_online=outcome.trainer_online,
+            progress=job.progress,
+            history=[HistoryPointOut(**point) for point in job.history],
             declared=job.result,
             started_by=job.started_by_username,
             created_at=job.created_at,
@@ -204,6 +219,9 @@ class TrainingProgressIn(BaseModel):
 
     lease: uuid.UUID
     step: str | None = Field(None, max_length=200, description="`epoch 2/5`, `rows seen: 1200`")
+    progress: float | None = Field(
+        None, ge=0, le=1, allow_inf_nan=False, description="How far it is, from 0 to 1: the time left is told from it"
+    )
     metrics: dict[Annotated[str, Field(max_length=100)], float] = Field(
         default_factory=dict, max_length=settings.TRAINING_MAX_METRICS, description="`loss`, a validation score…"
     )

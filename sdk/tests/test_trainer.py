@@ -28,7 +28,7 @@ class Mood(Trainer):
     def train(self, job: Job):
         good = {w for row in job.train if row.label == "pos" for w in row.text.split()}
         for n in range(job.params["rounds"]):
-            job.report(step=f"round {n + 1}", loss=1 / (n + 1), log="going")
+            job.report(step=f"round {n + 1}", progress=(n + 1) / job.params["rounds"], loss=1 / (n + 1), log="going")
         (self.folder / "model.json").write_text(json.dumps(sorted(good)))
         job.predict_validation(
             lambda rows: [job.task.label("pos" if set(r.text.split()) & good else "neg") for r in rows]
@@ -74,7 +74,11 @@ async def test_it_registers_trains_sends_the_model_and_the_predictions_and_leave
     assert kept["result"]["seconds"] >= 0 and "device" in kept["result"]["hardware"]
     assert "score" not in kept["result"] and "energy_kwh" not in kept["result"]  # not measured: not said
     assert [p["step"] for p in kept["progress"]] == ["round 1", "round 2", "round 3"]
-    assert kept["progress"][0]["metrics"] == {"loss": 1.0} and kept["progress"][0]["log"] == ["going"]
+    assert (
+        kept["progress"][-1]["progress"] == 1.0
+        and kept["progress"][0]["metrics"] == {"loss": 1.0}
+        and kept["progress"][0]["log"] == ["going"]
+    )
 
 
 async def test_a_training_that_raises_fails_with_the_reason_and_the_trainer_goes_on(driver, platform, mood) -> None:

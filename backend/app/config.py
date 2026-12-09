@@ -86,6 +86,8 @@ class Settings(BaseSettings):
     TRAINING_MIN_HELD_OUT_ROWS: int = 5
     TRAINING_MIN_LABEL_EXAMPLES: int = 3
     TRAINING_MAX_METRICS: int = 50
+    # How many points of what the trainer reported are kept to draw its curve (the oldest go first).
+    TRAINING_MAX_HISTORY: int = 200
     TRAINING_MAX_LOG_LINES: int = 200
     TRAINING_MAX_LOG_LINE: int = 500
     TRAINING_MAX_PROGRESS_BYTES: int = 20_000

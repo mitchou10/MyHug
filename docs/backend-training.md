@@ -140,6 +140,26 @@ signal). `job.train` et `job.validation` relisent leur fichier ligne à ligne; `
 (CodeCarbon si présent) sont lus et envoyés comme déclarés. `dry_run` essaie `train` sur quelques lignes en mémoire et
 vérifie la forme du résultat. Un lien vers le code (`Artifact.code`) passe par `result/files`.
 
+## 5. Suivre un entraînement dans l'app (#160)
+
+Le bouton « Entraîner un modèle » est sur la carte d'une tâche, à côté de la pré-annotation. La fenêtre liste les
+entraîneurs de ce type de tâche (version, matériel, en ligne ou non, jobs en parallèle); un entraîneur hors ligne est
+montré mais ne se choisit pas. Sans entraîneur en ligne, elle renvoie vers le SDK. Les hyperparamètres déclarés
+deviennent un formulaire, puis les nombres du plan (lignes d'entraînement, lignes écartées, étiquettes trop rares) sont
+montrés **avant** le lancement; un problème du plan désactive le lancement.
+
+Pour le suivi, le job porte trois champs de plus:
+
+- `progress` (0 à 1, envoyé par `job.report(progress=...)`): sert à la barre et au temps restant, calculé dans l'app
+  depuis `started_at`.
+- `history`: un point `{at, step, metrics}` par rapport qui contient des métriques, borné par `TRAINING_MAX_HISTORY`
+  (200). C'est la courbe (`loss` si elle existe, sinon la métrique la plus rapportée).
+- `trainer_online`: pour un job ouvert, faux quand l'entraîneur a quitté ou ne bat plus; l'app l'écrit sur le job.
+
+Les métriques, la durée, le matériel et l'énergie sont marqués « déclarés par l'entraîneur ». À la fin, le job mène à la
+version et à son évaluation (calculée par la plateforme sur les lignes écartées) via `/models/{modèle}?tab=versions` et
+`?tab=eval`. La page du modèle montre la provenance de la version (job, jeu et version, hyperparamètres, matériel).
+
 ## Limites
 
 Ce que l'épique #163 ne fait pas (encore). Chaque point dit ce qui se passe à la place.

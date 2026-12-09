@@ -71,8 +71,27 @@ export interface ModelVersion {
   message: string
   servable: boolean
   code: CodeRef | null
+  /** Where it comes from, for a version a training made: null for one somebody sent. */
+  provenance: Provenance | null
   createdByUsername: string
   createdAt: string
+}
+
+/** Where a version made by a training comes from. What the platform counted is apart from `declared`: what the trainer says. */
+export interface Provenance {
+  trainingJob: string
+  /** `owner/name` of the dataset and the number of its version. */
+  dataset: string
+  datasetVersion: number | null
+  task: string
+  trainRows: number
+  heldOutRows: number
+  /** How the rows were held out: a split, or a fraction. */
+  holdout: { split?: string; fraction?: number; seed?: number }
+  params: Record<string, unknown>
+  trainer: string
+  trainerVersion: string
+  declared: { seconds?: number; energyKwh?: number; hardware?: Hardware; metrics: Record<string, number> }
 }
 
 export interface ModelFile {
@@ -158,5 +177,7 @@ export interface Evaluation {
   createdByUsername: string
   createdAt: string
   finishedAt: string | null
+  /** The training whose model this scores: its truth is the answers of the people to the rows held out. */
+  trainingJob: string | null
   canEdit: boolean
 }

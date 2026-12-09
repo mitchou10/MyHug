@@ -37,6 +37,7 @@ const toEvaluation = (e: WireEvaluation): Evaluation => ({
     },
   },
   createdByUsername: e.created_by_username,
+  trainingJob: e.training_job ?? null,
   createdAt: e.created_at,
   finishedAt: e.finished_at,
   canEdit: e.can_edit,

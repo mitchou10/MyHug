@@ -1,6 +1,6 @@
 import type { TaskType } from '../../datasets/annotation/store'
 import type { Modality } from '../../datasets/mockData'
-import type { CodeRef, CodeState, Member, Model, ModelFile, ModelVersion, VersionStatus } from '../types'
+import type { CodeRef, CodeState, Hardware, Member, Model, ModelFile, ModelVersion, Provenance, VersionStatus } from '../types'
 import type { WireCode, WireFile, WireMember, WireModel, WireModelSummary, WireVersion } from './wire'
 
 export function toModel(wire: WireModelSummary | WireModel): Model {
@@ -47,6 +47,25 @@ const toCode = (code: WireCode): CodeRef => ({
   treeUrl: code.tree_url ?? null,
 })
 
+const toHardware = (h: Record<string, unknown>): Hardware => ({
+  device: (h.device as Hardware['device']) ?? 'other', cpu: (h.cpu as string) ?? null, cpuCores: (h.cpu_cores as number) ?? null, ramGb: (h.ram_gb as number) ?? null,
+  gpus: ((h.gpus ?? []) as { name: string; memory_gb?: number }[]).map((g) => ({ name: g.name, memoryGb: g.memory_gb ?? null })), os: (h.os as string) ?? null, runtime: (h.runtime as string) ?? null,
+})
+
+/** The provenance is a free object on the wire (its keys are the platform's): read what the page shows, no more. */
+const toProvenance = (p: Record<string, unknown>): Provenance => {
+  const declared = (p.declared ?? {}) as Record<string, unknown>
+  return {
+    trainingJob: String(p.training_job ?? ''), dataset: String(p.dataset ?? ''), datasetVersion: (p.dataset_version as number | null) ?? null, task: String(p.task ?? ''),
+    trainRows: Number(p.train_rows ?? 0), heldOutRows: Number(p.held_out_rows ?? 0), holdout: (p.holdout ?? {}) as Provenance['holdout'], params: (p.params ?? {}) as Record<string, unknown>,
+    trainer: String(p.trainer ?? ''), trainerVersion: String(p.trainer_version ?? ''),
+    declared: {
+      seconds: declared.seconds as number | undefined, energyKwh: declared.energy_kwh as number | undefined,
+      hardware: declared.hardware ? toHardware(declared.hardware as Record<string, unknown>) : undefined, metrics: (declared.metrics ?? {}) as Record<string, number>,
+    },
+  }
+}
+
 export const toVersion = (version: WireVersion): ModelVersion => ({
   number: version.number,
   status: version.status as VersionStatus,
@@ -55,6 +74,7 @@ export const toVersion = (version: WireVersion): ModelVersion => ({
   message: version.message,
   servable: version.servable,
   code: version.code && toCode(version.code),
+  provenance: version.provenance ? toProvenance(version.provenance) : null,
   createdByUsername: version.created_by_username,
   createdAt: version.created_at,
 })
