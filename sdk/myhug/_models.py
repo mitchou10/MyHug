@@ -1138,74 +1138,6 @@ class GpuOut(BaseModel):
     memory_gb: Annotated[float | None, Field(title="Memory Gb")]
 
 
-class Device(StrEnum):
-    cpu = "cpu"
-    gpu = "gpu"
-    tpu = "tpu"
-    other = "other"
-
-
-class Cpu(RootModel[str]):
-    root: Annotated[
-        str,
-        Field(description="The model of the processor", max_length=200, title="Cpu"),
-    ]
-
-
-class CpuCores(RootModel[int]):
-    root: Annotated[int, Field(ge=1, le=4096, title="Cpu Cores")]
-
-
-class RamGb(RootModel[float]):
-    root: Annotated[float, Field(ge=0.0, le=1000000.0, title="Ram Gb")]
-
-
-class Os(RootModel[str]):
-    root: Annotated[str, Field(max_length=100, title="Os")]
-
-
-class Runtime(RootModel[str]):
-    root: Annotated[
-        str,
-        Field(
-            description="What ran the model: `onnxruntime 1.20, python 3.13`",
-            max_length=300,
-            title="Runtime",
-        ),
-    ]
-
-
-class HardwareIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    device: Annotated[Device, Field(title="Device")]
-    cpu: Annotated[
-        Cpu | None, Field(description="The model of the processor", title="Cpu")
-    ] = None
-    cpu_cores: Annotated[CpuCores | None, Field(title="Cpu Cores")] = None
-    ram_gb: Annotated[RamGb | None, Field(title="Ram Gb")] = None
-    gpus: Annotated[list[GpuIn] | None, Field(max_length=16, title="Gpus")] = None
-    os: Annotated[Os | None, Field(title="Os")] = None
-    runtime: Annotated[
-        Runtime | None,
-        Field(
-            description="What ran the model: `onnxruntime 1.20, python 3.13`",
-            title="Runtime",
-        ),
-    ] = None
-
-
-class HardwareOut(BaseModel):
-    device: Annotated[Device, Field(title="Device")]
-    cpu: Annotated[str | None, Field(title="Cpu")]
-    cpu_cores: Annotated[int | None, Field(title="Cpu Cores")]
-    ram_gb: Annotated[float | None, Field(title="Ram Gb")]
-    gpus: Annotated[list[GpuOut], Field(title="Gpus")]
-    os: Annotated[str | None, Field(title="Os")]
-    runtime: Annotated[str | None, Field(title="Runtime")]
-
-
 class HealthOut(BaseModel):
     status: Annotated[str, Field(title="Status")]
 
@@ -1241,30 +1173,9 @@ class Seconds(RootModel[float]):
     ]
 
 
-class InferenceIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    seconds: Annotated[
-        Seconds | None,
-        Field(
-            description="The time the model took to make all the predictions",
-            title="Seconds",
-        ),
-    ] = None
-    hardware: HardwareIn | None = None
-
-
 class Origin1(StrEnum):
     declared = "declared"
     measured = "measured"
-
-
-class InferenceOut(BaseModel):
-    seconds: Annotated[float | None, Field(title="Seconds")]
-    ms_per_item: Annotated[float | None, Field(title="Ms Per Item")]
-    hardware: HardwareOut | None
-    origin: Annotated[Origin1, Field(title="Origin")]
 
 
 class InteractiveOut(BaseModel):
@@ -2791,6 +2702,18 @@ class TrackOut(BaseModel):
     reason: Annotated[str | None, Field(title="Reason")]
 
 
+class MaxRows(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="The largest dataset it takes, in rows",
+            ge=1,
+            le=2000000000,
+            title="Max Rows",
+        ),
+    ]
+
+
 class UnreadCountOut(BaseModel):
     count: Annotated[int, Field(title="Count")]
 
@@ -2913,6 +2836,74 @@ class AppSchemasDatasetRowsOut(BaseModel):
     offset: Annotated[int, Field(title="Offset")]
 
 
+class Device(StrEnum):
+    cpu = "cpu"
+    gpu = "gpu"
+    tpu = "tpu"
+    other = "other"
+
+
+class Cpu(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(description="The model of the processor", max_length=200, title="Cpu"),
+    ]
+
+
+class CpuCores(RootModel[int]):
+    root: Annotated[int, Field(ge=1, le=4096, title="Cpu Cores")]
+
+
+class RamGb(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0, le=1000000.0, title="Ram Gb")]
+
+
+class Os(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, title="Os")]
+
+
+class Runtime(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="What ran the model: `onnxruntime 1.20, python 3.13`",
+            max_length=300,
+            title="Runtime",
+        ),
+    ]
+
+
+class AppSchemasEvaluationHardwareIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    device: Annotated[Device, Field(title="Device")]
+    cpu: Annotated[
+        Cpu | None, Field(description="The model of the processor", title="Cpu")
+    ] = None
+    cpu_cores: Annotated[CpuCores | None, Field(title="Cpu Cores")] = None
+    ram_gb: Annotated[RamGb | None, Field(title="Ram Gb")] = None
+    gpus: Annotated[list[GpuIn] | None, Field(max_length=16, title="Gpus")] = None
+    os: Annotated[Os | None, Field(title="Os")] = None
+    runtime: Annotated[
+        Runtime | None,
+        Field(
+            description="What ran the model: `onnxruntime 1.20, python 3.13`",
+            title="Runtime",
+        ),
+    ] = None
+
+
+class AppSchemasEvaluationHardwareOut(BaseModel):
+    device: Annotated[Device, Field(title="Device")]
+    cpu: Annotated[str | None, Field(title="Cpu")]
+    cpu_cores: Annotated[int | None, Field(title="Cpu Cores")]
+    ram_gb: Annotated[float | None, Field(title="Ram Gb")]
+    gpus: Annotated[list[GpuOut], Field(title="Gpus")]
+    os: Annotated[str | None, Field(title="Os")]
+    runtime: Annotated[str | None, Field(title="Runtime")]
+
+
 class AppSchemasEvaluationPartsRequest(BaseModel):
     numbers: Annotated[
         list[int],
@@ -2939,6 +2930,56 @@ class AppSchemasPreannotationFailureIn(BaseModel):
             title="Message",
         ),
     ]
+
+
+class Kind6(StrEnum):
+    cpu = "cpu"
+    gpu = "gpu"
+
+
+class MemoryGb1(RootModel[float]):
+    root: Annotated[
+        float,
+        Field(
+            description="Memory of the machine", gt=0.0, le=1000000.0, title="Memory Gb"
+        ),
+    ]
+
+
+class GpuMemoryGb(RootModel[float]):
+    root: Annotated[
+        float,
+        Field(
+            description="Memory of each card",
+            gt=0.0,
+            le=1000000.0,
+            title="Gpu Memory Gb",
+        ),
+    ]
+
+
+class AppSchemasTrainerHardwareIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: Annotated[Kind6 | None, Field(title="Kind")] = Kind6.cpu
+    memory_gb: Annotated[
+        MemoryGb1 | None, Field(description="Memory of the machine", title="Memory Gb")
+    ] = None
+    gpus: Annotated[
+        int | None, Field(description="How many cards", ge=0, le=1024, title="Gpus")
+    ] = 0
+    gpu_memory_gb: Annotated[
+        GpuMemoryGb | None,
+        Field(description="Memory of each card", title="Gpu Memory Gb"),
+    ] = None
+
+
+class AppSchemasTrainerHardwareOut(BaseModel):
+    kind: Annotated[str, Field(title="Kind")]
+    memory_gb: Annotated[float | None, Field(title="Memory Gb")]
+    gpus: Annotated[int, Field(title="Gpus")]
+    gpu_memory_gb: Annotated[float | None, Field(title="Gpu Memory Gb")]
 
 
 class Spans(RootModel[list[SpanIn]]):
@@ -3133,120 +3174,29 @@ class DatasetOut(BaseModel):
     columns: Annotated[list[ColumnOut] | None, Field(title="Columns")] = None
 
 
-class EvaluationOut(BaseModel):
-    id: Annotated[UUID, Field(title="Id")]
-    version: Annotated[int, Field(title="Version")]
-    task: Annotated[str, Field(title="Task")]
-    dataset: Annotated[str | None, Field(title="Dataset")]
-    dataset_version: Annotated[int | None, Field(title="Dataset Version")]
-    split: Annotated[str | None, Field(title="Split")]
-    input_column: Annotated[str | None, Field(title="Input Column")]
-    target_column: Annotated[str | None, Field(title="Target Column")]
-    items: Annotated[int | None, Field(title="Items")]
-    source: Annotated[Source, Field(title="Source")]
-    status: Annotated[Status1, Field(title="Status")]
-    predictions_format: Annotated[str | None, Field(title="Predictions Format")]
-    predictions_size: Annotated[int | None, Field(title="Predictions Size")]
-    key_column: Annotated[str | None, Field(title="Key Column")]
-    prediction_column: Annotated[str, Field(title="Prediction Column")]
-    error: Annotated[str | None, Field(title="Error")]
-    results: Annotated[dict[str, float], Field(title="Results")]
-    hidden: Annotated[int, Field(title="Hidden")]
-    shown: Annotated[list[str], Field(title="Shown")]
-    note: Annotated[str, Field(title="Note")]
-    inference: InferenceOut | None
-    created_by_username: Annotated[str, Field(title="Created By Username")]
-    created_at: Annotated[AwareDatetime, Field(title="Created At")]
-    finished_at: Annotated[AwareDatetime | None, Field(title="Finished At")]
-    can_edit: Annotated[bool, Field(title="Can Edit")]
-
-
-class EvaluationStartIn(BaseModel):
-    version: Annotated[
-        int,
-        Field(
-            description="The number of the version of the model that was evaluated",
-            ge=1,
-            title="Version",
-        ),
-    ]
-    task: Annotated[str, Field(max_length=40, title="Task")]
-    dataset: Annotated[
-        str,
-        Field(
-            description="`owner/name` of a dataset you can read: what the predictions are compared to",
-            max_length=201,
-            pattern="^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
-            title="Dataset",
-        ),
-    ]
-    dataset_version: Annotated[
-        DatasetVersion | None,
-        Field(description="Empty: the latest version", title="Dataset Version"),
-    ] = None
-    split: Annotated[
-        str,
-        Field(
-            description="`train`, `test`... one of the splits of the dataset",
-            max_length=50,
-            title="Split",
-        ),
-    ]
-    target_column: Annotated[
-        str,
-        Field(
-            description="The column of the dataset that holds the right answer",
-            max_length=255,
-            title="Target Column",
-        ),
-    ]
-    key_column: Annotated[
-        KeyColumn | None,
-        Field(
-            description="A column of the dataset that identifies each item, also in the file of predictions. Empty: the line of the file is the position of the item in the split, from 0",
-            title="Key Column",
-        ),
-    ] = None
-    input_column: Annotated[
-        InputColumn | None,
-        Field(
-            description="The column the model read, for the record",
-            title="Input Column",
-        ),
-    ] = None
-    prediction_column: Annotated[
-        str | None,
-        Field(
-            description="The column of the file with the prediction",
-            max_length=255,
-            title="Prediction Column",
-        ),
-    ] = "prediction"
-    format: Annotated[Format2, Field(title="Format")]
-    size: Annotated[
-        int,
-        Field(
-            description="The size of the file of predictions, in bytes",
-            gt=0,
-            title="Size",
-        ),
-    ]
-    note: Annotated[
-        str | None,
-        Field(
-            description="How the predictions were obtained",
-            max_length=1000,
-            title="Note",
-        ),
-    ] = ""
-    inference: Annotated[
-        InferenceIn | None,
-        Field(description="How long it took and on what: what you say, not checked"),
-    ] = None
-
-
 class HTTPValidationError(BaseModel):
     detail: Annotated[list[ValidationError] | None, Field(title="Detail")] = None
+
+
+class InferenceIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    seconds: Annotated[
+        Seconds | None,
+        Field(
+            description="The time the model took to make all the predictions",
+            title="Seconds",
+        ),
+    ] = None
+    hardware: AppSchemasEvaluationHardwareIn | None = None
+
+
+class InferenceOut(BaseModel):
+    seconds: Annotated[float | None, Field(title="Seconds")]
+    ms_per_item: Annotated[float | None, Field(title="Ms Per Item")]
+    hardware: AppSchemasEvaluationHardwareOut | None
+    origin: Annotated[Origin1, Field(title="Origin")]
 
 
 class ModelOut(BaseModel):
@@ -3450,6 +3400,78 @@ class RunIn(BaseModel):
     ] = None
 
 
+class TrainerIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[str | None, Field(max_length=100, title="Version")] = ""
+    description: Annotated[str | None, Field(max_length=1000, title="Description")] = ""
+    task_types: Annotated[
+        list[str],
+        Field(
+            description="The kinds of task it trains, as the tasks name them (`ner`, …)",
+            max_length=40,
+            min_length=1,
+            title="Task Types",
+        ),
+    ]
+    modalities: Annotated[
+        list[Modality] | None,
+        Field(
+            description="The kinds of data it reads. Empty: any of the ones its tasks read",
+            title="Modalities",
+        ),
+    ] = None
+    languages: Annotated[
+        list[Language3] | None, Field(max_length=50, title="Languages")
+    ] = None
+    hardware: AppSchemasTrainerHardwareIn | None = None
+    max_jobs: Annotated[
+        int | None,
+        Field(
+            description="The most jobs it takes at once", ge=1, le=16, title="Max Jobs"
+        ),
+    ] = 1
+    max_rows: Annotated[
+        MaxRows | None,
+        Field(description="The largest dataset it takes, in rows", title="Max Rows"),
+    ] = None
+    params: Annotated[
+        list[ParamIn] | None,
+        Field(
+            description="The hyperparameters a person may set when it trains",
+            max_length=50,
+            title="Params",
+        ),
+    ] = None
+    shared: Annotated[
+        bool | None,
+        Field(
+            description="Usable by the people who can edit the dataset it is asked to train on, not only by its owner",
+            title="Shared",
+        ),
+    ] = False
+
+
+class TrainerOut(BaseModel):
+    owner: Annotated[str, Field(title="Owner")]
+    name: Annotated[str, Field(title="Name")]
+    version: Annotated[str, Field(title="Version")]
+    description: Annotated[str, Field(title="Description")]
+    task_types: Annotated[list[str], Field(title="Task Types")]
+    modalities: Annotated[list[str], Field(title="Modalities")]
+    languages: Annotated[list[str], Field(title="Languages")]
+    hardware: AppSchemasTrainerHardwareOut
+    max_jobs: Annotated[int, Field(title="Max Jobs")]
+    max_rows: Annotated[int | None, Field(title="Max Rows")]
+    params: Annotated[list[ParamOut], Field(title="Params")]
+    shared: Annotated[bool, Field(title="Shared")]
+    online: Annotated[bool, Field(title="Online")]
+    left: Annotated[bool, Field(title="Left")]
+    registered_at: Annotated[AwareDatetime, Field(title="Registered At")]
+    last_seen_at: Annotated[AwareDatetime, Field(title="Last Seen At")]
+
+
 class AppSchemasPreannotationClaimOut(BaseModel):
     lease: Annotated[UUID | None, Field(title="Lease")]
     run_id: Annotated[UUID | None, Field(title="Run Id")]
@@ -3554,6 +3576,118 @@ class AnswerOut(BaseModel):
     keypoints: Annotated[list[KeypointOut], Field(title="Keypoints")]
     regions: Annotated[list[RegionOut], Field(title="Regions")]
     tracks: Annotated[list[TrackOut], Field(title="Tracks")]
+
+
+class EvaluationOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    version: Annotated[int, Field(title="Version")]
+    task: Annotated[str, Field(title="Task")]
+    dataset: Annotated[str | None, Field(title="Dataset")]
+    dataset_version: Annotated[int | None, Field(title="Dataset Version")]
+    split: Annotated[str | None, Field(title="Split")]
+    input_column: Annotated[str | None, Field(title="Input Column")]
+    target_column: Annotated[str | None, Field(title="Target Column")]
+    items: Annotated[int | None, Field(title="Items")]
+    source: Annotated[Source, Field(title="Source")]
+    status: Annotated[Status1, Field(title="Status")]
+    predictions_format: Annotated[str | None, Field(title="Predictions Format")]
+    predictions_size: Annotated[int | None, Field(title="Predictions Size")]
+    key_column: Annotated[str | None, Field(title="Key Column")]
+    prediction_column: Annotated[str, Field(title="Prediction Column")]
+    error: Annotated[str | None, Field(title="Error")]
+    results: Annotated[dict[str, float], Field(title="Results")]
+    hidden: Annotated[int, Field(title="Hidden")]
+    shown: Annotated[list[str], Field(title="Shown")]
+    note: Annotated[str, Field(title="Note")]
+    inference: InferenceOut | None
+    created_by_username: Annotated[str, Field(title="Created By Username")]
+    created_at: Annotated[AwareDatetime, Field(title="Created At")]
+    finished_at: Annotated[AwareDatetime | None, Field(title="Finished At")]
+    can_edit: Annotated[bool, Field(title="Can Edit")]
+
+
+class EvaluationStartIn(BaseModel):
+    version: Annotated[
+        int,
+        Field(
+            description="The number of the version of the model that was evaluated",
+            ge=1,
+            title="Version",
+        ),
+    ]
+    task: Annotated[str, Field(max_length=40, title="Task")]
+    dataset: Annotated[
+        str,
+        Field(
+            description="`owner/name` of a dataset you can read: what the predictions are compared to",
+            max_length=201,
+            pattern="^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
+            title="Dataset",
+        ),
+    ]
+    dataset_version: Annotated[
+        DatasetVersion | None,
+        Field(description="Empty: the latest version", title="Dataset Version"),
+    ] = None
+    split: Annotated[
+        str,
+        Field(
+            description="`train`, `test`... one of the splits of the dataset",
+            max_length=50,
+            title="Split",
+        ),
+    ]
+    target_column: Annotated[
+        str,
+        Field(
+            description="The column of the dataset that holds the right answer",
+            max_length=255,
+            title="Target Column",
+        ),
+    ]
+    key_column: Annotated[
+        KeyColumn | None,
+        Field(
+            description="A column of the dataset that identifies each item, also in the file of predictions. Empty: the line of the file is the position of the item in the split, from 0",
+            title="Key Column",
+        ),
+    ] = None
+    input_column: Annotated[
+        InputColumn | None,
+        Field(
+            description="The column the model read, for the record",
+            title="Input Column",
+        ),
+    ] = None
+    prediction_column: Annotated[
+        str | None,
+        Field(
+            description="The column of the file with the prediction",
+            max_length=255,
+            title="Prediction Column",
+        ),
+    ] = "prediction"
+    format: Annotated[Format2, Field(title="Format")]
+    size: Annotated[
+        int,
+        Field(
+            description="The size of the file of predictions, in bytes",
+            gt=0,
+            title="Size",
+        ),
+    ]
+    note: Annotated[
+        str | None,
+        Field(
+            description="How the predictions were obtained",
+            max_length=1000,
+            title="Note",
+        ),
+    ] = ""
+    inference: Annotated[
+        InferenceIn | None,
+        Field(description="How long it took and on what: what you say, not checked"),
+    ] = None
 
 
 class ProposalIn(BaseModel):

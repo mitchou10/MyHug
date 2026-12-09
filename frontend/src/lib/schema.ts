@@ -1544,6 +1544,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trainers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The trainers I can use, with whether they are there
+         * @description Mine; and, with `dataset` (one that I can edit), the ones others share that can read its data. `task_type` keeps those that train that kind of task, `online` those that are (or are not) there: one that stopped is still listed, as offline.
+         */
+        get: operations["list_trainers_api_trainers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trainers/{owner}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of my trainers */
+        get: operations["get_trainer_api_trainers__owner___name__get"];
+        /**
+         * Register: say that I am here and what I can train
+         * @description Only for its owner. The same call twice changes nothing; a call after a change replaces what it said, and brings back one that had left. The kinds of task are checked against the ones the platform has.
+         */
+        put: operations["register_api_trainers__owner___name__put"];
+        post?: never;
+        /**
+         * Leave: I am gone (doing it again changes nothing)
+         * @description It is offline from now and stays listed, so that the models it trained keep its name.
+         */
+        delete: operations["leave_api_trainers__owner___name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trainers/{owner}/{name}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that I am still there
+         * @description To send every half minute or so: after a few missed ones the trainer is offline. Refused (409) for one that left: register it again.
+         */
+        post: operations["heartbeat_api_trainers__owner___name__heartbeat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets/{owner}/{name}/schema": {
         parameters: {
             query?: never;
@@ -3375,58 +3440,6 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /**
-         * HardwareIn
-         * @description What the predictions were made on. For predictions a person sent: what they say, the platform cannot check.
-         */
-        HardwareIn: {
-            /**
-             * Device
-             * @enum {string}
-             */
-            device: "cpu" | "gpu" | "tpu" | "other";
-            /**
-             * Cpu
-             * @description The model of the processor
-             */
-            cpu?: string | null;
-            /** Cpu Cores */
-            cpu_cores?: number | null;
-            /** Ram Gb */
-            ram_gb?: number | null;
-            /** Gpus */
-            gpus?: components["schemas"]["GpuIn"][];
-            /** Os */
-            os?: string | null;
-            /**
-             * Runtime
-             * @description What ran the model: `onnxruntime 1.20, python 3.13`
-             */
-            runtime?: string | null;
-        };
-        /**
-         * HardwareOut
-         * @description What the predictions were made on (plain values: what was checked going in is not checked again).
-         */
-        HardwareOut: {
-            /**
-             * Device
-             * @enum {string}
-             */
-            device: "cpu" | "gpu" | "tpu" | "other";
-            /** Cpu */
-            cpu: string | null;
-            /** Cpu Cores */
-            cpu_cores: number | null;
-            /** Ram Gb */
-            ram_gb: number | null;
-            /** Gpus */
-            gpus: components["schemas"]["GpuOut"][];
-            /** Os */
-            os: string | null;
-            /** Runtime */
-            runtime: string | null;
-        };
         /** HealthOut */
         HealthOut: {
             /** Status */
@@ -3465,7 +3478,7 @@ export interface components {
              * @description The time the model took to make all the predictions
              */
             seconds?: number | null;
-            hardware?: components["schemas"]["HardwareIn"] | null;
+            hardware?: components["schemas"]["app__schemas__evaluation__HardwareIn"] | null;
         };
         /** InferenceOut */
         InferenceOut: {
@@ -3473,7 +3486,7 @@ export interface components {
             seconds: number | null;
             /** Ms Per Item */
             ms_per_item: number | null;
-            hardware: components["schemas"]["HardwareOut"] | null;
+            hardware: components["schemas"]["app__schemas__evaluation__HardwareOut"] | null;
             /**
              * Origin
              * @enum {string}
@@ -5252,6 +5265,97 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /**
+         * TrainerIn
+         * @description What a trainer says of itself when it registers.
+         */
+        TrainerIn: {
+            /**
+             * Version
+             * @default
+             */
+            version: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Task Types
+             * @description The kinds of task it trains, as the tasks name them (`ner`, …)
+             */
+            task_types: string[];
+            /**
+             * Modalities
+             * @description The kinds of data it reads. Empty: any of the ones its tasks read
+             */
+            modalities?: ("text" | "image" | "audio" | "video" | "tabular" | "timeseries")[];
+            /** Languages */
+            languages?: string[];
+            hardware?: components["schemas"]["app__schemas__trainer__HardwareIn"];
+            /**
+             * Max Jobs
+             * @description The most jobs it takes at once
+             * @default 1
+             */
+            max_jobs: number;
+            /**
+             * Max Rows
+             * @description The largest dataset it takes, in rows
+             */
+            max_rows?: number | null;
+            /**
+             * Params
+             * @description The hyperparameters a person may set when it trains
+             */
+            params?: components["schemas"]["ParamIn"][];
+            /**
+             * Shared
+             * @description Usable by the people who can edit the dataset it is asked to train on, not only by its owner
+             * @default false
+             */
+            shared: boolean;
+        };
+        /** TrainerOut */
+        TrainerOut: {
+            /** Owner */
+            owner: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Description */
+            description: string;
+            /** Task Types */
+            task_types: string[];
+            /** Modalities */
+            modalities: string[];
+            /** Languages */
+            languages: string[];
+            hardware: components["schemas"]["app__schemas__trainer__HardwareOut"];
+            /** Max Jobs */
+            max_jobs: number;
+            /** Max Rows */
+            max_rows: number | null;
+            /** Params */
+            params: components["schemas"]["ParamOut"][];
+            /** Shared */
+            shared: boolean;
+            /** Online */
+            online: boolean;
+            /** Left */
+            left: boolean;
+            /**
+             * Registered At
+             * Format: date-time
+             */
+            registered_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+        };
         /** UnreadCountOut */
         UnreadCountOut: {
             /** Count */
@@ -5484,6 +5588,58 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /**
+         * HardwareIn
+         * @description What the predictions were made on. For predictions a person sent: what they say, the platform cannot check.
+         */
+        app__schemas__evaluation__HardwareIn: {
+            /**
+             * Device
+             * @enum {string}
+             */
+            device: "cpu" | "gpu" | "tpu" | "other";
+            /**
+             * Cpu
+             * @description The model of the processor
+             */
+            cpu?: string | null;
+            /** Cpu Cores */
+            cpu_cores?: number | null;
+            /** Ram Gb */
+            ram_gb?: number | null;
+            /** Gpus */
+            gpus?: components["schemas"]["GpuIn"][];
+            /** Os */
+            os?: string | null;
+            /**
+             * Runtime
+             * @description What ran the model: `onnxruntime 1.20, python 3.13`
+             */
+            runtime?: string | null;
+        };
+        /**
+         * HardwareOut
+         * @description What the predictions were made on (plain values: what was checked going in is not checked again).
+         */
+        app__schemas__evaluation__HardwareOut: {
+            /**
+             * Device
+             * @enum {string}
+             */
+            device: "cpu" | "gpu" | "tpu" | "other";
+            /** Cpu */
+            cpu: string | null;
+            /** Cpu Cores */
+            cpu_cores: number | null;
+            /** Ram Gb */
+            ram_gb: number | null;
+            /** Gpus */
+            gpus: components["schemas"]["GpuOut"][];
+            /** Os */
+            os: string | null;
+            /** Runtime */
+            runtime: string | null;
+        };
         /** PartsRequest */
         app__schemas__evaluation__PartsRequest: {
             /**
@@ -5527,6 +5683,45 @@ export interface components {
              * @description Why this row could not be done
              */
             message: string;
+        };
+        /**
+         * HardwareIn
+         * @description What a trainer runs on, as it says: the platform cannot check it.
+         */
+        app__schemas__trainer__HardwareIn: {
+            /**
+             * Kind
+             * @default cpu
+             * @enum {string}
+             */
+            kind: "cpu" | "gpu";
+            /**
+             * Memory Gb
+             * @description Memory of the machine
+             */
+            memory_gb?: number | null;
+            /**
+             * Gpus
+             * @description How many cards
+             * @default 0
+             */
+            gpus: number;
+            /**
+             * Gpu Memory Gb
+             * @description Memory of each card
+             */
+            gpu_memory_gb?: number | null;
+        };
+        /** HardwareOut */
+        app__schemas__trainer__HardwareOut: {
+            /** Kind */
+            kind: string;
+            /** Memory Gb */
+            memory_gb: number | null;
+            /** Gpus */
+            gpus: number;
+            /** Gpu Memory Gb */
+            gpu_memory_gb: number | null;
         };
     };
     responses: never;
@@ -9320,6 +9515,170 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_trainers_api_trainers_get: {
+        parameters: {
+            query?: {
+                task_type?: string | null;
+                /** @description `owner/name` */
+                dataset?: string | null;
+                online?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainerOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trainer_api_trainers__owner___name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_api_trainers__owner___name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_api_trainers__owner___name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heartbeat_api_trainers__owner___name__heartbeat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainerOut"];
+                };
             };
             /** @description Validation Error */
             422: {

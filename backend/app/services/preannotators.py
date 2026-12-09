@@ -2,10 +2,8 @@
 They register (the same call twice changes nothing), say from time to time that they are still there, and leave. Whether
 one is online is worked out from its last sign of life: nobody has to notice that it stopped."""
 
-import math
-import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 from app.config import settings
@@ -22,28 +20,10 @@ from app.services.errors import (
     PreannotatorNotFound,
     TooManyPreannotators,
 )
+from app.services.registry import MAX_LANGUAGES, MAX_PARAMS, NAME, ParamInput, check_param, is_alive, is_number
 
 INTERACTIVE = ("image_detection", "image_segmentation")  # what a click can outline
-PARAM_TYPES = ("string", "integer", "number", "boolean", "choice")
 MAX_BATCH = 2000
-MAX_PARAMS = 50
-MAX_CHOICES = 50
-MAX_LANGUAGES = 50
-NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")
-PARAM_NAME = re.compile(r"^[a-z][a-z0-9_]{0,49}$")
-
-
-@dataclass(frozen=True)
-class ParamInput:
-    """A parameter a preannotator accepts: what a person may set when it is asked to work (a threshold, a prompt)."""
-
-    name: str
-    type: str
-    default: Any = None
-    min: float | None = None
-    max: float | None = None
-    choices: list[str] = field(default_factory=list)
-    description: str = ""
 
 
 @dataclass(frozen=True)
@@ -66,56 +46,11 @@ class PreannotatorView:
 
 
 def _is_online(p: Preannotator, now: datetime) -> bool:
-    if p.left_at is not None:
-        return False
-    return now - p.last_seen_at <= timedelta(seconds=settings.PREANNOTATOR_ONLINE_AFTER_SECONDS)
-
-
-def _number(value: Any) -> bool:
-    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+    return is_alive(p.last_seen_at, p.left_at, now, settings.PREANNOTATOR_ONLINE_AFTER_SECONDS)
 
 
 def _param(item: ParamInput) -> dict[str, Any]:
-    """A parameter as it is kept, checked: its type, its default, its bounds, its choices."""
-    if not PARAM_NAME.match(item.name):
-        raise InvalidPreannotator(f"The name of a parameter is lower case letters, digits and _: {item.name!r}")
-    if item.type not in PARAM_TYPES:
-        raise InvalidPreannotator(f"The type of a parameter is one of {', '.join(PARAM_TYPES)}")
-    if len(item.description) > 500:
-        raise InvalidPreannotator("The description of a parameter has at most 500 characters")
-    numeric = item.type in ("integer", "number")
-    if (item.min is not None or item.max is not None) and not numeric:
-        raise InvalidPreannotator(f"Only a number has bounds: {item.name}")
-    if item.min is not None and item.max is not None and item.min > item.max:
-        raise InvalidPreannotator(f"The minimum of {item.name} is above its maximum")
-    choices = list(dict.fromkeys(item.choices))
-    if item.type == "choice":
-        if not 1 <= len(choices) <= MAX_CHOICES or not all(isinstance(c, str) and 0 < len(c) <= 200 for c in choices):
-            raise InvalidPreannotator(f"A choice has 1 to {MAX_CHOICES} options of at most 200 characters: {item.name}")
-    elif choices:
-        raise InvalidPreannotator(f"Only a choice has options: {item.name}")
-    default, kind = item.default, item.type
-    if default is not None:
-        ok = (
-            (kind == "string" and isinstance(default, str) and len(default) <= 5000)
-            or (kind == "integer" and _number(default) and float(default).is_integer())
-            or (kind == "number" and _number(default))
-            or (kind == "boolean" and isinstance(default, bool))
-            or (kind == "choice" and default in choices)
-        )
-        if not ok:
-            raise InvalidPreannotator(f"The default of {item.name} is not a {kind}")
-        if numeric and ((item.min is not None and default < item.min) or (item.max is not None and default > item.max)):
-            raise InvalidPreannotator(f"The default of {item.name} is outside of its bounds")
-    return {
-        "name": item.name,
-        "type": item.type,
-        "default": default,
-        "min": item.min,
-        "max": item.max,
-        "choices": choices,
-        "description": item.description.strip(),
-    }
+    return check_param(item, InvalidPreannotator)
 
 
 def is_online(p: Preannotator) -> bool:
@@ -137,8 +72,8 @@ def resolve_params(schema: list[dict[str, Any]], given: dict[str, Any]) -> dict[
         kind = spec["type"]
         ok = (
             (kind == "string" and isinstance(value, str) and len(value) <= 5000)
-            or (kind == "integer" and _number(value) and float(value).is_integer())
-            or (kind == "number" and _number(value))
+            or (kind == "integer" and is_number(value) and float(value).is_integer())
+            or (kind == "number" and is_number(value))
             or (kind == "boolean" and isinstance(value, bool))
             or (kind == "choice" and value in spec["choices"])
         )

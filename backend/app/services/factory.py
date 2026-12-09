@@ -19,6 +19,7 @@ from app.repositories.models import ModelRepository
 from app.repositories.preannotations import PreannotationRepository
 from app.repositories.preannotators import PreannotatorRepository
 from app.repositories.storage_references import StorageReferenceRepository
+from app.repositories.trainers import TrainerRepository
 from app.services.annotation_agreement import AnnotationAgreementService
 from app.services.annotation_export import AnnotationExportService
 from app.services.annotations import AnnotationService
@@ -48,6 +49,7 @@ from app.services.preannotations import PreannotationService
 from app.services.preannotators import PreannotatorService
 from app.services.storage_garbage import StorageGarbage
 from app.services.timed_files import TimedFiles
+from app.services.trainers import TrainerService
 from app.serving import RateLimiter, ServingClient
 from app.storage import ObjectStore
 
@@ -277,6 +279,10 @@ def build_model_serving(db: AsyncSession, client: ServingClient, limiter: RateLi
         origins=settings.MODEL_SERVING_ORIGINS,
         rate_per_minute=settings.SERVING_RATE_PER_MINUTE,
     )
+
+
+def build_trainers(db: AsyncSession) -> TrainerService:
+    return TrainerService(TrainerRepository(db), DatasetAccess(DatasetRepository(db)))
 
 
 def build_preannotators(db: AsyncSession) -> PreannotatorService:

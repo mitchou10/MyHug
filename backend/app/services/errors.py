@@ -410,6 +410,22 @@ class TooManyPreannotators(ServiceError):
     message = "Too many preannotators"
 
 
+class TrainerNotFound(ServiceError):
+    message = "This trainer does not exist"
+
+
+class InvalidTrainer(ServiceError):
+    message = "This trainer is not valid"
+
+
+class TrainerLeft(ServiceError):
+    message = "This trainer left: register it again"
+
+
+class TooManyTrainers(ServiceError):
+    message = "Too many trainers"
+
+
 class RunNotRunning(ServiceError):
     message = "This run takes no more proposals: resume it first"
 
