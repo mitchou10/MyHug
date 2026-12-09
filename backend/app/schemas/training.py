@@ -9,6 +9,7 @@ from app.config import settings
 from app.schemas.annotation import LabelOut
 from app.schemas.dataset import UploadFileIn
 from app.schemas.evaluation import HardwareIn
+from app.schemas.model import CodeIn
 from app.schemas.trainer import TrainerOut
 from app.services.trainings import Beat, Claim, Holdout, Plan
 
@@ -230,7 +231,7 @@ class TrainingFailIn(BaseModel):
     reason: str = Field(max_length=500)
 
 
-class ResultFilesIn(BaseModel):
+class TrainingResultFilesIn(BaseModel):
     """The files of the model the training made, announced before they are sent (the same as for any version)."""
 
     model_config = ConfigDict(extra="forbid")
@@ -238,9 +239,12 @@ class ResultFilesIn(BaseModel):
     lease: uuid.UUID
     files: list[UploadFileIn] = Field(min_length=1)
     message: str = Field("", max_length=500)
+    code: CodeIn | None = Field(
+        None, description="A link to the code that trained it, if the trainer wants to give one"
+    )
 
 
-class ResultPartsIn(BaseModel):
+class TrainingResultPartsIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     lease: uuid.UUID
@@ -248,7 +252,7 @@ class ResultPartsIn(BaseModel):
     numbers: list[int] = Field(min_length=1, max_length=100, description="The numbers of the parts, from 1")
 
 
-class PredictionIn(BaseModel):
+class TrainingPredictionIn(BaseModel):
     """What the trainer predicts for one of the rows held out: its `key` (as the held-out file gives it) and the label
     (a name of the task) or the number."""
 
@@ -258,14 +262,14 @@ class PredictionIn(BaseModel):
     prediction: str | Annotated[float, Field(strict=True, allow_inf_nan=False)]
 
 
-class ResultIn(BaseModel):
+class TrainingResultIn(BaseModel):
     """The end of the job: the predictions on the rows held out (the platform scores them, the trainer sends no score)
     and what it says of its run. The files must all have been sent."""
 
     model_config = ConfigDict(extra="forbid")
 
     lease: uuid.UUID
-    predictions: list[PredictionIn] = Field(default_factory=list)
+    predictions: list[TrainingPredictionIn] = Field(default_factory=list)
     seconds: float | None = Field(None, ge=0, le=10_000_000, allow_inf_nan=False, description="How long it trained")
     hardware: HardwareIn | None = Field(None, description="What it ran on: what it says, not checked")
     energy_kwh: float | None = Field(
@@ -273,7 +277,7 @@ class ResultIn(BaseModel):
     )
 
 
-class ResultOut(BaseModel):
+class TrainingResultOut(BaseModel):
     model: str
     version: int
     # The evaluation that scores the version: the platform computes it from the predictions. None when it does not

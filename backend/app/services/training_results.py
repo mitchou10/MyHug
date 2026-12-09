@@ -121,6 +121,7 @@ class TrainingResultService:
         *,
         files: list[PlannedFile],
         message: str,
+        code: dict | None = None,
     ) -> ModelUploadView:
         """Announces the files of the model. The model is made now if this is the first result for its name. A
         second call gives up the first upload (a trainer that starts again after an interruption)."""
@@ -153,7 +154,7 @@ class TrainingResultService:
             except (UploadClosed, UploadNotFound):
                 pass
         view = await self._uploads.start(
-            launcher, model_owner, model_name, files=files, remove=[], message=message, code=None
+            launcher, model_owner, model_name, files=files, remove=[], message=message, code=code
         )
         job.upload_id = view.upload.id
         await self._upload_rows.commit()

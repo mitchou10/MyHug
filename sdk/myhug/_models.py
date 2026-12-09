@@ -2055,14 +2055,6 @@ class PredictOut(BaseModel):
     took_ms: Annotated[int, Field(title="Took Ms")]
 
 
-class PredictionIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    key: Annotated[str, Field(max_length=200, title="Key")]
-    prediction: Annotated[str | float, Field(title="Prediction")]
-
-
 class ProfileOut(BaseModel):
     avatar_version: Annotated[int | None, Field(title="Avatar Version")]
     backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.45.0"
@@ -2221,29 +2213,6 @@ class RejectOut(BaseModel):
 class RejectedItem(BaseModel):
     index: Annotated[int, Field(description="Its place in the batch", title="Index")]
     message: Annotated[str, Field(title="Message")]
-
-
-class ResultOut(BaseModel):
-    model: Annotated[str, Field(title="Model")]
-    version: Annotated[int, Field(title="Version")]
-    evaluation: Annotated[UUID | None, Field(title="Evaluation")]
-
-
-class ResultPartsIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    lease: Annotated[UUID, Field(title="Lease")]
-    file_id: Annotated[UUID, Field(title="File Id")]
-    numbers: Annotated[
-        list[int],
-        Field(
-            description="The numbers of the parts, from 1",
-            max_length=100,
-            min_length=1,
-            title="Numbers",
-        ),
-    ]
 
 
 class RunStatus(StrEnum):
@@ -3105,6 +3074,14 @@ class TrainingOut(BaseModel):
     updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
 
 
+class TrainingPredictionIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    key: Annotated[str, Field(max_length=200, title="Key")]
+    prediction: Annotated[str | float, Field(title="Prediction")]
+
+
 class Step(RootModel[str]):
     root: Annotated[
         str,
@@ -3137,6 +3114,74 @@ class TrainingProgressIn(BaseModel):
 
 class TrainingProgressOut(BaseModel):
     stop: Annotated[bool, Field(title="Stop")]
+
+
+class Seconds1(RootModel[float]):
+    root: Annotated[
+        float,
+        Field(
+            description="How long it trained", ge=0.0, le=10000000.0, title="Seconds"
+        ),
+    ]
+
+
+class EnergyKwh(RootModel[float]):
+    root: Annotated[
+        float,
+        Field(
+            description="What it measured (CodeCarbon...): declared too",
+            ge=0.0,
+            le=1000000000.0,
+            title="Energy Kwh",
+        ),
+    ]
+
+
+class TrainingResultIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    lease: Annotated[UUID, Field(title="Lease")]
+    predictions: Annotated[
+        list[TrainingPredictionIn] | None, Field(title="Predictions")
+    ] = None
+    seconds: Annotated[
+        Seconds1 | None, Field(description="How long it trained", title="Seconds")
+    ] = None
+    hardware: Annotated[
+        HardwareIn | None,
+        Field(description="What it ran on: what it says, not checked"),
+    ] = None
+    energy_kwh: Annotated[
+        EnergyKwh | None,
+        Field(
+            description="What it measured (CodeCarbon...): declared too",
+            title="Energy Kwh",
+        ),
+    ] = None
+
+
+class TrainingResultOut(BaseModel):
+    model: Annotated[str, Field(title="Model")]
+    version: Annotated[int, Field(title="Version")]
+    evaluation: Annotated[UUID | None, Field(title="Evaluation")]
+
+
+class TrainingResultPartsIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    lease: Annotated[UUID, Field(title="Lease")]
+    file_id: Annotated[UUID, Field(title="File Id")]
+    numbers: Annotated[
+        list[int],
+        Field(
+            description="The numbers of the parts, from 1",
+            max_length=100,
+            min_length=1,
+            title="Numbers",
+        ),
+    ]
 
 
 class TrainingTaskOut(BaseModel):
@@ -3294,49 +3339,6 @@ class AppSchemasPreannotationFailureIn(BaseModel):
             title="Message",
         ),
     ]
-
-
-class Seconds1(RootModel[float]):
-    root: Annotated[
-        float,
-        Field(
-            description="How long it trained", ge=0.0, le=10000000.0, title="Seconds"
-        ),
-    ]
-
-
-class EnergyKwh(RootModel[float]):
-    root: Annotated[
-        float,
-        Field(
-            description="What it measured (CodeCarbon...): declared too",
-            ge=0.0,
-            le=1000000000.0,
-            title="Energy Kwh",
-        ),
-    ]
-
-
-class AppSchemasTrainingResultIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    lease: Annotated[UUID, Field(title="Lease")]
-    predictions: Annotated[list[PredictionIn] | None, Field(title="Predictions")] = None
-    seconds: Annotated[
-        Seconds1 | None, Field(description="How long it trained", title="Seconds")
-    ] = None
-    hardware: Annotated[
-        HardwareIn | None,
-        Field(description="What it ran on: what it says, not checked"),
-    ] = None
-    energy_kwh: Annotated[
-        EnergyKwh | None,
-        Field(
-            description="What it measured (CodeCarbon...): declared too",
-            title="Energy Kwh",
-        ),
-    ] = None
 
 
 class Spans(RootModel[list[SpanIn]]):
@@ -3827,15 +3829,6 @@ class ProposalPayload(BaseModel):
     ] = None
 
 
-class ResultFilesIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    lease: Annotated[UUID, Field(title="Lease")]
-    files: Annotated[list[UploadFileIn], Field(min_length=1, title="Files")]
-    message: Annotated[str | None, Field(max_length=500, title="Message")] = ""
-
-
 class RunIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3889,6 +3882,21 @@ class TrainingClaimOut(BaseModel):
     held_out_rows: Annotated[int | None, Field(title="Held Out Rows")] = 0
     dataset_version: Annotated[int | None, Field(title="Dataset Version")] = None
     data: Annotated[dict[str, DataFileOut] | None, Field(title="Data")] = None
+
+
+class TrainingResultFilesIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    lease: Annotated[UUID, Field(title="Lease")]
+    files: Annotated[list[UploadFileIn], Field(min_length=1, title="Files")]
+    message: Annotated[str | None, Field(max_length=500, title="Message")] = ""
+    code: Annotated[
+        CodeIn | None,
+        Field(
+            description="A link to the code that trained it, if the trainer wants to give one"
+        ),
+    ] = None
 
 
 class AppSchemasPreannotationClaimOut(BaseModel):

@@ -291,6 +291,47 @@ serve(Mood())  # or: await aserve(Mood(), AsyncClient())
 - Working examples in [`examples/`](examples): `classify_text.py`, `find_entities.py`, `review_cells.py`,
   `describe_images.py`, `outline_images.py`, `model_adapters.py`, `describe_columns.py`, `mark_sounds.py`, `mark_series.py`, `outline_from_click.py`. Video tracking and series come with their own tasks (#125).
 
+## Writing a trainer
+
+A trainer is a program that trains models on the answers of a task: a script, a job on a GPU machine, a worker. The platform
+runs no training; the trainer **comes to take** the jobs (it needs no open port), and the SDK gives only the contract.
+You write `train(job)`; `serve_trainer` registers it, says it is there while it trains, takes a job, downloads the rows,
+calls `train`, sends the model and the predictions, and leaves on a signal.
+
+```python
+from myhug import Param, Trainer, serve_trainer
+
+class Mood(Trainer):
+    name = "ada/mood"                       # `owner/name`: the owner is the person who runs it
+    task_types = ("classification",)        # also: row_label, regression, ner, qa
+    params = (Param("epochs", "integer", default=5, min=1, max=100),)
+
+    def train(self, job):
+        model = fit(job.train, epochs=job.params["epochs"])   # each row has .text and .label (.value for a regression)
+        job.report(step="fitted", loss=0.12)                  # says how far it is; raises Stopped if a person stopped it
+        model.save("out/")                                    # where the model goes: a file or a folder
+        job.predict_validation(lambda rows: [job.task.label(model.predict(r.text)) for r in rows])
+        return "out"
+
+serve_trainer(Mood())     # `await aserve_trainer(Mood())` with asyncio
+```
+
+- `job.train` gives the rows to learn from (each with its `answer`) and `job.validation` the rows held out, **with no
+  answer**: predict them with `job.predict_validation(fn)` (or return `Artifact(path, predictions=[...])`). Both are read
+  from a file, row by row, and are also `to_pandas()` / `to_arrow()` when those are installed.
+- **The platform computes the score**, from the answers it keeps of the held-out rows. A trainer sends predictions, never
+  a metric; what `job.report` says is shown as declared by the trainer. NER and question answering are learnt but not
+  scored yet: `predict_validation` is not needed for them.
+- The time, the hardware (`hardware.detect()`) and the energy (CodeCarbon, if installed) of the run are read for you and
+  sent as declared. `Artifact(path, code={"url": "https://github.com/...", "ref": "..."})` adds a link to the code.
+- A job that raises fails with the reason; a job a person stopped ends cleanly (`job.stopped`, or `Stopped` from `report`);
+  a crash leaves nothing stuck: the lease ends and the job goes back to the queue.
+- `trainer.dry_run(trainer.task("classification", ["pos", "neg"]), [("great film", "pos"), ...])` trains on a few rows in
+  memory, with no server, and checks that what comes out is of the right shape.
+
+`examples/train_text_classifier.py` (TF-IDF and a linear model) and `examples/train_regression.py` run with nothing to
+install; to wrap a GPU training (a fine-tuned encoder, GLiNER, an image classifier) keep the same few lines.
+
 ## What the core does
 
 - **Errors are exceptions** (`myhug.errors`): `AuthenticationError`, `PermissionDenied`, `NotFound`, `Conflict`,
