@@ -83,6 +83,50 @@ model.predict("Le tribunal de Lyon...")  # only if the model is served
 A version is files, a reference to code, or both. The reference is only a link: the platform pins it to its exact commit
 (`version.code.sha`, `version.code.state`).
 
+## Publishing a version in one call
+
+`model.publish(...)` registers a version with everything the platform keeps of it: its files, its contract, what it
+was made with, the datasets it was trained on, and the metrics you measured elsewhere.
+
+```python
+from myhug import Declared, Param, Trained
+
+model = client.models.get_or_create("ada/mood", tasks=["classification"], inputs=["text"])
+model.publish(
+    files="./out",  # a folder (or a file, or a list of files), sent in parts to the store
+    version="1.2.0",  # the label you give it; the platform numbers the version
+    input={"text": "text"},  # the contract: what it takes...
+    output={"task": "classification", "labels": ["pos", "neg"]},  # ...what it gives...
+    params=[Param("threshold", float, default=0.5)],  # ...what can be set when calling it
+    hyperparameters={"lr": 3e-5, "epochs": 4},
+    trained_on=[Trained("ada/reviews", version=3, split="train", rows=8000)],
+    metrics=[Declared("ada/reviews", version=3, split="test", accuracy=0.91, f1=0.88)],
+)
+```
+
+| Field | What the platform does with it |
+| --- | --- |
+| `files`, `code` | The files go straight to the storage in parts; `code` is only a link, pinned to a commit afterwards. |
+| `version` | A label, unique in the model. **With a label the call can be played twice**: the version that is there is kept, and only what is missing (an evaluation) is added. Without one, a finished call made again makes a new version. |
+| `input`, `output`, `params` | The contract, set now and never changed (a new contract is a new version). |
+| `hyperparameters` | A record of what it was made with, not a contract. |
+| `trained_on` | Links to datasets: each must exist, in that version, and be readable by you. A private one is shown as "a private dataset" to people who cannot read it. |
+| `metrics` | Evaluations made elsewhere, registered as **declared**: the platform did not compute them and says so. A metric that is not one of the task starts with `x_`. To have the platform compute them, use `model.evaluate(...)`. |
+
+Everything that can be known to be wrong is checked **before anything is sent**, and told at once:
+
+```python
+try:
+    model.publish(files="./out", metrics=[Declared(rmse=1.0)])
+except errors.InvalidPublish as error:
+    print(error.problems)  # ["metrics[0]: rmse is not a metric of classification: use accuracy, ..."]
+```
+
+`dry_run=True` stops after the checks and returns what would be sent. An interrupted upload goes on from the parts that
+are in the store when the call is made again. `wait=True` (the default) returns when the platform has read the files.
+`AsyncModel.publish` is the same call for asyncio. It returns a `Published` (the `version`, the `evaluations` registered, and
+`created`: whether the version is new).
+
 ## Evaluations
 
 The platform publishes **no number it did not compute**. You run your model where you like and send its **predictions**;

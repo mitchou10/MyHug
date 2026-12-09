@@ -70,6 +70,14 @@ class FileChanged(UploadError):
     """A file is not the one that was announced (it changed since): nothing more is sent."""
 
 
+class InvalidPublish(MyHugError):
+    """`publish` found what is wrong before sending anything: `problems` tells every one of them."""
+
+    def __init__(self, problems: list[str]) -> None:
+        super().__init__("Nothing was sent. " + "; ".join(problems))
+        self.problems = problems
+
+
 class VersionFailed(MyHugError):
     """A version could not be read by the platform (`reason` says why): its files are not usable."""
 

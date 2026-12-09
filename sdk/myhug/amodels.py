@@ -1,12 +1,12 @@
 """The same as `models.py`, for asyncio."""
 
 import asyncio
-from collections.abc import AsyncIterator, Iterable, Sequence
+from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Self
 from uuid import UUID
 
-from myhug import _plan, _predictions
+from myhug import _plan, _predictions, _publish
 from myhug._download import adownload
 from myhug._models import (
     EndpointOut,
@@ -19,11 +19,21 @@ from myhug._models import (
     ModelVersionOut,
     PredictOut,
 )
+from myhug._preannotator import Param
+from myhug._publish import Declared, Preview, Published, Trained
 from myhug._transfer import PARALLEL, LocalFile, ProgressCallback, cache_folder
 from myhug._upload import Routes, aupload
 from myhug.aclient import AsyncClient
 from myhug.datasets import DONE, POLL_SECONDS, split_address
-from myhug.errors import ConnectionFailed, EvaluationFailed, UploadError, VersionFailed, WaitTimeout
+from myhug.errors import (
+    ConnectionFailed,
+    EvaluationFailed,
+    InvalidPublish,
+    NotFound,
+    UploadError,
+    VersionFailed,
+    WaitTimeout,
+)
 from myhug.models import EVALUATIONS_PAGE, Code, _inference, _start_body, code_body, interrupted
 
 
@@ -49,6 +59,14 @@ class AsyncModels:
         return AsyncModel(
             self._client, ModelOut.model_validate(await self._client.json("GET", f"/api/models/{owner}/{name}"))
         )
+
+    async def get_or_create(
+        self, address: str, *, tasks: Sequence[str], inputs: Sequence[str], **fields: Any
+    ) -> "AsyncModel":
+        try:
+            return await self.get(address)
+        except NotFound:
+            return await self.create(split_address(address)[1], tasks=tasks, inputs=inputs, **fields)
 
     async def create(self, name: str, *, tasks: Sequence[str], inputs: Sequence[str], **fields: Any) -> "AsyncModel":
         body = {"name": name, "tasks": list(tasks), "inputs": list(inputs), **fields}
@@ -169,6 +187,7 @@ class AsyncModel:
         wait: bool = False,
         progress: ProgressCallback | None = None,
         ignore: Sequence[str] = _plan.DEFAULT_IGNORE,
+        identity: dict[str, Any] | None = None,
     ) -> ModelVersionOut:
         local: dict[str, LocalFile] = {}
         for source in files:
@@ -182,24 +201,109 @@ class AsyncModel:
         if not local and not remove and code is None:
             raise ValueError("A version needs files, a reference to code, or paths to remove")
         if not local and not remove:
-            return await self.create_code_version(code, message=message, wait=wait)  # ty: ignore[invalid-argument-type]
+            return await self.create_code_version(
+                code,  # ty: ignore[invalid-argument-type]
+                message=message,
+                wait=wait,
+                identity=identity,
+            )
         done = await aupload(
             self._client,
             Routes(f"{self._base}/uploads", "/api/model-uploads"),
             list(local.values()),
             message=message,
             remove=[_plan.remote_path(p) for p in remove],
-            extra={"code": code_body(code)} if code is not None else None,
+            extra={**({"code": code_body(code)} if code is not None else {}), **(identity or {})} or None,
             progress=progress,
         )
         await self.refresh()
         return await self._finish(ModelVersionOut.model_validate(done), wait)
 
-    async def create_code_version(self, code: Code, *, message: str = "", wait: bool = False) -> ModelVersionOut:
-        body = {"code": code_body(code), "message": message}
+    async def create_code_version(
+        self, code: Code, *, message: str = "", wait: bool = False, identity: dict[str, Any] | None = None
+    ) -> ModelVersionOut:
+        body = {"code": code_body(code), "message": message, **(identity or {})}
         created = await self._client.json("POST", f"{self._base}/versions", json=body, retry=False)
         await self.refresh()
         return await self._finish(ModelVersionOut.model_validate(created), wait)
+
+    async def publish(
+        self,
+        *,
+        files: str | Path | Sequence[str | Path] | None = None,
+        code: Code | None = None,
+        version: str | None = None,
+        input: Mapping[str, Any] | Sequence[Any] | None = None,
+        output: Mapping[str, Any] | None = None,
+        params: Iterable[Param | Mapping[str, Any]] = (),
+        hyperparameters: Mapping[str, Any] | None = None,
+        trained_on: Iterable[Trained | Mapping[str, Any] | str] = (),
+        metrics: Iterable[Declared] = (),
+        message: str = "",
+        dry_run: bool = False,
+        wait: bool = True,
+        timeout: float = 600.0,
+        progress: ProgressCallback | None = None,
+    ) -> Published | Preview:
+        """The same as `Model.publish`: one call for a version with its contract, its datasets and its metrics."""
+        built = _publish.prepare(
+            self.info.tasks,
+            label=version,
+            input=input,
+            output=output,
+            params=params,
+            hyperparameters=hyperparameters,
+            trained_on=trained_on,
+            metrics=metrics,
+        )
+        names, folder, wrong = _publish.files_of(files)
+        problems = [*built.problems, *wrong]
+        if not (names or folder or code):
+            problems.append("A version needs files or a reference to code")
+        problems += await self._remote_problems(built)
+        if problems:
+            raise InvalidPublish(problems)
+        existing = next((v for v in await self.versions() if version is not None and v.label == version), None)
+        if dry_run:
+            local = [] if folder is None else await asyncio.to_thread(_plan.walk, folder, ignore=_plan.DEFAULT_IGNORE)
+            local = [*local, *(LocalFile(Path(n), Path(n).name) for n in names)]
+            return Preview(
+                [f.path for f in local], sum(f.size for f in local), len(built.declared), existing is not None
+            )
+        if existing is None:
+            made = await self.upload_version(
+                names, folder=folder, code=code, message=message, progress=progress, identity=built.identity
+            )
+        else:
+            made = existing
+        if wait:
+            made = await self.wait(made.number, timeout=timeout)
+        known = await self.evaluations(version=made.number)
+        registered = []
+        for body in built.declared:
+            if not any(_publish.same_evaluation(e, body) for e in known):
+                created = await self._client.json(
+                    "POST", f"{self._base}/versions/{made.number}/evaluations", json=body, retry=False
+                )
+                registered.append(EvaluationOut.model_validate(created))
+        return Published(made, [e for e in known if e.source == "declared"] + registered, existing is None)
+
+    async def _remote_problems(self, built: _publish.Prepared) -> list[str]:
+        known: dict[str, set[str]] = {}
+        if built.declared:
+            known = {t["task"]: {m["id"] for m in t["metrics"]} for t in await self._client.json("GET", "/api/metrics")}
+        problems = _publish.metric_problems(known, built.declared, self.info.tasks)
+        for address, number in built.datasets:
+            owner, name = split_address(address)
+            try:
+                await self._client.json("GET", f"/api/datasets/{owner}/{name}")
+                versions = await self._client.json("GET", f"/api/datasets/{owner}/{name}/versions")
+                numbers, found = [v["number"] for v in versions], True
+            except NotFound:
+                numbers, found = [], False
+            if problem := _publish.dataset_problems(address, number, found, numbers):
+                problems.append(problem)
+        return problems
 
     async def _finish(self, version: ModelVersionOut, wait: bool) -> ModelVersionOut:
         return await self.wait(version.number) if wait else version

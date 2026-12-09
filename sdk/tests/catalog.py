@@ -28,6 +28,7 @@ METRICS = {
     "regression": ["mae", "rmse", "r2", "mape"],
 }
 PRIMARY = {"classification": "accuracy", "regression": "mae"}
+IDENTITY = ("label", "contract", "hyperparameters", "trained_on")
 HIGHER_IS_WORSE = {"mae", "rmse", "mape"}
 ROUTE = re.compile(r"^/api/(datasets|models)/([^/]+)/([^/]+)(/.*)?$")
 
@@ -110,6 +111,12 @@ class Entity:
         else:
             code = version.get("code")
             view |= {
+                "label": version.get("label"), "contract": version.get("contract"),
+                "hyperparameters": version.get("hyperparameters"), "trained_on": [
+                    {"dataset": t["dataset"], "private": False, "version": t.get("version"), "split": t.get("split"),
+                     "task": t.get("task"), "rows": t.get("rows"), "role": t.get("role", "train")}
+                    for t in version.get("trained_on", [])
+                ],
                 "servable": False,
                 "code": {
                     "url": code["url"], "ref": code.get("ref"), "ref_kind": "unknown", "path": code.get("path"),
@@ -129,6 +136,7 @@ class Catalog:
         self.entities: dict[tuple[str, str], Entity] = {}
         self.evaluations: dict[str, dict[str, Any]] = {}  # id -> evaluation, by `ada/model`
         self.started: list[dict[str, Any]] = []
+        self.registered: list[dict[str, Any]] = []
         self.predictions: list[Any] = []
         self.created: list[dict[str, Any]] = []
         self.parquet_asked: list[str] = []
@@ -196,6 +204,9 @@ class Catalog:
         if rest == "" and method == "DELETE":
             del self.entities[(kind, entity.address)]
             return httpx2.Response(204)
+        declare = re.match(r"^/versions/(\d+)/evaluations$", rest)
+        if kind == "models" and declare and method == "POST":
+            return self.declared_route(entity, int(declare.group(1)), body)
         if kind == "models" and rest.startswith("/evaluations"):
             return self.evaluations_route(entity, rest, method, params, body)
         if rest == "/like":
@@ -211,6 +222,7 @@ class Catalog:
                 status="ready",
                 code=body["code"],
                 message=body.get("message", ""),
+                **{k: body[k] for k in IDENTITY if k in body},
             )
             return httpx2.Response(201, json=entity.version_view(version))
         numbered = re.match(r"^/versions/(\d+)$", rest)
@@ -283,6 +295,24 @@ class Catalog:
         return None
 
     PART = 4  # bytes: a few parts even for a tiny file
+
+    def declared_route(self, entity: Entity, number: int, body: Any) -> httpx2.Response:
+        """An evaluation made elsewhere: kept as it is said, `declared`, done at once."""
+        if not any(v["number"] == number for v in entity.versions):
+            return httpx2.Response(404, json={"detail": "This version does not exist"})
+        self.registered.append(body)
+        identifier = str(uuid.uuid4())
+        view = {
+            "id": identifier, "version": number, "task": body["task"], "dataset": body.get("dataset"),
+            "dataset_version": body.get("dataset_version"), "split": body.get("split"), "input_column": None,
+            "target_column": None, "key_column": None, "prediction_column": "prediction", "predictions_format": None,
+            "predictions_size": None, "items": body.get("items"), "source": "declared", "status": "done",
+            "error": None, "results": body["metrics"], "hidden": 0, "shown": body.get("shown") or list(body["metrics"]),
+            "note": body.get("note", ""), "inference": None, "created_by_username": "ada", "created_at": NOW,
+            "finished_at": NOW, "can_edit": True,
+        }  # fmt: skip
+        self.evaluations[identifier] = {"model": entity.address, "view": view, "size": 0, "data": None}
+        return httpx2.Response(201, json=view)
 
     def evaluations_route(self, entity: Entity, rest: str, method: str, params: dict, body: Any) -> httpx2.Response:
         mine = [e for e in self.evaluations.values() if e["model"] == entity.address]
@@ -411,4 +441,5 @@ class Catalog:
             if data is not None:
                 files[item["path"]] = data
         code = announcement.get("code")
-        return self.new_version(entity, files, status="pending", message=announcement["message"], code=code)
+        identity = {k: announcement[k] for k in IDENTITY if k in announcement}
+        return self.new_version(entity, files, status="pending", message=announcement["message"], code=code, **identity)

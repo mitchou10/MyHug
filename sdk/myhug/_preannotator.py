@@ -630,7 +630,7 @@ class Param:
     """What a person may set when they ask it to work (`task.params` in `predict`, defaults filled in)."""
 
     name: str
-    type: str = "string"
+    type: Any = "string"  # a name, or `str`, `int`, `float`, `bool`
     default: str | int | float | bool | None = None
     min: float | None = None
     max: float | None = None
@@ -638,9 +638,10 @@ class Param:
     description: str = ""
 
     def body(self) -> dict[str, Any]:
-        if self.type not in PARAM_TYPES:
+        kind = {str: "string", int: "integer", float: "number", bool: "boolean"}.get(self.type, self.type)
+        if kind not in PARAM_TYPES:
             raise ValueError(f"The parameter {self.name!r} is of type {self.type!r}: {', '.join(PARAM_TYPES)}")
-        out: dict[str, Any] = {"name": self.name, "type": self.type, "description": self.description}
+        out: dict[str, Any] = {"name": self.name, "type": kind, "description": self.description}
         for key in ("default", "min", "max"):
             if getattr(self, key) is not None:
                 out[key] = getattr(self, key)

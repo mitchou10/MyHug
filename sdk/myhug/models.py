@@ -1,13 +1,13 @@
 """A model, as a program uses it: look at it, change it, send versions (files, code, or both), download them, try it."""
 
 import math
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Self
 from uuid import UUID
 
-from myhug import _plan, _predictions
+from myhug import _plan, _predictions, _publish
 from myhug._download import download
 from myhug._models import (
     CodeIn,
@@ -21,11 +21,22 @@ from myhug._models import (
     ModelVersionOut,
     PredictOut,
 )
+from myhug._preannotator import Param
+from myhug._publish import Declared, Preview, Published, Trained
 from myhug._transfer import PARALLEL, LocalFile, ProgressCallback, cache_folder
 from myhug._upload import Routes, upload
 from myhug.client import Client
 from myhug.datasets import DONE, POLL_SECONDS, split_address
-from myhug.errors import ConnectionFailed, EvaluationFailed, MyHugError, UploadError, VersionFailed, WaitTimeout
+from myhug.errors import (
+    ConnectionFailed,
+    EvaluationFailed,
+    InvalidPublish,
+    MyHugError,
+    NotFound,
+    UploadError,
+    VersionFailed,
+    WaitTimeout,
+)
 from myhug.hardware import detect
 
 EVALUATIONS_PAGE = 50
@@ -91,6 +102,14 @@ class Models:
     def get(self, address: str) -> "Model":
         owner, name = split_address(address)
         return Model(self._client, ModelOut.model_validate(self._client.json("GET", f"/api/models/{owner}/{name}")))
+
+    def get_or_create(self, address: str, *, tasks: Sequence[str], inputs: Sequence[str], **fields: Any) -> "Model":
+        """The model at `address` (`owner/name`) if it is there, else a new one in my name with these `tasks` and
+        `inputs`."""
+        try:
+            return self.get(address)
+        except NotFound:
+            return self.create(split_address(address)[1], tasks=tasks, inputs=inputs, **fields)
 
     def create(self, name: str, *, tasks: Sequence[str], inputs: Sequence[str], **fields: Any) -> "Model":
         """A model in my name. `tasks` is what it does (`ner`...), `inputs` the kinds of data it reads (`text`...)."""
@@ -234,11 +253,13 @@ class Model:
         wait: bool = False,
         progress: ProgressCallback | None = None,
         ignore: Sequence[str] = _plan.DEFAULT_IGNORE,
+        identity: dict[str, Any] | None = None,
     ) -> ModelVersionOut:
         """A new version made of `files` (each under its name), a `folder` (each file under its path in it), a
         reference to `code`, or any of them together; `remove` takes paths out of what the latest version holds. The
         files go straight to the storage in parts and the upload goes on if it is interrupted and run again. With
-        `wait=True` it waits until the platform has read them (`VersionFailed` if it could not)."""
+        `wait=True` it waits until the platform has read them (`VersionFailed` if it could not). `identity` is
+        what the version says of itself (`label`, `contract`, `hyperparameters`, `trained_on`): `publish` builds it."""
         local: dict[str, LocalFile] = {}
         for source in files:
             file = Path(source)
@@ -251,26 +272,120 @@ class Model:
         if not local and not remove and code is None:
             raise ValueError("A version needs files, a reference to code, or paths to remove")
         if not local and not remove:
-            return self.create_code_version(code, message=message, wait=wait)  # ty: ignore[invalid-argument-type]
+            return self.create_code_version(code, message=message, wait=wait, identity=identity)  # ty: ignore[invalid-argument-type]
         done = upload(
             self._client,
             Routes(f"{self._base}/uploads", "/api/model-uploads"),
             list(local.values()),
             message=message,
             remove=[_plan.remote_path(p) for p in remove],
-            extra={"code": code_body(code)} if code is not None else None,
+            extra={**({"code": code_body(code)} if code is not None else {}), **(identity or {})} or None,
             progress=progress,
         )
         self.refresh()
         return self._finish(ModelVersionOut.model_validate(done), wait)
 
-    def create_code_version(self, code: Code, *, message: str = "", wait: bool = False) -> ModelVersionOut:
+    def create_code_version(
+        self, code: Code, *, message: str = "", wait: bool = False, identity: dict[str, Any] | None = None
+    ) -> ModelVersionOut:
         """A version that is only a link to code (nothing is uploaded)."""
-        created = self._client.json(
-            "POST", f"{self._base}/versions", json={"code": code_body(code), "message": message}, retry=False
-        )
+        body = {"code": code_body(code), "message": message, **(identity or {})}
+        created = self._client.json("POST", f"{self._base}/versions", json=body, retry=False)
         self.refresh()
         return self._finish(ModelVersionOut.model_validate(created), wait)
+
+    def publish(
+        self,
+        *,
+        files: str | Path | Sequence[str | Path] | None = None,
+        code: Code | None = None,
+        version: str | None = None,
+        input: Mapping[str, Any] | Sequence[Any] | None = None,
+        output: Mapping[str, Any] | None = None,
+        params: Iterable[Param | Mapping[str, Any]] = (),
+        hyperparameters: Mapping[str, Any] | None = None,
+        trained_on: Iterable[Trained | Mapping[str, Any] | str] = (),
+        metrics: Iterable[Declared] = (),
+        message: str = "",
+        dry_run: bool = False,
+        wait: bool = True,
+        timeout: float = 600.0,
+        progress: ProgressCallback | None = None,
+    ) -> Published | Preview:
+        """A version with everything the platform keeps of it, in one call.
+
+        - `files`: a folder (all its files), a file, or a list of files; and/or `code`, a reference to a repository.
+        - `version`: the label you give it (`"1.2.0"`); the platform numbers the version. **With a label, playing the
+          call again does not make a second version**: the one that is there is kept, only what is missing is added.
+        - `input`: `{"text": "text"}` (name and kind), `output`: `{"task": "classification", "labels": [...]}`,
+          `params`: `[Param("threshold", float, default=0.5)]`: the contract, set now and never changed.
+        - `hyperparameters`: what it was made with. `trained_on`: `[Trained("ada/reviews", version=3, split="train")]`:
+          the platform checks that these datasets and versions exist and that you can read them.
+        - `metrics`: `[Declared("ada/reviews", version=3, split="test", accuracy=0.91)]`: evaluations made elsewhere,
+          registered as **declared** (the platform did not compute them).
+
+        Everything that can be known to be wrong is checked first, and told at once (`InvalidPublish.problems`): nothing
+        is sent until all is right. `dry_run=True` stops there. An interrupted upload goes on when the call is made
+        again. With `wait` the call returns when the platform has read the files."""
+        built = _publish.prepare(
+            self.info.tasks,
+            label=version,
+            input=input,
+            output=output,
+            params=params,
+            hyperparameters=hyperparameters,
+            trained_on=trained_on,
+            metrics=metrics,
+        )
+        names, folder, wrong = _publish.files_of(files)
+        problems = [*built.problems, *wrong]
+        if not (names or folder or code):
+            problems.append("A version needs files or a reference to code")
+        problems += self._remote_problems(built)
+        if problems:
+            raise InvalidPublish(problems)
+        existing = next((v for v in self.versions() if version is not None and v.label == version), None)
+        if dry_run:
+            local = [] if folder is None else list(_plan.walk(folder, ignore=_plan.DEFAULT_IGNORE))
+            local += [LocalFile(Path(n), Path(n).name) for n in names]
+            return Preview(
+                [f.path for f in local], sum(f.size for f in local), len(built.declared), existing is not None
+            )
+        if existing is None:
+            made = self.upload_version(
+                names, folder=folder, code=code, message=message, progress=progress, identity=built.identity
+            )
+        else:
+            made = existing
+        if wait:
+            made = self.wait(made.number, timeout=timeout)
+        known = self.evaluations(version=made.number)
+        registered = [
+            EvaluationOut.model_validate(
+                self._client.json("POST", f"{self._base}/versions/{made.number}/evaluations", json=body, retry=False)
+            )
+            for body in built.declared
+            if not any(_publish.same_evaluation(e, body) for e in known)
+        ]
+        return Published(made, [e for e in known if e.source == "declared"] + registered, existing is None)
+
+    def _remote_problems(self, built: _publish.Prepared) -> list[str]:
+        """What only the platform knows: the metrics of the tasks, and the datasets that are named."""
+        known: dict[str, set[str]] = {}
+        if built.declared:
+            known = {t["task"]: {m["id"] for m in t["metrics"]} for t in self._client.json("GET", "/api/metrics")}
+        problems = _publish.metric_problems(known, built.declared, self.info.tasks)
+        for address, number in built.datasets:
+            owner, name = split_address(address)
+            try:
+                self._client.json("GET", f"/api/datasets/{owner}/{name}")
+                numbers = [v["number"] for v in self._client.json("GET", f"/api/datasets/{owner}/{name}/versions")]
+                found = True
+            except NotFound:
+                numbers, found = [], False
+            if problem := _publish.dataset_problems(address, number, found, numbers):
+                problems.append(problem)
+        return problems
 
     def _finish(self, version: ModelVersionOut, wait: bool) -> ModelVersionOut:
         return self.wait(version.number) if wait else version
