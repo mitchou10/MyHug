@@ -33,6 +33,7 @@ async def start_upload(
             contract=data.contract.model_dump() if data.contract else None,
             label=data.label,
             hyperparameters=data.hyperparameters,
+            trained_on=[t.model_dump() for t in data.trained_on],
         )
     )
 

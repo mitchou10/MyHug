@@ -1,7 +1,7 @@
 import type { TaskType } from '../../datasets/annotation/store'
 import type { Modality } from '../../datasets/mockData'
-import type { CodeRef, CodeState, Contract, ContractField, Hardware, Member, Model, ModelFile, ModelVersion, Provenance, VersionStatus } from '../types'
-import type { WireCode, WireContractField, WireFile, WireMember, WireModel, WireModelSummary, WireVersion } from './wire'
+import type { CodeRef, CodeState, Contract, ContractField, Hardware, Member, Model, ModelFile, ModelVersion, Provenance, TrainedOn, TrainedOnDataset, VersionStatus } from '../types'
+import type { WireCode, WireContractField, WireFile, WireMember, WireModel, WireModelSummary, WireTrainedOn, WireTrainedOnDataset, WireVersion } from './wire'
 
 export function toModel(wire: WireModelSummary | WireModel): Model {
   const full = wire as Partial<WireModel>
@@ -20,7 +20,7 @@ export function toModel(wire: WireModelSummary | WireModel): Model {
     visibility: wire.visibility,
     codeUrl: wire.code_url,
     parameters: wire.parameters,
-    trainedOn: wire.trained_on,
+    trainedOn: wire.trained_on ?? [],
     downloads: wire.downloads,
     likes: wire.likes,
     liked: wire.liked,
@@ -87,6 +87,7 @@ export const toVersion = (version: WireVersion): ModelVersion => ({
   provenance: version.provenance ? toProvenance(version.provenance) : null,
   label: version.label ?? null,
   contract: version.contract ? toContract(version.contract) : null,
+  trainedOn: (version.trained_on ?? []).map(toTrainedOn),
   hyperparameters: version.hyperparameters ?? null,
   createdByUsername: version.created_by_username,
   createdAt: version.created_at,
@@ -104,4 +105,13 @@ export const toMember = (member: WireMember): Member => ({
   role: member.role,
   addedBy: member.added_by,
   createdAt: member.created_at,
+})
+
+export const toTrainedOn = (l: WireTrainedOn): TrainedOn => ({
+  dataset: l.dataset ?? null, private: l.private, version: l.version, split: l.split ?? null, task: l.task ?? null, rows: l.rows ?? null, role: l.role,
+})
+
+export const toTrainedOnDataset = (l: WireTrainedOnDataset): TrainedOnDataset => ({
+  model: l.model, version: l.version, label: l.label ?? null, description: l.description, tasks: l.tasks, datasetVersion: l.dataset_version,
+  split: l.split ?? null, task: l.task ?? null, rows: l.rows ?? null, role: l.role, createdAt: l.created_at,
 })

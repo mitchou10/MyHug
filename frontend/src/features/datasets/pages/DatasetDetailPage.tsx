@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AddToCollection } from '@/features/collections/components/AddToCollection'
 import { InCollections } from '@/features/collections/components/InCollections'
+import { ModelsTrainedOnDataset } from '@/features/models/components/ModelsTrainedOnDataset'
 import { AnnotationTab } from '../annotation/AnnotationTab'
 import { DatasetViewer } from '../components/DatasetViewer'
 import { formatCount, formatSize } from '../format'
@@ -99,6 +100,7 @@ export function DatasetDetailPage() {
           <TabsContent value="card" className="mt-4 space-y-3">
             <p>{d.description}</p>
             <pre className="rounded-lg bg-muted p-4 text-sm whitespace-pre-wrap">{d.card}</pre>
+            {d.fromApi && <ModelsTrainedOnDataset owner={d.owner} name={d.name} />}
           </TabsContent>
 
           <TabsContent value="preview" className="mt-4">

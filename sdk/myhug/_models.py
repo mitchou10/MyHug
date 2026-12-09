@@ -1760,17 +1760,6 @@ class Parameters(RootModel[int]):
     root: Annotated[int, Field(ge=0, title="Parameters")]
 
 
-class TrainedOnItem(RootModel[str]):
-    root: Annotated[
-        str,
-        Field(max_length=201, pattern="^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"),
-    ]
-
-
-class TrainedOn(RootModel[list[TrainedOnItem]]):
-    root: Annotated[list[TrainedOnItem], Field(max_length=50, title="Trained On")]
-
-
 class ModelChange(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1784,7 +1773,6 @@ class ModelChange(BaseModel):
     card: Annotated[Card | None, Field(title="Card")] = None
     code_url: Annotated[CodeUrl | None, Field(title="Code Url")] = None
     parameters: Annotated[Parameters | None, Field(title="Parameters")] = None
-    trained_on: Annotated[TrainedOn | None, Field(title="Trained On")] = None
     confirm_private_training: Annotated[
         bool | None,
         Field(
@@ -1848,6 +1836,9 @@ class CodeUrl1(RootModel[str]):
 
 
 class ModelIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
     name: Annotated[
         str,
         Field(
@@ -1872,9 +1863,6 @@ class ModelIn(BaseModel):
         Field(description="A GitHub or GitLab address", title="Code Url"),
     ] = None
     parameters: Annotated[Parameters | None, Field(title="Parameters")] = None
-    trained_on: Annotated[
-        list[TrainedOnItem] | None, Field(max_length=50, title="Trained On")
-    ] = None
 
 
 class ModelStatsOut(BaseModel):
@@ -1923,7 +1911,7 @@ class ModelSummaryOut(BaseModel):
     visibility: Annotated[Visibility, Field(title="Visibility")]
     code_url: Annotated[str | None, Field(title="Code Url")]
     parameters: Annotated[int | None, Field(title="Parameters")]
-    trained_on: Annotated[list[str], Field(title="Trained On")]
+    trained_on: Annotated[list[str] | None, Field(title="Trained On")] = None
     downloads: Annotated[int, Field(title="Downloads")]
     likes: Annotated[int, Field(title="Likes")]
     liked: Annotated[bool | None, Field(title="Liked")] = False
@@ -1933,6 +1921,20 @@ class ModelSummaryOut(BaseModel):
     created_by_username: Annotated[str, Field(title="Created By Username")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
     updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
+
+
+class ModelTrainedOnDatasetOut(BaseModel):
+    model: Annotated[str, Field(description="`owner/name` of the model", title="Model")]
+    version: Annotated[int, Field(title="Version")]
+    label: Annotated[str | None, Field(title="Label")]
+    description: Annotated[str, Field(title="Description")]
+    tasks: Annotated[list[str], Field(title="Tasks")]
+    dataset_version: Annotated[int | None, Field(title="Dataset Version")]
+    split: Annotated[str | None, Field(title="Split")]
+    task: Annotated[str | None, Field(title="Task")]
+    rows: Annotated[int | None, Field(title="Rows")]
+    role: Annotated[str, Field(title="Role")]
+    created_at: Annotated[AwareDatetime, Field(title="Created At")]
 
 
 class Label1(RootModel[str]):
@@ -3006,6 +3008,81 @@ class TrackOut(BaseModel):
     reason: Annotated[str | None, Field(title="Reason")]
 
 
+class Version(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="The version of the dataset: it must exist",
+            ge=1,
+            title="Version",
+        ),
+    ]
+
+
+class Split1(RootModel[str]):
+    root: Annotated[str, Field(max_length=50, title="Split")]
+
+
+class Task2(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The kind of task whose answers it was trained on",
+            max_length=40,
+            title="Task",
+        ),
+    ]
+
+
+class Rows(RootModel[int]):
+    root: Annotated[int, Field(ge=0, le=1000000000000, title="Rows")]
+
+
+class Role5(StrEnum):
+    train = "train"
+    validation = "validation"
+    pretrain = "pretrain"
+    fine_tune = "fine-tune"
+
+
+class TrainedOnIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    dataset: Annotated[
+        str,
+        Field(
+            description="`owner/name`",
+            max_length=201,
+            pattern="^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
+            title="Dataset",
+        ),
+    ]
+    version: Annotated[
+        Version | None,
+        Field(description="The version of the dataset: it must exist", title="Version"),
+    ] = None
+    split: Annotated[Split1 | None, Field(title="Split")] = None
+    task: Annotated[
+        Task2 | None,
+        Field(
+            description="The kind of task whose answers it was trained on", title="Task"
+        ),
+    ] = None
+    rows: Annotated[Rows | None, Field(title="Rows")] = None
+    role: Annotated[Role5 | None, Field(title="Role")] = Role5.train
+
+
+class TrainedOnOut(BaseModel):
+    dataset: Annotated[str | None, Field(title="Dataset")]
+    private: Annotated[bool, Field(title="Private")]
+    version: Annotated[int | None, Field(title="Version")]
+    split: Annotated[str | None, Field(title="Split")]
+    task: Annotated[str | None, Field(title="Task")]
+    rows: Annotated[int | None, Field(title="Rows")]
+    role: Annotated[str, Field(title="Role")]
+
+
 class TrainedVersionIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3918,7 +3995,7 @@ class ModelOut(BaseModel):
     visibility: Annotated[Visibility, Field(title="Visibility")]
     code_url: Annotated[str | None, Field(title="Code Url")]
     parameters: Annotated[int | None, Field(title="Parameters")]
-    trained_on: Annotated[list[str], Field(title="Trained On")]
+    trained_on: Annotated[list[str] | None, Field(title="Trained On")] = None
     downloads: Annotated[int, Field(title="Downloads")]
     likes: Annotated[int, Field(title="Likes")]
     liked: Annotated[bool | None, Field(title="Liked")] = False
@@ -3959,6 +4036,14 @@ class ModelUploadIn(BaseModel):
         | None,
         Field(title="Hyperparameters"),
     ] = None
+    trained_on: Annotated[
+        list[TrainedOnIn] | None,
+        Field(
+            description="The datasets it was trained on: each must exist, in the version said, and be readable by you",
+            max_length=50,
+            title="Trained On",
+        ),
+    ] = None
 
 
 class ModelVersionDetailOut(BaseModel):
@@ -3975,6 +4060,7 @@ class ModelVersionDetailOut(BaseModel):
     hyperparameters: Annotated[
         dict[str, Any] | None, Field(title="Hyperparameters")
     ] = None
+    trained_on: Annotated[list[TrainedOnOut] | None, Field(title="Trained On")] = None
     created_by: Annotated[str, Field(title="Created By")]
     created_by_username: Annotated[str, Field(title="Created By Username")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
@@ -3995,6 +4081,7 @@ class ModelVersionOut(BaseModel):
     hyperparameters: Annotated[
         dict[str, Any] | None, Field(title="Hyperparameters")
     ] = None
+    trained_on: Annotated[list[TrainedOnOut] | None, Field(title="Trained On")] = None
     created_by: Annotated[str, Field(title="Created By")]
     created_by_username: Annotated[str, Field(title="Created By Username")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
@@ -4317,6 +4404,9 @@ class CodeVersionIn(BaseModel):
         ]
         | None,
         Field(title="Hyperparameters"),
+    ] = None
+    trained_on: Annotated[
+        list[TrainedOnIn] | None, Field(max_length=50, title="Trained On")
     ] = None
 
 

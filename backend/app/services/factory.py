@@ -232,6 +232,8 @@ def build_model_versions(db: AsyncSession, store: ObjectStore, jobs: Jobs | None
         max_files=settings.MODEL_VERSION_MAX_FILES,
         signed_seconds=settings.SIGNED_ADDRESS_SECONDS,
         code_hosts=settings.MODEL_CODE_HOSTS,
+        datasets=DatasetAccess(DatasetRepository(db)),
+        dataset_versions=DatasetVersionRepository(db),
         jobs=jobs,
     )
 

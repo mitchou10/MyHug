@@ -3195,6 +3195,62 @@
         }
       }
     },
+    "/api/datasets/{owner}/{name}/models": {
+      "get": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "The models trained on this dataset",
+        "description": "The versions of models that list this dataset, of the models you may see, the newest first. What was made with a dataset: the version of the dataset, the split and the rows each one was trained on.",
+        "operationId": "models_trained_on_api_datasets__owner___name__models_get",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModelTrainedOnDatasetOut"
+                  },
+                  "title": "Response Models Trained On Api Datasets  Owner   Name  Models Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/models/{owner}/{name}/versions": {
       "post": {
         "tags": [
@@ -10085,6 +10141,14 @@
               }
             ],
             "title": "Hyperparameters"
+          },
+          "trained_on": {
+            "items": {
+              "$ref": "#/components/schemas/TrainedOnIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Trained On"
           }
         },
         "type": "object",
@@ -14216,23 +14280,6 @@
             ],
             "title": "Parameters"
           },
-          "trained_on": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string",
-                  "maxLength": 201,
-                  "pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"
-                },
-                "type": "array",
-                "maxItems": 50
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trained On"
-          },
           "confirm_private_training": {
             "anyOf": [
               {
@@ -14453,18 +14500,9 @@
               }
             ],
             "title": "Parameters"
-          },
-          "trained_on": {
-            "items": {
-              "type": "string",
-              "maxLength": 201,
-              "pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"
-            },
-            "type": "array",
-            "maxItems": 50,
-            "title": "Trained On"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -14640,7 +14678,6 @@
           "visibility",
           "code_url",
           "parameters",
-          "trained_on",
           "downloads",
           "likes",
           "version",
@@ -14894,7 +14931,6 @@
           "visibility",
           "code_url",
           "parameters",
-          "trained_on",
           "downloads",
           "likes",
           "version",
@@ -14906,6 +14942,110 @@
         ],
         "title": "ModelSummaryOut",
         "description": "A line of the list: no card."
+      },
+      "ModelTrainedOnDatasetOut": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "`owner/name` of the model"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "tasks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tasks"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "version",
+          "label",
+          "description",
+          "tasks",
+          "dataset_version",
+          "split",
+          "task",
+          "rows",
+          "role",
+          "created_at"
+        ],
+        "title": "ModelTrainedOnDatasetOut",
+        "description": "A version of a model that was trained on a dataset."
       },
       "ModelUploadIn": {
         "properties": {
@@ -14999,6 +15139,15 @@
               }
             ],
             "title": "Hyperparameters"
+          },
+          "trained_on": {
+            "items": {
+              "$ref": "#/components/schemas/TrainedOnIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Trained On",
+            "description": "The datasets it was trained on: each must exist, in the version said, and be readable by you"
           }
         },
         "type": "object",
@@ -15092,6 +15241,13 @@
               }
             ],
             "title": "Hyperparameters"
+          },
+          "trained_on": {
+            "items": {
+              "$ref": "#/components/schemas/TrainedOnOut"
+            },
+            "type": "array",
+            "title": "Trained On"
           },
           "created_by": {
             "type": "string",
@@ -15217,6 +15373,13 @@
               }
             ],
             "title": "Hyperparameters"
+          },
+          "trained_on": {
+            "items": {
+              "$ref": "#/components/schemas/TrainedOnOut"
+            },
+            "type": "array",
+            "title": "Trained On"
           },
           "created_by": {
             "type": "string",
@@ -18265,6 +18428,165 @@
           "reason"
         ],
         "title": "TrackOut"
+      },
+      "TrainedOnIn": {
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "maxLength": 201,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "title": "Dataset",
+            "description": "`owner/name`"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "The version of the dataset: it must exist"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task",
+            "description": "The kind of task whose answers it was trained on"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "train",
+              "validation",
+              "pretrain",
+              "fine-tune"
+            ],
+            "title": "Role",
+            "default": "train"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dataset"
+        ],
+        "title": "TrainedOnIn",
+        "description": "A dataset a version was trained on."
+      },
+      "TrainedOnOut": {
+        "properties": {
+          "dataset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset"
+          },
+          "private": {
+            "type": "boolean",
+            "title": "Private"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset",
+          "private",
+          "version",
+          "split",
+          "task",
+          "rows",
+          "role"
+        ],
+        "title": "TrainedOnOut",
+        "description": "A dataset a version was trained on. A private dataset that you cannot read has no name here: `dataset` is null\nand `private` is true, so that a version cannot give away that one exists."
       },
       "TrainedVersionIn": {
         "properties": {

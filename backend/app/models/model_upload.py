@@ -50,6 +50,8 @@ class ModelUpload(Base):
     label: Mapped[str | None] = mapped_column(String(50))
     contract: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     hyperparameters: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The datasets it was trained on, checked when the upload was announced (see `ModelVersionDataset`).
+    trained_on: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
     created_by: Mapped[str] = mapped_column(String(255), index=True)
     created_by_username: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

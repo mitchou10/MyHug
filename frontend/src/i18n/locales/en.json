@@ -1301,6 +1301,22 @@
       "declaredHint": "The platform could not see it: it is what the trainer says.",
       "time": "trained for {{time}}",
       "energy": "{{kwh}} kWh"
+    },
+    "trainedOn": {
+      "title_one": "Trained on {{count}} dataset",
+      "title_other": "Trained on {{count}} datasets",
+      "private": "a private dataset",
+      "split": "split {{split}}",
+      "rows_one": "{{count}} row",
+      "rows_other": "{{count}} rows",
+      "models": "Models trained on it",
+      "onVersion": "its version {{version}}",
+      "roles": {
+        "train": "train",
+        "validation": "validation",
+        "pretrain": "pre-training",
+        "fine-tune": "fine-tuning"
+      }
     }
   },
   "collections": {

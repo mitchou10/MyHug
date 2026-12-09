@@ -68,9 +68,50 @@ class ModelContract(BaseModel):
     )
 
 
+class TrainedOnIn(BaseModel):
+    """A dataset a version was trained on."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    dataset: Annotated[
+        str,
+        Field(
+            pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
+            max_length=201,
+            description="`owner/name`",
+        ),
+    ]
+    version: int | None = Field(None, ge=1, description="The version of the dataset: it must exist")
+    split: str | None = Field(None, max_length=50)
+    task: TaskName | None = Field(None, description="The kind of task whose answers it was trained on")
+    rows: int | None = Field(None, ge=0, le=10**12)
+    role: Literal["train", "validation", "pretrain", "fine-tune"] = "train"
+
+
+class TrainedOnOut(BaseModel):
+    """A dataset a version was trained on. A private dataset that you cannot read has no name here: `dataset` is null
+    and `private` is true, so that a version cannot give away that one exists."""
+
+    dataset: str | None
+    private: bool
+    version: int | None
+    split: str | None
+    task: str | None
+    rows: int | None
+    role: str
+
+
 Hyperparameters = Annotated[
     dict[Annotated[str, Field(min_length=1, max_length=100)], Scalar],
     Field(max_length=100, description="What it was made with: a record, not a contract. Scalars, at most 100"),
 ]
 
-__all__ = ["ContractColumn", "ContractField", "ContractOutput", "Hyperparameters", "ModelContract"]
+__all__ = [
+    "ContractColumn",
+    "ContractField",
+    "ContractOutput",
+    "Hyperparameters",
+    "ModelContract",
+    "TrainedOnIn",
+    "TrainedOnOut",
+]

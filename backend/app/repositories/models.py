@@ -1,11 +1,21 @@
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
-from sqlalchemy import ColumnElement, String, cast, delete, exists, func, or_, select, true, update
+from sqlalchemy import ColumnElement, String, case, cast, delete, exists, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.models import Dataset, Model, ModelEndpoint, ModelFile, ModelLike, ModelMember, ModelVersion
+from app.models import (
+    Dataset,
+    DatasetMember,
+    Model,
+    ModelEndpoint,
+    ModelFile,
+    ModelLike,
+    ModelMember,
+    ModelVersion,
+    ModelVersionDataset,
+)
 from app.repositories.base import Repository
 
 Sort = Literal["downloads", "likes", "updated"]
@@ -17,6 +27,8 @@ class ModelRow:
 
     model: Model
     liked: bool
+    # The datasets it was trained on that the person may know of (worked out from its versions).
+    trained_on: list[str] = field(default_factory=list)
 
 
 def _like_pattern(text: str) -> str:
@@ -33,7 +45,86 @@ def visible_to(user_id: str, is_admin: bool) -> ColumnElement[bool]:
     return or_(Model.visibility == "public", Model.created_by == user_id, member)
 
 
+def link_readable(user_id: str, is_admin: bool) -> ColumnElement[bool]:
+    """Whether a person may know of the dataset a version was trained on: they can read it now, or it is gone and was
+    not private. A private dataset is only ever a "private dataset" to anybody else."""
+    if is_admin:
+        return true()
+    member = exists().where(DatasetMember.dataset_id == Dataset.id, DatasetMember.user_id == user_id)
+    readable = or_(Dataset.visibility == "public", Dataset.created_by == user_id, member)
+    return case((ModelVersionDataset.dataset_id.is_(None), ModelVersionDataset.private.is_(False)), else_=readable)
+
+
+@dataclass(frozen=True)
+class LinkRow:
+    """A dataset a version was trained on, and whether the person who asks may know which one."""
+
+    link: ModelVersionDataset
+    visible: bool
+
+
 class ModelRepository(Repository):
+    async def links_of(
+        self, version_ids: list[uuid.UUID], user_id: str, is_admin: bool
+    ) -> dict[uuid.UUID, list[LinkRow]]:
+        """The datasets of each version, in the order they were linked."""
+        if not version_ids:
+            return {}
+        rows = await self._db.execute(
+            select(ModelVersionDataset, link_readable(user_id, is_admin))
+            .outerjoin(Dataset, Dataset.id == ModelVersionDataset.dataset_id)
+            .where(ModelVersionDataset.version_id.in_(version_ids))
+            .order_by(ModelVersionDataset.created_at, ModelVersionDataset.address)
+        )
+        out: dict[uuid.UUID, list[LinkRow]] = {}
+        for link, visible in rows.all():
+            out.setdefault(link.version_id, []).append(LinkRow(link, bool(visible)))
+        return out
+
+    async def trained_on(self, model_ids: list[uuid.UUID], user_id: str, is_admin: bool) -> dict[uuid.UUID, list[str]]:
+        """The datasets that the person may know of, that any version of each model was trained on."""
+        if not model_ids:
+            return {}
+        rows = await self._db.execute(
+            select(ModelVersion.model_id, ModelVersionDataset.address)
+            .join(ModelVersionDataset, ModelVersionDataset.version_id == ModelVersion.id)
+            .outerjoin(Dataset, Dataset.id == ModelVersionDataset.dataset_id)
+            .where(ModelVersion.model_id.in_(model_ids), link_readable(user_id, is_admin))
+            .distinct()
+            .order_by(ModelVersion.model_id, ModelVersionDataset.address)
+        )
+        out: dict[uuid.UUID, list[str]] = {}
+        for model_id, address in rows.all():
+            out.setdefault(model_id, []).append(address)
+        return out
+
+    def add_links(self, version_id: uuid.UUID, links: list[dict]) -> None:
+        for link in links:
+            self._db.add(
+                ModelVersionDataset(
+                    version_id=version_id,
+                    dataset_id=uuid.UUID(link["dataset_id"]) if link.get("dataset_id") else None,
+                    address=link["address"],
+                    dataset_version=link.get("dataset_version"),
+                    split=link.get("split"),
+                    task=link.get("task"),
+                    rows=link.get("rows"),
+                    role=link.get("role", "train"),
+                    private=link.get("private", False),
+                )
+            )
+
+    async def models_trained_on(self, dataset_id: uuid.UUID, user_id: str, is_admin: bool) -> list[tuple]:
+        """The versions that list this dataset, of the models the person may see."""
+        rows = await self._db.execute(
+            select(Model, ModelVersion, ModelVersionDataset)
+            .join(ModelVersion, ModelVersion.model_id == Model.id)
+            .join(ModelVersionDataset, ModelVersionDataset.version_id == ModelVersion.id)
+            .where(ModelVersionDataset.dataset_id == dataset_id, visible_to(user_id, is_admin))
+            .order_by(ModelVersion.created_at.desc())
+        )
+        return list(rows.all())
+
     def add(self, model: Model) -> None:
         self._db.add(model)
 
@@ -215,4 +306,6 @@ class ModelRepository(Repository):
             select(Model, liked).where(*conditions).order_by(*order).limit(limit).offset(offset)
         )
         total = await self._db.execute(select(func.count()).select_from(Model).where(*conditions))
-        return [ModelRow(model, was_liked) for model, was_liked in rows.all()], total.scalar_one()
+        found = rows.all()
+        trained = await self.trained_on([m.id for m, _ in found], user_id, is_admin)
+        return [ModelRow(model, was_liked, trained.get(model.id, [])) for model, was_liked in found], total.scalar_one()

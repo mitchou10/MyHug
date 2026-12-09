@@ -11,6 +11,7 @@ from app.routers import (
     annotations,
     column_annotations,
     dataset_members,
+    dataset_models,
     dataset_schema,
     dataset_uploads,
     datasets,
@@ -70,6 +71,7 @@ app.include_router(datasets.router)
 app.include_router(dataset_members.router)
 app.include_router(dataset_uploads.router)
 app.include_router(models.router)
+app.include_router(dataset_models.router)
 app.include_router(model_versions.router)
 app.include_router(model_uploads.router)
 app.include_router(model_serving.router)

@@ -759,6 +759,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets/{owner}/{name}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The models trained on this dataset
+         * @description The versions of models that list this dataset, of the models you may see, the newest first. What was made with a dataset: the version of the dataset, the split and the rows each one was trained on.
+         */
+        get: operations["models_trained_on_api_datasets__owner___name__models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models/{owner}/{name}/versions": {
         parameters: {
             query?: never;
@@ -2712,6 +2732,8 @@ export interface components {
             hyperparameters?: {
                 [key: string]: string | number | boolean | null;
             } | null;
+            /** Trained On */
+            trained_on?: components["schemas"]["TrainedOnIn"][];
         };
         /**
          * ColumnDescriptionIn
@@ -4244,8 +4266,6 @@ export interface components {
             code_url?: string | null;
             /** Parameters */
             parameters?: number | null;
-            /** Trained On */
-            trained_on?: string[] | null;
             /**
              * Confirm Private Training
              * @description Say yes to make public a model that was trained on a private dataset (it is refused otherwise)
@@ -4326,8 +4346,6 @@ export interface components {
             code_url?: string | null;
             /** Parameters */
             parameters?: number | null;
-            /** Trained On */
-            trained_on?: string[];
         };
         /** ModelOut */
         ModelOut: {
@@ -4364,7 +4382,7 @@ export interface components {
             /** Parameters */
             parameters: number | null;
             /** Trained On */
-            trained_on: string[];
+            trained_on?: string[];
             /** Downloads */
             downloads: number;
             /** Likes */
@@ -4483,7 +4501,7 @@ export interface components {
             /** Parameters */
             parameters: number | null;
             /** Trained On */
-            trained_on: string[];
+            trained_on?: string[];
             /** Downloads */
             downloads: number;
             /** Likes */
@@ -4513,6 +4531,40 @@ export interface components {
             updated_at: string;
         };
         /**
+         * ModelTrainedOnDatasetOut
+         * @description A version of a model that was trained on a dataset.
+         */
+        ModelTrainedOnDatasetOut: {
+            /**
+             * Model
+             * @description `owner/name` of the model
+             */
+            model: string;
+            /** Version */
+            version: number;
+            /** Label */
+            label: string | null;
+            /** Description */
+            description: string;
+            /** Tasks */
+            tasks: string[];
+            /** Dataset Version */
+            dataset_version: number | null;
+            /** Split */
+            split: string | null;
+            /** Task */
+            task: string | null;
+            /** Rows */
+            rows: number | null;
+            /** Role */
+            role: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
          * ModelUploadIn
          * @description The files of a version, announced before they are sent. `remove` takes paths out in the same version.
          */
@@ -4538,6 +4590,11 @@ export interface components {
             hyperparameters?: {
                 [key: string]: string | number | boolean | null;
             } | null;
+            /**
+             * Trained On
+             * @description The datasets it was trained on: each must exist, in the version said, and be readable by you
+             */
+            trained_on?: components["schemas"]["TrainedOnIn"][];
         };
         /** ModelVersionDetailOut */
         ModelVersionDetailOut: {
@@ -4565,6 +4622,8 @@ export interface components {
             hyperparameters?: {
                 [key: string]: unknown;
             } | null;
+            /** Trained On */
+            trained_on?: components["schemas"]["TrainedOnOut"][];
             /** Created By */
             created_by: string;
             /** Created By Username */
@@ -4603,6 +4662,8 @@ export interface components {
             hyperparameters?: {
                 [key: string]: unknown;
             } | null;
+            /** Trained On */
+            trained_on?: components["schemas"]["TrainedOnOut"][];
             /** Created By */
             created_by: string;
             /** Created By Username */
@@ -5770,6 +5831,58 @@ export interface components {
             keyframes: components["schemas"]["KeyframeOut"][];
             /** Reason */
             reason: string | null;
+        };
+        /**
+         * TrainedOnIn
+         * @description A dataset a version was trained on.
+         */
+        TrainedOnIn: {
+            /**
+             * Dataset
+             * @description `owner/name`
+             */
+            dataset: string;
+            /**
+             * Version
+             * @description The version of the dataset: it must exist
+             */
+            version?: number | null;
+            /** Split */
+            split?: string | null;
+            /**
+             * Task
+             * @description The kind of task whose answers it was trained on
+             */
+            task?: string | null;
+            /** Rows */
+            rows?: number | null;
+            /**
+             * Role
+             * @default train
+             * @enum {string}
+             */
+            role: "train" | "validation" | "pretrain" | "fine-tune";
+        };
+        /**
+         * TrainedOnOut
+         * @description A dataset a version was trained on. A private dataset that you cannot read has no name here: `dataset` is null
+         *     and `private` is true, so that a version cannot give away that one exists.
+         */
+        TrainedOnOut: {
+            /** Dataset */
+            dataset: string | null;
+            /** Private */
+            private: boolean;
+            /** Version */
+            version: number | null;
+            /** Split */
+            split: string | null;
+            /** Task */
+            task: string | null;
+            /** Rows */
+            rows: number | null;
+            /** Role */
+            role: string;
         };
         /**
          * TrainedVersionIn
@@ -8372,6 +8485,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    models_trained_on_api_datasets__owner___name__models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelTrainedOnDatasetOut"][];
+                };
             };
             /** @description Validation Error */
             422: {

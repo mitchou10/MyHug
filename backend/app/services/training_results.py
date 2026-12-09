@@ -138,7 +138,6 @@ class TrainingResultService:
                     tasks=[task.type],
                     inputs=[dataset.modality],
                     visibility=dataset.visibility,
-                    trained_on=[f"{dataset.owner}/{dataset.name}"],
                 )
             except ModelNameTaken:  # somebody made it a moment ago: it is checked below
                 pass
@@ -246,11 +245,18 @@ class TrainingResultService:
         names = [label.name for label in await self._answers.labels(task.id)]
         upload.contract = _contract(task.type, names)
         upload.hyperparameters = job.params or None  # what it was made with: the values the person gave
+        upload.trained_on = [  # the dataset and the version it learnt from, as the platform counted them
+            {
+                "dataset_id": str(dataset.id),
+                "address": address.lower(),
+                "dataset_version": job.plan.get("version"),
+                "task": task.type,
+                "rows": job.plan.get("train_rows"),
+                "role": "train",
+                "private": dataset.visibility == "private",
+            }
+        ]
         version = await self._uploads.complete(launcher, job.upload_id)
-        model_owner, _, model_name = job.model.partition("/")
-        model = await self._access.get_editable(launcher, model_owner, model_name)
-        if address not in model.trained_on:
-            model.trained_on = [*model.trained_on, address]
 
         evaluation: ModelEvaluation | None = None
         if scored:

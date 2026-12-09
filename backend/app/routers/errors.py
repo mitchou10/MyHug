@@ -72,6 +72,7 @@ STATUS_CODES: dict[type[errors.ServiceError], int] = {
     errors.ModelNameTaken: status.HTTP_409_CONFLICT,
     errors.VersionLabelTaken: status.HTTP_409_CONFLICT,
     errors.InvalidContract: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    errors.InvalidTrainedOn: status.HTTP_422_UNPROCESSABLE_CONTENT,
     errors.InvalidCodeUrl: status.HTTP_422_UNPROCESSABLE_CONTENT,
     errors.InvalidMember: status.HTTP_422_UNPROCESSABLE_CONTENT,
     errors.MemberNotFound: status.HTTP_404_NOT_FOUND,

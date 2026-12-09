@@ -124,6 +124,38 @@ class ModelVersion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+ROLES = ("train", "validation", "pretrain", "fine-tune")
+
+
+class ModelVersionDataset(Base):
+    """A dataset a version was trained on: a link the platform can follow, that outlives the dataset (the address and
+    the number of its version are kept as text). `private` is whether the dataset was private when it was linked, so
+    that once it is deleted nobody learns that it was there."""
+
+    __tablename__ = "model_version_datasets"
+    __table_args__ = (
+        CheckConstraint(f"role IN ({', '.join(repr(r) for r in ROLES)})", name="role"),
+        CheckConstraint("rows IS NULL OR rows >= 0", name="rows"),
+        CheckConstraint("dataset_version IS NULL OR dataset_version >= 1", name="dataset_version"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("model_versions.id", ondelete="CASCADE"), index=True)
+    dataset_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("datasets.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    # `owner/name`, in lower case.
+    address: Mapped[str] = mapped_column(String(201))
+    dataset_version: Mapped[int | None] = mapped_column(Integer)
+    split: Mapped[str | None] = mapped_column(String(50))
+    # The kind of task whose answers it was trained on, for a model trained on the platform.
+    task: Mapped[str | None] = mapped_column(String(40))
+    rows: Mapped[int | None] = mapped_column(Integer)
+    role: Mapped[str] = mapped_column(String(12), default="train", server_default="train")
+    private: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ModelFile(Base):
     """A file of a version. Its content is in the storage under a key made of its fingerprint, so a file that did not
     change from one version to the next is stored once."""

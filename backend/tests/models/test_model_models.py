@@ -35,7 +35,7 @@ async def test_the_defaults_make_an_empty_public_model(db: AsyncSession) -> None
     await db.refresh(model)
     assert model.id and model.created_at and model.updated_at
     assert (model.description, model.library, model.license, model.card) == ("", "", "", "")
-    assert (model.tasks, model.inputs, model.languages, model.tags, model.trained_on) == ([], [], [], [], [])
+    assert (model.tasks, model.inputs, model.languages, model.tags) == ([], [], [], [])
     assert (model.visibility, model.downloads, model.likes_count, model.version, model.size_bytes) == (
         "public",
         0,
@@ -54,16 +54,14 @@ async def test_the_lists_are_kept_as_lists(db: AsyncSession) -> None:
             inputs=["text", "tabular"],
             languages=["fr", "en"],
             tags=["nlp"],
-            trained_on=["ada/movie-reviews"],
         ),
     )
     row = (await db.execute(select(Model))).scalar_one()
-    assert (row.tasks, row.inputs, row.languages, row.tags, row.trained_on) == (
+    assert (row.tasks, row.inputs, row.languages, row.tags) == (
         ["classification", "ner"],
         ["text", "tabular"],
         ["fr", "en"],
         ["nlp"],
-        ["ada/movie-reviews"],
     )
 
 

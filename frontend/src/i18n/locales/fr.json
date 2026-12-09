@@ -1301,6 +1301,22 @@
       "declaredHint": "La plateforme n'a pas pu le voir: c'est ce que dit l'entraîneur.",
       "time": "entraîné pendant {{time}}",
       "energy": "{{kwh}} kWh"
+    },
+    "trainedOn": {
+      "title_one": "Entraîné sur {{count}} jeu de données",
+      "title_other": "Entraîné sur {{count}} jeux de données",
+      "private": "un jeu de données privé",
+      "split": "split {{split}}",
+      "rows_one": "{{count}} ligne",
+      "rows_other": "{{count}} lignes",
+      "models": "Modèles entraînés dessus",
+      "onVersion": "sa version {{version}}",
+      "roles": {
+        "train": "entraînement",
+        "validation": "validation",
+        "pretrain": "pré-entraînement",
+        "fine-tune": "affinage"
+      }
     }
   },
   "collections": {

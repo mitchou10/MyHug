@@ -1,5 +1,5 @@
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
@@ -31,6 +31,8 @@ class ModelView:
     can_edit: bool
     # How the model can be tried (what it takes, what it gives): never where. None: it cannot be tried.
     serving: "ServingInfo | None" = None
+    # The datasets it was trained on that the person may know of.
+    trained_on: list[str] = field(default_factory=list)
 
 
 def check_code_url(url: str, hosts: list[str]) -> str:
@@ -63,7 +65,8 @@ class ModelService:
         can_edit = role in EDITORS
         endpoint = await self._models.get_endpoint(model.id)
         serving = ServingInfo(endpoint.kind, endpoint.input_kind, endpoint.output_kind) if endpoint else None
-        return ModelView(model, await self._models.is_liked(model.id, actor.user_id), can_edit, serving)
+        trained = (await self._models.trained_on([model.id], actor.user_id, actor.is_admin)).get(model.id, [])
+        return ModelView(model, await self._models.is_liked(model.id, actor.user_id), can_edit, serving, trained)
 
     async def create(self, actor: Actor, *, name: str, **fields: Any) -> ModelView:
         """Raises ModelNameTaken if the person already has a model with this name, InvalidCodeUrl for a bad link."""
