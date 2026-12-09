@@ -16,6 +16,7 @@ from myhug._preannotator import (
     Series,
     Served,
 )
+from myhug._publish import Declared, Preview, Published, Trained
 from myhug._trainer import Artifact, InvalidArtifact, Job, Row, Rows, Stopped, TrainTask
 from myhug.aclient import AsyncClient
 from myhug.adapters import LLM, ClassMap, Detector, Grounding, Segmenter, ZeroShot
@@ -55,6 +56,7 @@ __all__ = [
     "Column",
     "ClassMap",
     "Dataset",
+    "Declared",
     "Detector",
     "Failed",
     "Grounding",
@@ -66,8 +68,10 @@ __all__ = [
     "Model",
     "Param",
     "PredictTask",
+    "Preview",
     "Preannotator",
     "Prompt",
+    "Published",
     "Result",
     "Series",
     "Run",
@@ -75,6 +79,7 @@ __all__ = [
     "Served",
     "Stopwatch",
     "Task",
+    "Trained",
     "VersionBuilder",
     "ZeroShot",
     "aserve",

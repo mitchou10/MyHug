@@ -403,6 +403,24 @@ Une version dit sur quoi elle a été entraînée, sous forme de liens (table `m
   Supprimer l'évaluation emporte le titre.
 - Migration: `model_evaluations.headline`, index unique partiel par version, contrainte `source` élargie à `declared`.
 
+## Publier une version en un appel (issue #200)
+
+Le SDK fait en un appel ce qui prenait cinq étapes: `model.publish(files=…, version=…, input=…, output=…, params=…,
+hyperparameters=…, trained_on=[Trained(…)], metrics=[Declared(…)])` (voir le README du SDK).
+
+- Le SDK vérifie tout **avant d'envoyer quoi que ce soit** et dit tous les problèmes ensemble (`InvalidPublish.problems`):
+  le contrat (mêmes règles que `ModelContract`), les hyperparamètres, les liens `trained_on`, les noms de métriques
+  (`GET /api/metrics`), et l'existence des jeux et de leurs versions. `dry_run=True` s'arrête là.
+- L'envoi des fichiers est celui des versions (en parties, repris si interrompu); le contrat, l'étiquette, les
+  hyperparamètres et `trained_on` voyagent dans la même annonce que les fichiers (`POST …/uploads`, ou `POST …/versions`
+  pour une version qui n'est que du code); les métriques sont ensuite enregistrées avec
+  `POST …/versions/{n}/evaluations` (source `declared`).
+- **Rejouer l'appel ne fait pas deux versions** quand une étiquette est donnée: la version qui porte l'étiquette est
+  gardée, et seules les évaluations déclarées qui manquent sont ajoutées. Sans étiquette, un appel fini rejoué fait
+  une nouvelle version (rien ne dit que c'est la même).
+- Même corps en bloquant (`Model.publish`) et en asyncio (`AsyncModel.publish`). `Models.get_or_create` complète.
+- Non fait ici: le trainer (#159) remet encore son résultat par son propre chemin.
+
 ## Les évaluations (issues #49 et #74)
 
 Une **évaluation** dit comment une version d'un modèle se comporte sur une partie d'un dataset, pour une de ses tâches.
