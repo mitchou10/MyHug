@@ -4,9 +4,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.jobs import Jobs
-from app.metrics import MEASURABLE
+from app.metrics import MEASURABLE, metrics_for
 from app.models import ModelEvaluation
-from app.models.model_evaluation import PENDING, PREDICTIONS, UPLOADING
+from app.models.model_evaluation import DECLARED, DONE, PENDING, PREDICTIONS, UPLOADING
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.model_evaluations import ModelEvaluationRepository
 from app.repositories.model_versions import ModelVersionRepository
@@ -234,6 +234,127 @@ class ModelEvaluationService:
                 raise InvalidEvaluation(f"{address} has no column {column}")
         return Truth(dataset.id, f"{dataset.owner}/{dataset.name}", version.number)
 
+    # ---- declared: the numbers somebody computed elsewhere
+
+    async def declare(
+        self,
+        actor: Actor,
+        owner: str,
+        name: str,
+        number: int,
+        *,
+        task: str,
+        dataset: str | None,
+        dataset_version: int | None,
+        split: str | None,
+        items: int | None,
+        metrics: dict[str, float],
+        shown: list[str] | None,
+        note: str,
+        inference: dict | None = None,
+    ) -> EvaluationView:
+        """Registers an evaluation made elsewhere. The platform did not compute it: its `source` is `declared`, and
+        it is shown as such everywhere. The metrics must be ones of the task (or free ones, starting with `x_`)."""
+        model = await self._access.get_editable(actor, owner, name)
+        version = await self._versions.get(model.id, number)
+        if version is None:
+            raise ModelVersionNotFound
+        if task not in model.tasks:
+            raise InvalidEvaluation(f"This model does not do {task}: it does {', '.join(model.tasks)}")
+        known = [m.id for m in metrics_for(task)]
+        if not metrics:
+            raise InvalidEvaluation("There is no metric")
+        if len(metrics) > MAX_DECLARED_METRICS:
+            raise InvalidEvaluation(f"There are over {MAX_DECLARED_METRICS} metrics")
+        if wrong := [m for m in metrics if m not in known and not m.startswith(FREE_PREFIX)]:
+            raise InvalidEvaluation(
+                f"{wrong[0]} is not a metric of {task}: use {', '.join(known)}, or a free one starting with {FREE_PREFIX}"
+            )
+        chosen = list(dict.fromkeys(shown)) if shown is not None else list(metrics)
+        if unknown := [m for m in chosen if m not in metrics]:
+            raise InvalidEvaluation(f"{unknown[0]} cannot be shown: it is not among the metrics")
+        if await self._evaluations.count_declared(version.id) >= MAX_DECLARED:
+            raise TooManyEvaluations
+        truth = None
+        if dataset is not None:
+            truth = await self._where(actor, dataset, dataset_version, split)
+        elif dataset_version is not None or split is not None:
+            raise InvalidEvaluation("A version or a split of a dataset needs the dataset")
+        evaluation = ModelEvaluation(
+            model_id=model.id,
+            version_id=version.id,
+            version_number=version.number,
+            task=task,
+            dataset_id=truth.dataset_id if truth else None,
+            dataset_address=truth.address if truth else None,
+            dataset_version=truth.version if truth else None,
+            split=split,
+            items=items,
+            source=DECLARED,
+            status=DONE,
+            results=metrics,
+            shown=chosen,
+            note=note,
+            inference=inference,
+            created_by=actor.user_id,
+            created_by_username=actor.username,
+            finished_at=datetime.now(UTC),
+        )
+        self._evaluations.add(evaluation)
+        await self._evaluations.commit()
+        return (await self._views(actor, "owner", [evaluation]))[0]
+
+    async def _where(self, actor: Actor, address: str, number: int | None, split: str | None) -> "Truth":
+        """The dataset an evaluation says it was made on: it must be one the person can read, with its version and
+        split. One that cannot be read is refused as one that does not exist."""
+        owner, _, name = address.partition("/")
+        try:
+            dataset, _ = await self._dataset_access.get_readable(actor, owner, name)
+        except DatasetNotFound:
+            raise InvalidEvaluation(f"No dataset {address}") from None
+        version = (
+            await self._dataset_versions.get(dataset.id, number)
+            if number is not None
+            else await self._dataset_versions.latest(dataset.id)
+        )
+        if version is None:
+            raise InvalidEvaluation(f"No version {number} of {address}" if number else f"{address} has no version yet")
+        if split is not None:
+            splits = [s.name for s in splits_of(await self._dataset_versions.files(version.id))]
+            if split not in splits:
+                raise InvalidEvaluation(f"{address} has no split {split}: it has {', '.join(splits) or 'none'}")
+        return Truth(dataset.id, f"{dataset.owner}/{dataset.name}", version.number)
+
+    # ---- the headline of a version
+
+    async def set_headline(
+        self, actor: Actor, owner: str, name: str, number: int, evaluation_id: uuid.UUID, metric: str
+    ) -> EvaluationView:
+        """Makes one metric of one evaluation of the version its summary: the card and the lists show it."""
+        model = await self._access.get_editable(actor, owner, name)
+        version = await self._versions.get(model.id, number)
+        if version is None:
+            raise ModelVersionNotFound
+        evaluation = await self._evaluations.get(model.id, evaluation_id)
+        if evaluation is None or evaluation.version_id != version.id:
+            raise EvaluationNotFound
+        if evaluation.status != DONE or metric not in evaluation.results:
+            raise InvalidEvaluation(f"{metric} is not a result of this evaluation")
+        await self._evaluations.clear_headline(version.id)
+        evaluation.headline = metric
+        if metric not in evaluation.shown:  # the others see what stands for the version
+            evaluation.shown = [*evaluation.shown, metric]
+        await self._evaluations.commit()
+        return (await self._views(actor, "owner", [evaluation]))[0]
+
+    async def clear_headline(self, actor: Actor, owner: str, name: str, number: int) -> None:
+        model = await self._access.get_editable(actor, owner, name)
+        version = await self._versions.get(model.id, number)
+        if version is None:
+            raise ModelVersionNotFound
+        await self._evaluations.clear_headline(version.id)
+        await self._evaluations.commit()
+
     # ---- the predictions go to the storage
 
     async def _uploading(self, actor: Actor, owner: str, name: str, evaluation_id: uuid.UUID) -> ModelEvaluation:
@@ -339,6 +460,13 @@ class ModelEvaluationService:
         if evaluation.multipart_id:
             await self._store.abort_multipart(evaluation.predictions_key, evaluation.multipart_id)
         await self._store.delete(evaluation.predictions_key)
+
+
+# What a declared evaluation may hold: how many metrics, how many evaluations a version may have declared.
+MAX_DECLARED_METRICS = 50
+MAX_DECLARED = 100
+# A metric that is not in the list of the task is a free one, and says so by its name.
+FREE_PREFIX = "x_"
 
 
 @dataclass(frozen=True)

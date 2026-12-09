@@ -991,6 +991,56 @@ class DecisionIn(BaseModel):
     ] = None
 
 
+class Dataset(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="`owner/name` of a dataset you can read",
+            max_length=201,
+            pattern="^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
+            title="Dataset",
+        ),
+    ]
+
+
+class DatasetVersion(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(description="Empty: the latest version", ge=1, title="Dataset Version"),
+    ]
+
+
+class Split(RootModel[str]):
+    root: Annotated[str, Field(max_length=50, title="Split")]
+
+
+class Items(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="How many items it was measured on",
+            ge=0,
+            le=1000000000000,
+            title="Items",
+        ),
+    ]
+
+
+class ShownItem(RootModel[str]):
+    root: Annotated[str, Field(pattern="^[a-z0-9_]{1,40}$")]
+
+
+class Shown(RootModel[list[ShownItem]]):
+    root: Annotated[
+        list[ShownItem],
+        Field(
+            description="The metrics the others see. Empty: all",
+            max_length=50,
+            title="Shown",
+        ),
+    ]
+
+
 class EmittedOut(BaseModel):
     created: Annotated[int, Field(title="Created")]
 
@@ -1093,6 +1143,7 @@ class Source(StrEnum):
     predictions = "predictions"
     endpoint = "endpoint"
     inference = "inference"
+    declared = "declared"
 
 
 class Status1(StrEnum):
@@ -1102,13 +1153,6 @@ class Status1(StrEnum):
     done = "done"
     failed = "failed"
     stopped = "stopped"
-
-
-class DatasetVersion(RootModel[int]):
-    root: Annotated[
-        int,
-        Field(description="Empty: the latest version", ge=1, title="Dataset Version"),
-    ]
 
 
 class KeyColumn(RootModel[str]):
@@ -1359,6 +1403,22 @@ class HardwareOut(BaseModel):
     runtime: Annotated[str | None, Field(title="Runtime")]
 
 
+class HeadlineIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    evaluation: Annotated[UUID, Field(title="Evaluation")]
+    metric: Annotated[str, Field(pattern="^[a-z0-9_]{1,40}$", title="Metric")]
+
+
+class HeadlineOut(BaseModel):
+    evaluation: Annotated[UUID, Field(title="Evaluation")]
+    metric: Annotated[str, Field(title="Metric")]
+    value: Annotated[float, Field(title="Value")]
+    task: Annotated[str, Field(title="Task")]
+    source: Annotated[Source, Field(title="Source")]
+
+
 class HealthOut(BaseModel):
     status: Annotated[str, Field(title="Status")]
 
@@ -1369,7 +1429,7 @@ class HistoryPointOut(BaseModel):
     metrics: Annotated[dict[str, float], Field(title="Metrics")]
 
 
-class Split(RootModel[str]):
+class Split1(RootModel[str]):
     root: Annotated[
         str,
         Field(
@@ -1397,7 +1457,7 @@ class HoldoutIn(BaseModel):
         extra="forbid",
     )
     split: Annotated[
-        Split | None,
+        Split1 | None,
         Field(description="Hold out the answered rows of this split", title="Split"),
     ] = None
     fraction: Annotated[
@@ -2688,10 +2748,6 @@ class ServingOut(BaseModel):
     output: Annotated[Output, Field(title="Output")]
 
 
-class ShownItem(RootModel[str]):
-    root: Annotated[str, Field(pattern="^[a-z0-9_]{1,40}$")]
-
-
 class ShownIn(BaseModel):
     shown: Annotated[list[ShownItem], Field(max_length=50, title="Shown")]
 
@@ -3019,7 +3075,7 @@ class Version(RootModel[int]):
     ]
 
 
-class Split1(RootModel[str]):
+class Split2(RootModel[str]):
     root: Annotated[str, Field(max_length=50, title="Split")]
 
 
@@ -3062,7 +3118,7 @@ class TrainedOnIn(BaseModel):
         Version | None,
         Field(description="The version of the dataset: it must exist", title="Version"),
     ] = None
-    split: Annotated[Split1 | None, Field(title="Split")] = None
+    split: Annotated[Split2 | None, Field(title="Split")] = None
     task: Annotated[
         Task2 | None,
         Field(
@@ -3826,6 +3882,44 @@ class DatasetOut(BaseModel):
     columns: Annotated[list[ColumnOut] | None, Field(title="Columns")] = None
 
 
+class DeclaredIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    task: Annotated[str, Field(max_length=40, title="Task")]
+    metrics: Annotated[
+        dict[Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{1,40}$")], float],
+        Field(
+            description="The metrics of the task (`GET /api/metrics`), or free ones whose name starts with `x_`",
+            title="Metrics",
+        ),
+    ]
+    dataset: Annotated[
+        Dataset | None,
+        Field(description="`owner/name` of a dataset you can read", title="Dataset"),
+    ] = None
+    dataset_version: Annotated[
+        DatasetVersion | None,
+        Field(description="Empty: the latest version", title="Dataset Version"),
+    ] = None
+    split: Annotated[Split | None, Field(title="Split")] = None
+    items: Annotated[
+        Items | None,
+        Field(description="How many items it was measured on", title="Items"),
+    ] = None
+    shown: Annotated[
+        Shown | None,
+        Field(description="The metrics the others see. Empty: all", title="Shown"),
+    ] = None
+    note: Annotated[
+        str | None,
+        Field(
+            description="How the numbers were obtained", max_length=1000, title="Note"
+        ),
+    ] = ""
+    inference: InferenceIn | None = None
+
+
 class EvaluationOut(BaseModel):
     id: Annotated[UUID, Field(title="Id")]
     version: Annotated[int, Field(title="Version")]
@@ -3852,6 +3946,7 @@ class EvaluationOut(BaseModel):
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
     finished_at: Annotated[AwareDatetime | None, Field(title="Finished At")]
     training_job: Annotated[UUID | None, Field(title="Training Job")] = None
+    headline: Annotated[str | None, Field(title="Headline")] = None
     can_edit: Annotated[bool, Field(title="Can Edit")]
 
 
@@ -4061,6 +4156,7 @@ class ModelVersionDetailOut(BaseModel):
         dict[str, Any] | None, Field(title="Hyperparameters")
     ] = None
     trained_on: Annotated[list[TrainedOnOut] | None, Field(title="Trained On")] = None
+    headline: HeadlineOut | None = None
     created_by: Annotated[str, Field(title="Created By")]
     created_by_username: Annotated[str, Field(title="Created By Username")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
@@ -4082,6 +4178,7 @@ class ModelVersionOut(BaseModel):
         dict[str, Any] | None, Field(title="Hyperparameters")
     ] = None
     trained_on: Annotated[list[TrainedOnOut] | None, Field(title="Trained On")] = None
+    headline: HeadlineOut | None = None
     created_by: Annotated[str, Field(title="Created By")]
     created_by_username: Annotated[str, Field(title="Created By Username")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]

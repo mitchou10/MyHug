@@ -8133,6 +8133,198 @@
         }
       }
     },
+    "/api/models/{owner}/{name}/versions/{number}/evaluations": {
+      "post": {
+        "tags": [
+          "model evaluations"
+        ],
+        "summary": "Register an evaluation made elsewhere, with its metrics",
+        "description": "Only the people who can edit the model. The platform did not compute these numbers: the evaluation has the source `declared` and is shown as such. It never replaces an evaluation the platform computed.",
+        "operationId": "declare_evaluation_api_models__owner___name__versions__number__evaluations_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclaredIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/models/{owner}/{name}/versions/{number}/headline": {
+      "put": {
+        "tags": [
+          "model evaluations"
+        ],
+        "summary": "Choose the metric that stands as the summary of the version",
+        "operationId": "set_headline_api_models__owner___name__versions__number__headline_put",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeadlineIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "model evaluations"
+        ],
+        "summary": "The version has no summary metric any more",
+        "operationId": "clear_headline_api_models__owner___name__versions__number__headline_delete",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/metrics": {
       "get": {
         "tags": [
@@ -11364,6 +11556,122 @@
         "type": "object",
         "title": "DecisionIn"
       },
+      "DeclaredIn": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Task"
+          },
+          "metrics": {
+            "patternProperties": {
+              "^[a-z0-9_]{1,40}$": {
+                "type": "number"
+              }
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "minProperties": 1,
+            "title": "Metrics",
+            "description": "The metrics of the task (`GET /api/metrics`), or free ones whose name starts with `x_`"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 201,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset",
+            "description": "`owner/name` of a dataset you can read"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version",
+            "description": "Empty: the latest version"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items",
+            "description": "How many items it was measured on"
+          },
+          "shown": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_]{1,40}$"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shown",
+            "description": "The metrics the others see. Empty: all"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Note",
+            "description": "How the numbers were obtained",
+            "default": ""
+          },
+          "inference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InferenceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task",
+          "metrics"
+        ],
+        "title": "DeclaredIn",
+        "description": "An evaluation made elsewhere, registered with its numbers. The platform did not compute it and says so."
+      },
       "DisagreementOut": {
         "properties": {
           "split": {
@@ -11723,7 +12031,8 @@
             "enum": [
               "predictions",
               "endpoint",
-              "inference"
+              "inference",
+              "declared"
             ],
             "title": "Source"
           },
@@ -11851,6 +12160,17 @@
               }
             ],
             "title": "Training Job"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
           },
           "can_edit": {
             "type": "boolean",
@@ -13010,6 +13330,68 @@
         ],
         "title": "HardwareOut",
         "description": "What the predictions were made on (plain values: what was checked going in is not checked again)."
+      },
+      "HeadlineIn": {
+        "properties": {
+          "evaluation": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Evaluation"
+          },
+          "metric": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,40}$",
+            "title": "Metric"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "evaluation",
+          "metric"
+        ],
+        "title": "HeadlineIn"
+      },
+      "HeadlineOut": {
+        "properties": {
+          "evaluation": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Evaluation"
+          },
+          "metric": {
+            "type": "string",
+            "title": "Metric"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "task": {
+            "type": "string",
+            "title": "Task"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "predictions",
+              "endpoint",
+              "inference",
+              "declared"
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluation",
+          "metric",
+          "value",
+          "task",
+          "source"
+        ],
+        "title": "HeadlineOut",
+        "description": "The metric that stands as the summary of a version."
       },
       "HealthOut": {
         "properties": {
@@ -15249,6 +15631,16 @@
             "type": "array",
             "title": "Trained On"
           },
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeadlineOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_by": {
             "type": "string",
             "title": "Created By"
@@ -15380,6 +15772,16 @@
             },
             "type": "array",
             "title": "Trained On"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeadlineOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_by": {
             "type": "string",

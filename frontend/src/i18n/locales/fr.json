@@ -1115,7 +1115,8 @@
         "measured": "Mesuré",
         "predictions": "Prédictions envoyées",
         "endpoint": "Modèle appelé",
-        "inference": "Modèle exécuté"
+        "inference": "Modèle exécuté",
+        "declared": "Déclaré"
       },
       "origin": "Origine",
       "noDatasetHint": "Pas de dataset, ou un dataset que vous ne pouvez pas lire",
@@ -1136,7 +1137,8 @@
       "hint": {
         "predictions": "Métriques calculées par la plateforme à partir des prédictions envoyées par {{user}} : elle n'a pas exécuté le modèle.",
         "endpoint": "Métriques calculées par la plateforme à partir des réponses du modèle, qu'elle a appelé.",
-        "inference": "Métriques calculées par la plateforme à partir des réponses du modèle, qu'elle a exécuté elle-même."
+        "inference": "Métriques calculées par la plateforme à partir des réponses du modèle, qu'elle a exécuté elle-même.",
+        "declared": "Métriques dites par leur auteur : la plateforme ne les a pas calculées."
       },
       "inference": {
         "title": "Comment les prédictions ont été faites",

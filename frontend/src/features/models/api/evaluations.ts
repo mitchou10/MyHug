@@ -16,6 +16,7 @@ const toEvaluation = (e: WireEvaluation): Evaluation => ({
   targetColumn: e.target_column,
   items: e.items,
   source: e.source,
+  headline: e.headline ?? null,
   status: e.status,
   error: e.error,
   results: e.results,

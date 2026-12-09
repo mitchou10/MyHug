@@ -11,8 +11,10 @@ from app.models.base import Base
 # Where the predictions come from. The platform computes the metrics, always, and no number a person sends is ever
 # published: `predictions` (a person sent them), `endpoint` (the platform called the model that is served somewhere),
 # `inference` (the platform ran the model itself).
-PREDICTIONS, ENDPOINT, INFERENCE = "predictions", "endpoint", "inference"
-SOURCES = (PREDICTIONS, ENDPOINT, INFERENCE)
+# `declared` (a person or a program says the numbers: the platform did not compute them, and says so wherever it shows
+# them) is the one exception, and it is never taken for a computed one.
+PREDICTIONS, ENDPOINT, INFERENCE, DECLARED = "predictions", "endpoint", "inference", "declared"
+SOURCES = (PREDICTIONS, ENDPOINT, INFERENCE, DECLARED)
 # `uploading`: the file of predictions is still going to the storage. Then `pending` (a worker has to compute),
 # `running`, and `done` or `failed` (or `stopped` by the person).
 UPLOADING, PENDING, RUNNING, DONE, FAILED, STOPPED = "uploading", "pending", "running", "done", "failed", "stopped"
@@ -47,6 +49,11 @@ class ModelEvaluation(Base):
         CheckConstraint("inference IS NULL OR jsonb_typeof(inference) = 'object'", name="inference_shape"),
         Index("ix_model_evaluations_model_id_created_at", "model_id", "created_at"),
         Index("ix_model_evaluations_version_id", "version_id"),
+        # A version has at most one headline: one metric of one of its evaluations.
+        Index(
+            "uq_model_evaluations_headline", "version_id", unique=True, postgresql_where=text("headline IS NOT NULL")
+        ),
+        CheckConstraint("source <> 'declared' OR status = 'done'", name="declared_is_done"),
         # The sweep looks for the ones nobody is computing.
         Index("ix_model_evaluations_waiting", "created_at", postgresql_where=text("status IN ('pending', 'running')")),
     )
@@ -95,6 +102,8 @@ class ModelEvaluation(Base):
     # {metric id: value}, and the ids of the ones shown to people who cannot edit the model.
     results: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
     shown: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    # The metric of this evaluation that stands as the summary of its version (the card and the lists show it).
+    headline: Mapped[str | None] = mapped_column(String(40))
     # How a result somebody sent was obtained (their words).
     note: Mapped[str] = mapped_column(String(1000), default="", server_default="")
     created_by: Mapped[str] = mapped_column(String(255))

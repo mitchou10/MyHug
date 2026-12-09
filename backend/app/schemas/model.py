@@ -8,6 +8,7 @@ from app.config import settings
 from app.models import ModelFile
 from app.repositories.models import ModelRow
 from app.schemas.dataset import Modality, Slug, Tag, UploadFileIn, Visibility, _distinct
+from app.schemas.evaluation import HeadlineOut
 from app.schemas.model_contract import Hyperparameters, ModelContract, TrainedOnIn, TrainedOnOut
 from app.services.code_reference import tree_url
 from app.services.model_serving import EndpointView
@@ -266,6 +267,8 @@ class ModelVersionOut(BaseModel):
     hyperparameters: dict[str, Any] | None = None
     # The datasets it was trained on, as links; a private one that you cannot read is not named.
     trained_on: list[TrainedOnOut] = Field(default_factory=list)
+    # The metric that stands as its summary (a computed one, or one said by the author: `source` tells).
+    headline: HeadlineOut | None = None
     created_by: str
     created_by_username: str
     created_at: datetime
@@ -314,6 +317,15 @@ class ModelVersionOut(BaseModel):
                 )
                 for row in view.datasets
             ],
+            headline=HeadlineOut(
+                evaluation=view.headline.id,
+                metric=view.headline.headline,
+                value=view.headline.results[view.headline.headline],
+                task=view.headline.task,
+                source=view.headline.source,  # ty: ignore[invalid-argument-type]
+            )
+            if view.headline and view.headline.headline in view.headline.results
+            else None,
             created_by=version.created_by,
             created_by_username=version.created_by_username,
             created_at=version.created_at,
