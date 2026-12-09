@@ -12,7 +12,7 @@ from app.services.trainers import MAX_ROWS, HardwareInput, TrainerInput, Trainer
 Modality = Literal[MODALITIES]  # ty: ignore[invalid-type-form]
 
 
-class HardwareIn(BaseModel):
+class TrainerHardwareIn(BaseModel):
     """What a trainer runs on, as it says: the platform cannot check it."""
 
     model_config = ConfigDict(extra="forbid")
@@ -25,7 +25,7 @@ class HardwareIn(BaseModel):
     )
 
     @model_validator(mode="after")
-    def _consistent(self) -> "HardwareIn":
+    def _consistent(self) -> "TrainerHardwareIn":
         if self.kind == "cpu" and (self.gpus or self.gpu_memory_gb is not None):
             raise ValueError("A trainer on cpu has no card: say gpu")
         if self.kind == "gpu" and self.gpus < 1:
@@ -33,7 +33,7 @@ class HardwareIn(BaseModel):
         return self
 
 
-class HardwareOut(BaseModel):
+class TrainerHardwareOut(BaseModel):
     kind: str
     memory_gb: float | None
     gpus: int
@@ -54,7 +54,7 @@ class TrainerIn(BaseModel):
         default_factory=list, description="The kinds of data it reads. Empty: any of the ones its tasks read"
     )
     languages: list[Annotated[str, Field(max_length=20)]] = Field(default_factory=list, max_length=50)
-    hardware: HardwareIn = Field(default_factory=HardwareIn)
+    hardware: TrainerHardwareIn = Field(default_factory=TrainerHardwareIn)
     max_jobs: int = Field(1, ge=1, le=settings.TRAINER_MAX_JOBS, description="The most jobs it takes at once")
     max_rows: int | None = Field(None, ge=1, le=MAX_ROWS, description="The largest dataset it takes, in rows")
     params: list[ParamIn] = Field(
@@ -88,7 +88,7 @@ class TrainerOut(BaseModel):
     task_types: list[str]
     modalities: list[str]
     languages: list[str]
-    hardware: HardwareOut
+    hardware: TrainerHardwareOut
     max_jobs: int
     max_rows: int | None
     params: list[ParamOut]
@@ -110,7 +110,7 @@ class TrainerOut(BaseModel):
             task_types=list(t.task_types),
             modalities=list(t.modalities),
             languages=list(t.languages),
-            hardware=HardwareOut(**t.hardware),
+            hardware=TrainerHardwareOut(**t.hardware),
             max_jobs=t.max_jobs,
             max_rows=t.max_rows,
             params=[ParamOut(**item) for item in t.params],

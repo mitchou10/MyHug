@@ -124,20 +124,20 @@ class HeartbeatOut(TrainerOut):
         return cls(**base.model_dump(), stop=beat.stop)
 
 
-class TaskOut(BaseModel):
+class TrainingTaskOut(BaseModel):
     id: uuid.UUID
     type: str
     name: str
     config: dict[str, Any]
 
 
-class ClaimOut(BaseModel):
+class TrainingClaimOut(BaseModel):
     """A job for a trainer. Without work, `lease` is null."""
 
     lease: uuid.UUID | None = None
     expires_at: datetime | None = None
     job: uuid.UUID | None = None
-    task: TaskOut | None = None
+    task: TrainingTaskOut | None = None
     labels: list[LabelOut] = Field(default_factory=list)
     params: dict[str, Any] = Field(default_factory=dict)
     train_rows: int = 0
@@ -145,7 +145,7 @@ class ClaimOut(BaseModel):
     dataset_version: int | None = None
 
     @classmethod
-    def of(cls, claim: Claim | None) -> "ClaimOut":
+    def of(cls, claim: Claim | None) -> "TrainingClaimOut":
         if claim is None:
             return cls()
         job = claim.job
@@ -153,7 +153,9 @@ class ClaimOut(BaseModel):
             lease=claim.lease,
             expires_at=claim.expires_at,
             job=job.id,
-            task=TaskOut(id=claim.task.id, type=claim.task.type, name=claim.task.name, config=claim.task.config),
+            task=TrainingTaskOut(
+                id=claim.task.id, type=claim.task.type, name=claim.task.name, config=claim.task.config
+            ),
             labels=[LabelOut.of(label) for label in claim.labels],
             params=job.params,
             train_rows=job.plan.get("train_rows", 0),
@@ -162,7 +164,7 @@ class ClaimOut(BaseModel):
         )
 
 
-class ProgressIn(BaseModel):
+class TrainingProgressIn(BaseModel):
     """How it goes, as the trainer says it: it is shown as declared by the trainer."""
 
     model_config = ConfigDict(extra="forbid")
@@ -184,12 +186,12 @@ class ProgressIn(BaseModel):
         return value
 
 
-class ProgressOut(BaseModel):
+class TrainingProgressOut(BaseModel):
     # True when a person stopped the job: stop cleanly. The lease is released.
     stop: bool
 
 
-class FailIn(BaseModel):
+class TrainingFailIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     lease: uuid.UUID

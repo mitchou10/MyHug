@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from app.config import settings
 from app.routers.deps import ActorDep, TrainerServiceDep, TrainingServiceDep
 from app.schemas.trainer import TrainerIn, TrainerOut
-from app.schemas.training import ClaimOut, FailIn, HeartbeatOut, ProgressIn, ProgressOut
+from app.schemas.training import HeartbeatOut, TrainingClaimOut, TrainingFailIn, TrainingProgressIn, TrainingProgressOut
 
 router = APIRouter(prefix="/api/trainers", tags=["training"])
 
@@ -75,8 +75,8 @@ async def leave(owner: str, name: str, actor: ActorDep, service: TrainerServiceD
     "**lease** that its heartbeats renew: if it stops answering the job goes back to the queue, a few times. Without "
     "work (or when it already holds as many jobs as it said it takes), `lease` is null: ask again a little later.",
 )
-async def claim(owner: str, name: str, actor: ActorDep, queue: TrainingServiceDep) -> ClaimOut:
-    return ClaimOut.of(await queue.claim(actor, owner, name))
+async def claim(owner: str, name: str, actor: ActorDep, queue: TrainingServiceDep) -> TrainingClaimOut:
+    return TrainingClaimOut.of(await queue.claim(actor, owner, name))
 
 
 @router.post(
@@ -87,14 +87,14 @@ async def claim(owner: str, name: str, actor: ActorDep, queue: TrainingServiceDe
     "stop cleanly. 409 when the lease ended and the job went elsewhere. 413 when what is sent is too big.",
 )
 async def progress(
-    owner: str, name: str, job_id: uuid.UUID, data: ProgressIn, actor: ActorDep, queue: TrainingServiceDep
-) -> ProgressOut:
+    owner: str, name: str, job_id: uuid.UUID, data: TrainingProgressIn, actor: ActorDep, queue: TrainingServiceDep
+) -> TrainingProgressOut:
     if len(data.model_dump_json()) > settings.TRAINING_MAX_PROGRESS_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "This is too big: send less of the log at once")
     stop = await queue.progress(
         actor, owner, name, job_id, data.lease, step=data.step, metrics=data.metrics, log=data.log
     )
-    return ProgressOut(stop=stop)
+    return TrainingProgressOut(stop=stop)
 
 
 @router.post(
@@ -104,7 +104,7 @@ async def progress(
     description="The job fails with this reason, and the lease is released. Doing it again changes nothing.",
 )
 async def fail(
-    owner: str, name: str, job_id: uuid.UUID, data: FailIn, actor: ActorDep, queue: TrainingServiceDep
+    owner: str, name: str, job_id: uuid.UUID, data: TrainingFailIn, actor: ActorDep, queue: TrainingServiceDep
 ) -> Response:
     await queue.fail(actor, owner, name, job_id, data.lease, data.reason)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

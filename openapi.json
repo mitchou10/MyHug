@@ -4045,7 +4045,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/app__schemas__annotation__TaskOut"
+                    "$ref": "#/components/schemas/TaskOut"
                   },
                   "title": "Response List Tasks Api Datasets  Owner   Name  Tasks Get"
                 }
@@ -4107,7 +4107,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__schemas__annotation__TaskOut"
+                  "$ref": "#/components/schemas/TaskOut"
                 }
               }
             }
@@ -4150,7 +4150,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__schemas__annotation__TaskOut"
+                  "$ref": "#/components/schemas/TaskOut"
                 }
               }
             }
@@ -4201,7 +4201,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__schemas__annotation__TaskOut"
+                  "$ref": "#/components/schemas/TaskOut"
                 }
               }
             }
@@ -4734,7 +4734,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__schemas__annotation__ProgressOut"
+                  "$ref": "#/components/schemas/ProgressOut"
                 }
               }
             }
@@ -6786,7 +6786,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__schemas__training__ClaimOut"
+                  "$ref": "#/components/schemas/TrainingClaimOut"
                 }
               }
             }
@@ -6847,7 +6847,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProgressIn"
+                "$ref": "#/components/schemas/TrainingProgressIn"
               }
             }
           }
@@ -6858,7 +6858,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__schemas__training__ProgressOut"
+                  "$ref": "#/components/schemas/TrainingProgressOut"
                 }
               }
             }
@@ -6919,7 +6919,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FailIn"
+                "$ref": "#/components/schemas/TrainingFailIn"
               }
             }
           }
@@ -11452,27 +11452,6 @@
         "title": "EvaluationStartIn",
         "description": "An evaluation to start: which model version, on which part of which dataset, and the predictions that will be\nsent to compare with it. The platform computes the metrics; a person never sends one."
       },
-      "FailIn": {
-        "properties": {
-          "lease": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Lease"
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Reason"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "lease",
-          "reason"
-        ],
-        "title": "FailIn"
-      },
       "FailedItemOut": {
         "properties": {
           "split": {
@@ -12291,6 +12270,187 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HardwareIn": {
+        "properties": {
+          "device": {
+            "type": "string",
+            "enum": [
+              "cpu",
+              "gpu",
+              "tpu",
+              "other"
+            ],
+            "title": "Device"
+          },
+          "cpu": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu",
+            "description": "The model of the processor"
+          },
+          "cpu_cores": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4096.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Cores"
+          },
+          "ram_gb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ram Gb"
+          },
+          "gpus": {
+            "items": {
+              "$ref": "#/components/schemas/GpuIn"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Gpus"
+          },
+          "os": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os"
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime",
+            "description": "What ran the model: `onnxruntime 1.20, python 3.13`"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "device"
+        ],
+        "title": "HardwareIn",
+        "description": "What the predictions were made on. For predictions a person sent: what they say, the platform cannot check."
+      },
+      "HardwareOut": {
+        "properties": {
+          "device": {
+            "type": "string",
+            "enum": [
+              "cpu",
+              "gpu",
+              "tpu",
+              "other"
+            ],
+            "title": "Device"
+          },
+          "cpu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu"
+          },
+          "cpu_cores": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Cores"
+          },
+          "ram_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ram Gb"
+          },
+          "gpus": {
+            "items": {
+              "$ref": "#/components/schemas/GpuOut"
+            },
+            "type": "array",
+            "title": "Gpus"
+          },
+          "os": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os"
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device",
+          "cpu",
+          "cpu_cores",
+          "ram_gb",
+          "gpus",
+          "os",
+          "runtime"
+        ],
+        "title": "HardwareOut",
+        "description": "What the predictions were made on (plain values: what was checked going in is not checked again)."
+      },
       "HealthOut": {
         "properties": {
           "status": {
@@ -12344,7 +12504,7 @@
             "title": "Languages"
           },
           "hardware": {
-            "$ref": "#/components/schemas/app__schemas__trainer__HardwareOut"
+            "$ref": "#/components/schemas/TrainerHardwareOut"
           },
           "max_jobs": {
             "type": "integer",
@@ -12529,7 +12689,7 @@
           "hardware": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__schemas__evaluation__HardwareIn"
+                "$ref": "#/components/schemas/HardwareIn"
               },
               {
                 "type": "null"
@@ -12569,7 +12729,7 @@
           "hardware": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__schemas__evaluation__HardwareOut"
+                "$ref": "#/components/schemas/HardwareOut"
               },
               {
                 "type": "null"
@@ -15303,55 +15463,49 @@
         ],
         "title": "ProfileOut"
       },
-      "ProgressIn": {
+      "ProgressOut": {
         "properties": {
-          "lease": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Lease"
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Rows in the latest version of the dataset"
           },
-          "step": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Step",
-            "description": "`epoch 2/5`, `rows seen: 1200`"
+          "mine": {
+            "type": "integer",
+            "title": "Mine",
+            "description": "Answers of the person who asks"
           },
-          "metrics": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "propertyNames": {
-              "maxLength": 100
-            },
-            "type": "object",
-            "maxProperties": 50,
-            "title": "Metrics",
-            "description": "`loss`, a validation score…"
+          "mine_submitted": {
+            "type": "integer",
+            "title": "Mine Submitted"
           },
-          "log": {
+          "answered_rows": {
+            "type": "integer",
+            "title": "Answered Rows",
+            "description": "Rows that have at least one answer, from anybody"
+          },
+          "annotators": {
+            "type": "integer",
+            "title": "Annotators"
+          },
+          "by_label": {
             "items": {
-              "type": "string",
-              "maxLength": 500
+              "$ref": "#/components/schemas/LabelCountOut"
             },
             "type": "array",
-            "maxItems": 200,
-            "title": "Log"
+            "title": "By Label"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
-          "lease"
+          "total",
+          "mine",
+          "mine_submitted",
+          "answered_rows",
+          "annotators",
+          "by_label"
         ],
-        "title": "ProgressIn",
-        "description": "How it goes, as the trainer says it: it is shown as declared by the trainer."
+        "title": "ProgressOut"
       },
       "ProposalIn": {
         "properties": {
@@ -17170,6 +17324,76 @@
         ],
         "title": "TaskMetricsOut"
       },
+      "TaskOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "dataset": {
+            "type": "string",
+            "title": "Dataset",
+            "description": "`owner/name` of the dataset"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/LabelOut"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "created_by_username": {
+            "type": "string",
+            "title": "Created By Username"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          },
+          "can_annotate": {
+            "type": "boolean",
+            "title": "Can Annotate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset",
+          "name",
+          "type",
+          "status",
+          "config",
+          "labels",
+          "created_by_username",
+          "created_at",
+          "can_edit",
+          "can_annotate"
+        ],
+        "title": "TaskOut"
+      },
       "TaskPatch": {
         "properties": {
           "name": {
@@ -17305,6 +17529,101 @@
         ],
         "title": "TrackOut"
       },
+      "TrainerHardwareIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "cpu",
+              "gpu"
+            ],
+            "title": "Kind",
+            "default": "cpu"
+          },
+          "memory_gb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Gb",
+            "description": "Memory of the machine"
+          },
+          "gpus": {
+            "type": "integer",
+            "maximum": 1024.0,
+            "minimum": 0.0,
+            "title": "Gpus",
+            "description": "How many cards",
+            "default": 0
+          },
+          "gpu_memory_gb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Memory Gb",
+            "description": "Memory of each card"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TrainerHardwareIn",
+        "description": "What a trainer runs on, as it says: the platform cannot check it."
+      },
+      "TrainerHardwareOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "memory_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Gb"
+          },
+          "gpus": {
+            "type": "integer",
+            "title": "Gpus"
+          },
+          "gpu_memory_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Memory Gb"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "memory_gb",
+          "gpus",
+          "gpu_memory_gb"
+        ],
+        "title": "TrainerHardwareOut"
+      },
       "TrainerIn": {
         "properties": {
           "version": {
@@ -17355,7 +17674,7 @@
             "title": "Languages"
           },
           "hardware": {
-            "$ref": "#/components/schemas/app__schemas__trainer__HardwareIn"
+            "$ref": "#/components/schemas/TrainerHardwareIn"
           },
           "max_jobs": {
             "type": "integer",
@@ -17443,7 +17762,7 @@
             "title": "Languages"
           },
           "hardware": {
-            "$ref": "#/components/schemas/app__schemas__trainer__HardwareOut"
+            "$ref": "#/components/schemas/TrainerHardwareOut"
           },
           "max_jobs": {
             "type": "integer",
@@ -17510,6 +17829,113 @@
           "last_seen_at"
         ],
         "title": "TrainerOut"
+      },
+      "TrainingClaimOut": {
+        "properties": {
+          "lease": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lease"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingTaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/LabelOut"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "train_rows": {
+            "type": "integer",
+            "title": "Train Rows",
+            "default": 0
+          },
+          "held_out_rows": {
+            "type": "integer",
+            "title": "Held Out Rows",
+            "default": 0
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version"
+          }
+        },
+        "type": "object",
+        "title": "TrainingClaimOut",
+        "description": "A job for a trainer. Without work, `lease` is null."
+      },
+      "TrainingFailIn": {
+        "properties": {
+          "lease": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lease",
+          "reason"
+        ],
+        "title": "TrainingFailIn"
       },
       "TrainingIn": {
         "properties": {
@@ -17676,6 +18102,99 @@
           "updated_at"
         ],
         "title": "TrainingOut"
+      },
+      "TrainingProgressIn": {
+        "properties": {
+          "lease": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step",
+            "description": "`epoch 2/5`, `rows seen: 1200`"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "maxLength": 100
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "title": "Metrics",
+            "description": "`loss`, a validation score…"
+          },
+          "log": {
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Log"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lease"
+        ],
+        "title": "TrainingProgressIn",
+        "description": "How it goes, as the trainer says it: it is shown as declared by the trainer."
+      },
+      "TrainingProgressOut": {
+        "properties": {
+          "stop": {
+            "type": "boolean",
+            "title": "Stop"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stop"
+        ],
+        "title": "TrainingProgressOut"
+      },
+      "TrainingTaskOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "config"
+        ],
+        "title": "TrainingTaskOut"
       },
       "UnreadCountOut": {
         "properties": {
@@ -18160,50 +18679,6 @@
         "title": "WarningOut",
         "description": "A value that does not follow the formats of its label: kept as written, and told."
       },
-      "app__schemas__annotation__ProgressOut": {
-        "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total",
-            "description": "Rows in the latest version of the dataset"
-          },
-          "mine": {
-            "type": "integer",
-            "title": "Mine",
-            "description": "Answers of the person who asks"
-          },
-          "mine_submitted": {
-            "type": "integer",
-            "title": "Mine Submitted"
-          },
-          "answered_rows": {
-            "type": "integer",
-            "title": "Answered Rows",
-            "description": "Rows that have at least one answer, from anybody"
-          },
-          "annotators": {
-            "type": "integer",
-            "title": "Annotators"
-          },
-          "by_label": {
-            "items": {
-              "$ref": "#/components/schemas/LabelCountOut"
-            },
-            "type": "array",
-            "title": "By Label"
-          }
-        },
-        "type": "object",
-        "required": [
-          "total",
-          "mine",
-          "mine_submitted",
-          "answered_rows",
-          "annotators",
-          "by_label"
-        ],
-        "title": "ProgressOut"
-      },
       "app__schemas__annotation__RowsOut": {
         "properties": {
           "split": {
@@ -18259,76 +18734,6 @@
         ],
         "title": "RowsOut"
       },
-      "app__schemas__annotation__TaskOut": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "dataset": {
-            "type": "string",
-            "title": "Dataset",
-            "description": "`owner/name` of the dataset"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "type": {
-            "type": "string",
-            "title": "Type"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "config": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Config"
-          },
-          "labels": {
-            "items": {
-              "$ref": "#/components/schemas/LabelOut"
-            },
-            "type": "array",
-            "title": "Labels"
-          },
-          "created_by_username": {
-            "type": "string",
-            "title": "Created By Username"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "can_edit": {
-            "type": "boolean",
-            "title": "Can Edit"
-          },
-          "can_annotate": {
-            "type": "boolean",
-            "title": "Can Annotate"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "dataset",
-          "name",
-          "type",
-          "status",
-          "config",
-          "labels",
-          "created_by_username",
-          "created_at",
-          "can_edit",
-          "can_annotate"
-        ],
-        "title": "TaskOut"
-      },
       "app__schemas__dataset__RowsOut": {
         "properties": {
           "split": {
@@ -18382,187 +18787,6 @@
         ],
         "title": "RowsOut",
         "description": "A page of the rows of a split, in the order of the columns."
-      },
-      "app__schemas__evaluation__HardwareIn": {
-        "properties": {
-          "device": {
-            "type": "string",
-            "enum": [
-              "cpu",
-              "gpu",
-              "tpu",
-              "other"
-            ],
-            "title": "Device"
-          },
-          "cpu": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cpu",
-            "description": "The model of the processor"
-          },
-          "cpu_cores": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 4096.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cpu Cores"
-          },
-          "ram_gb": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 1000000.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ram Gb"
-          },
-          "gpus": {
-            "items": {
-              "$ref": "#/components/schemas/GpuIn"
-            },
-            "type": "array",
-            "maxItems": 16,
-            "title": "Gpus"
-          },
-          "os": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Os"
-          },
-          "runtime": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 300
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Runtime",
-            "description": "What ran the model: `onnxruntime 1.20, python 3.13`"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "device"
-        ],
-        "title": "HardwareIn",
-        "description": "What the predictions were made on. For predictions a person sent: what they say, the platform cannot check."
-      },
-      "app__schemas__evaluation__HardwareOut": {
-        "properties": {
-          "device": {
-            "type": "string",
-            "enum": [
-              "cpu",
-              "gpu",
-              "tpu",
-              "other"
-            ],
-            "title": "Device"
-          },
-          "cpu": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cpu"
-          },
-          "cpu_cores": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cpu Cores"
-          },
-          "ram_gb": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ram Gb"
-          },
-          "gpus": {
-            "items": {
-              "$ref": "#/components/schemas/GpuOut"
-            },
-            "type": "array",
-            "title": "Gpus"
-          },
-          "os": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Os"
-          },
-          "runtime": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Runtime"
-          }
-        },
-        "type": "object",
-        "required": [
-          "device",
-          "cpu",
-          "cpu_cores",
-          "ram_gb",
-          "gpus",
-          "os",
-          "runtime"
-        ],
-        "title": "HardwareOut",
-        "description": "What the predictions were made on (plain values: what was checked going in is not checked again)."
       },
       "app__schemas__evaluation__PartsRequest": {
         "properties": {
@@ -18693,230 +18917,6 @@
           "message"
         ],
         "title": "FailureIn"
-      },
-      "app__schemas__trainer__HardwareIn": {
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "cpu",
-              "gpu"
-            ],
-            "title": "Kind",
-            "default": "cpu"
-          },
-          "memory_gb": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 1000000.0,
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Memory Gb",
-            "description": "Memory of the machine"
-          },
-          "gpus": {
-            "type": "integer",
-            "maximum": 1024.0,
-            "minimum": 0.0,
-            "title": "Gpus",
-            "description": "How many cards",
-            "default": 0
-          },
-          "gpu_memory_gb": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 1000000.0,
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gpu Memory Gb",
-            "description": "Memory of each card"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "HardwareIn",
-        "description": "What a trainer runs on, as it says: the platform cannot check it."
-      },
-      "app__schemas__trainer__HardwareOut": {
-        "properties": {
-          "kind": {
-            "type": "string",
-            "title": "Kind"
-          },
-          "memory_gb": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Memory Gb"
-          },
-          "gpus": {
-            "type": "integer",
-            "title": "Gpus"
-          },
-          "gpu_memory_gb": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gpu Memory Gb"
-          }
-        },
-        "type": "object",
-        "required": [
-          "kind",
-          "memory_gb",
-          "gpus",
-          "gpu_memory_gb"
-        ],
-        "title": "HardwareOut"
-      },
-      "app__schemas__training__ClaimOut": {
-        "properties": {
-          "lease": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lease"
-          },
-          "expires_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expires At"
-          },
-          "job": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Job"
-          },
-          "task": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/app__schemas__training__TaskOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "labels": {
-            "items": {
-              "$ref": "#/components/schemas/LabelOut"
-            },
-            "type": "array",
-            "title": "Labels"
-          },
-          "params": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Params"
-          },
-          "train_rows": {
-            "type": "integer",
-            "title": "Train Rows",
-            "default": 0
-          },
-          "held_out_rows": {
-            "type": "integer",
-            "title": "Held Out Rows",
-            "default": 0
-          },
-          "dataset_version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dataset Version"
-          }
-        },
-        "type": "object",
-        "title": "ClaimOut",
-        "description": "A job for a trainer. Without work, `lease` is null."
-      },
-      "app__schemas__training__ProgressOut": {
-        "properties": {
-          "stop": {
-            "type": "boolean",
-            "title": "Stop"
-          }
-        },
-        "type": "object",
-        "required": [
-          "stop"
-        ],
-        "title": "ProgressOut"
-      },
-      "app__schemas__training__TaskOut": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "type": {
-            "type": "string",
-            "title": "Type"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "config": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Config"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "type",
-          "name",
-          "config"
-        ],
-        "title": "TaskOut"
       }
     }
   }

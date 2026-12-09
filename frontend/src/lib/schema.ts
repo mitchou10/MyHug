@@ -3288,16 +3288,6 @@ export interface components {
             /** @description How long it took and on what: what you say, not checked */
             inference?: components["schemas"]["InferenceIn"] | null;
         };
-        /** FailIn */
-        FailIn: {
-            /**
-             * Lease
-             * Format: uuid
-             */
-            lease: string;
-            /** Reason */
-            reason: string;
-        };
         /** FailedItemOut */
         FailedItemOut: {
             /** Split */
@@ -3588,6 +3578,58 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HardwareIn
+         * @description What the predictions were made on. For predictions a person sent: what they say, the platform cannot check.
+         */
+        HardwareIn: {
+            /**
+             * Device
+             * @enum {string}
+             */
+            device: "cpu" | "gpu" | "tpu" | "other";
+            /**
+             * Cpu
+             * @description The model of the processor
+             */
+            cpu?: string | null;
+            /** Cpu Cores */
+            cpu_cores?: number | null;
+            /** Ram Gb */
+            ram_gb?: number | null;
+            /** Gpus */
+            gpus?: components["schemas"]["GpuIn"][];
+            /** Os */
+            os?: string | null;
+            /**
+             * Runtime
+             * @description What ran the model: `onnxruntime 1.20, python 3.13`
+             */
+            runtime?: string | null;
+        };
+        /**
+         * HardwareOut
+         * @description What the predictions were made on (plain values: what was checked going in is not checked again).
+         */
+        HardwareOut: {
+            /**
+             * Device
+             * @enum {string}
+             */
+            device: "cpu" | "gpu" | "tpu" | "other";
+            /** Cpu */
+            cpu: string | null;
+            /** Cpu Cores */
+            cpu_cores: number | null;
+            /** Ram Gb */
+            ram_gb: number | null;
+            /** Gpus */
+            gpus: components["schemas"]["GpuOut"][];
+            /** Os */
+            os: string | null;
+            /** Runtime */
+            runtime: string | null;
+        };
         /** HealthOut */
         HealthOut: {
             /** Status */
@@ -3609,7 +3651,7 @@ export interface components {
             modalities: string[];
             /** Languages */
             languages: string[];
-            hardware: components["schemas"]["app__schemas__trainer__HardwareOut"];
+            hardware: components["schemas"]["TrainerHardwareOut"];
             /** Max Jobs */
             max_jobs: number;
             /** Max Rows */
@@ -3691,7 +3733,7 @@ export interface components {
              * @description The time the model took to make all the predictions
              */
             seconds?: number | null;
-            hardware?: components["schemas"]["app__schemas__evaluation__HardwareIn"] | null;
+            hardware?: components["schemas"]["HardwareIn"] | null;
         };
         /** InferenceOut */
         InferenceOut: {
@@ -3699,7 +3741,7 @@ export interface components {
             seconds: number | null;
             /** Ms Per Item */
             ms_per_item: number | null;
-            hardware: components["schemas"]["app__schemas__evaluation__HardwareOut"] | null;
+            hardware: components["schemas"]["HardwareOut"] | null;
             /**
              * Origin
              * @enum {string}
@@ -4706,30 +4748,29 @@ export interface components {
              */
             backend_version: string;
         };
-        /**
-         * ProgressIn
-         * @description How it goes, as the trainer says it: it is shown as declared by the trainer.
-         */
-        ProgressIn: {
+        /** ProgressOut */
+        ProgressOut: {
             /**
-             * Lease
-             * Format: uuid
+             * Total
+             * @description Rows in the latest version of the dataset
              */
-            lease: string;
+            total: number;
             /**
-             * Step
-             * @description `epoch 2/5`, `rows seen: 1200`
+             * Mine
+             * @description Answers of the person who asks
              */
-            step?: string | null;
+            mine: number;
+            /** Mine Submitted */
+            mine_submitted: number;
             /**
-             * Metrics
-             * @description `loss`, a validation score…
+             * Answered Rows
+             * @description Rows that have at least one answer, from anybody
              */
-            metrics?: {
-                [key: string]: number;
-            };
-            /** Log */
-            log?: string[];
+            answered_rows: number;
+            /** Annotators */
+            annotators: number;
+            /** By Label */
+            by_label: components["schemas"]["LabelCountOut"][];
         };
         /** ProposalIn */
         ProposalIn: {
@@ -5426,6 +5467,42 @@ export interface components {
             /** Default Shown */
             default_shown: string[];
         };
+        /** TaskOut */
+        TaskOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Dataset
+             * @description `owner/name` of the dataset
+             */
+            dataset: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Status */
+            status: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Labels */
+            labels: components["schemas"]["LabelOut"][];
+            /** Created By Username */
+            created_by_username: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Can Annotate */
+            can_annotate: boolean;
+        };
         /** TaskPatch */
         TaskPatch: {
             /** Name */
@@ -5468,6 +5545,45 @@ export interface components {
             reason: string | null;
         };
         /**
+         * TrainerHardwareIn
+         * @description What a trainer runs on, as it says: the platform cannot check it.
+         */
+        TrainerHardwareIn: {
+            /**
+             * Kind
+             * @default cpu
+             * @enum {string}
+             */
+            kind: "cpu" | "gpu";
+            /**
+             * Memory Gb
+             * @description Memory of the machine
+             */
+            memory_gb?: number | null;
+            /**
+             * Gpus
+             * @description How many cards
+             * @default 0
+             */
+            gpus: number;
+            /**
+             * Gpu Memory Gb
+             * @description Memory of each card
+             */
+            gpu_memory_gb?: number | null;
+        };
+        /** TrainerHardwareOut */
+        TrainerHardwareOut: {
+            /** Kind */
+            kind: string;
+            /** Memory Gb */
+            memory_gb: number | null;
+            /** Gpus */
+            gpus: number;
+            /** Gpu Memory Gb */
+            gpu_memory_gb: number | null;
+        };
+        /**
          * TrainerIn
          * @description What a trainer says of itself when it registers.
          */
@@ -5494,7 +5610,7 @@ export interface components {
             modalities?: ("text" | "image" | "audio" | "video" | "tabular" | "timeseries")[];
             /** Languages */
             languages?: string[];
-            hardware?: components["schemas"]["app__schemas__trainer__HardwareIn"];
+            hardware?: components["schemas"]["TrainerHardwareIn"];
             /**
              * Max Jobs
              * @description The most jobs it takes at once
@@ -5534,7 +5650,7 @@ export interface components {
             modalities: string[];
             /** Languages */
             languages: string[];
-            hardware: components["schemas"]["app__schemas__trainer__HardwareOut"];
+            hardware: components["schemas"]["TrainerHardwareOut"];
             /** Max Jobs */
             max_jobs: number;
             /** Max Rows */
@@ -5557,6 +5673,47 @@ export interface components {
              * Format: date-time
              */
             last_seen_at: string;
+        };
+        /**
+         * TrainingClaimOut
+         * @description A job for a trainer. Without work, `lease` is null.
+         */
+        TrainingClaimOut: {
+            /** Lease */
+            lease?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Job */
+            job?: string | null;
+            task?: components["schemas"]["TrainingTaskOut"] | null;
+            /** Labels */
+            labels?: components["schemas"]["LabelOut"][];
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Train Rows
+             * @default 0
+             */
+            train_rows: number;
+            /**
+             * Held Out Rows
+             * @default 0
+             */
+            held_out_rows: number;
+            /** Dataset Version */
+            dataset_version?: number | null;
+        };
+        /** TrainingFailIn */
+        TrainingFailIn: {
+            /**
+             * Lease
+             * Format: uuid
+             */
+            lease: string;
+            /** Reason */
+            reason: string;
         };
         /** TrainingIn */
         TrainingIn: {
@@ -5634,6 +5791,52 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * TrainingProgressIn
+         * @description How it goes, as the trainer says it: it is shown as declared by the trainer.
+         */
+        TrainingProgressIn: {
+            /**
+             * Lease
+             * Format: uuid
+             */
+            lease: string;
+            /**
+             * Step
+             * @description `epoch 2/5`, `rows seen: 1200`
+             */
+            step?: string | null;
+            /**
+             * Metrics
+             * @description `loss`, a validation score…
+             */
+            metrics?: {
+                [key: string]: number;
+            };
+            /** Log */
+            log?: string[];
+        };
+        /** TrainingProgressOut */
+        TrainingProgressOut: {
+            /** Stop */
+            stop: boolean;
+        };
+        /** TrainingTaskOut */
+        TrainingTaskOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Type */
+            type: string;
+            /** Name */
+            name: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
         };
         /** UnreadCountOut */
         UnreadCountOut: {
@@ -5826,30 +6029,6 @@ export interface components {
             /** Message */
             message: string;
         };
-        /** ProgressOut */
-        app__schemas__annotation__ProgressOut: {
-            /**
-             * Total
-             * @description Rows in the latest version of the dataset
-             */
-            total: number;
-            /**
-             * Mine
-             * @description Answers of the person who asks
-             */
-            mine: number;
-            /** Mine Submitted */
-            mine_submitted: number;
-            /**
-             * Answered Rows
-             * @description Rows that have at least one answer, from anybody
-             */
-            answered_rows: number;
-            /** Annotators */
-            annotators: number;
-            /** By Label */
-            by_label: components["schemas"]["LabelCountOut"][];
-        };
         /** RowsOut */
         app__schemas__annotation__RowsOut: {
             /** Split */
@@ -5871,42 +6050,6 @@ export interface components {
              */
             left?: number | null;
         };
-        /** TaskOut */
-        app__schemas__annotation__TaskOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Dataset
-             * @description `owner/name` of the dataset
-             */
-            dataset: string;
-            /** Name */
-            name: string;
-            /** Type */
-            type: string;
-            /** Status */
-            status: string;
-            /** Config */
-            config: {
-                [key: string]: unknown;
-            };
-            /** Labels */
-            labels: components["schemas"]["LabelOut"][];
-            /** Created By Username */
-            created_by_username: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Can Edit */
-            can_edit: boolean;
-            /** Can Annotate */
-            can_annotate: boolean;
-        };
         /**
          * RowsOut
          * @description A page of the rows of a split, in the order of the columns.
@@ -5926,58 +6069,6 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
-        };
-        /**
-         * HardwareIn
-         * @description What the predictions were made on. For predictions a person sent: what they say, the platform cannot check.
-         */
-        app__schemas__evaluation__HardwareIn: {
-            /**
-             * Device
-             * @enum {string}
-             */
-            device: "cpu" | "gpu" | "tpu" | "other";
-            /**
-             * Cpu
-             * @description The model of the processor
-             */
-            cpu?: string | null;
-            /** Cpu Cores */
-            cpu_cores?: number | null;
-            /** Ram Gb */
-            ram_gb?: number | null;
-            /** Gpus */
-            gpus?: components["schemas"]["GpuIn"][];
-            /** Os */
-            os?: string | null;
-            /**
-             * Runtime
-             * @description What ran the model: `onnxruntime 1.20, python 3.13`
-             */
-            runtime?: string | null;
-        };
-        /**
-         * HardwareOut
-         * @description What the predictions were made on (plain values: what was checked going in is not checked again).
-         */
-        app__schemas__evaluation__HardwareOut: {
-            /**
-             * Device
-             * @enum {string}
-             */
-            device: "cpu" | "gpu" | "tpu" | "other";
-            /** Cpu */
-            cpu: string | null;
-            /** Cpu Cores */
-            cpu_cores: number | null;
-            /** Ram Gb */
-            ram_gb: number | null;
-            /** Gpus */
-            gpus: components["schemas"]["GpuOut"][];
-            /** Os */
-            os: string | null;
-            /** Runtime */
-            runtime: string | null;
         };
         /** PartsRequest */
         app__schemas__evaluation__PartsRequest: {
@@ -6022,97 +6113,6 @@ export interface components {
              * @description Why this row could not be done
              */
             message: string;
-        };
-        /**
-         * HardwareIn
-         * @description What a trainer runs on, as it says: the platform cannot check it.
-         */
-        app__schemas__trainer__HardwareIn: {
-            /**
-             * Kind
-             * @default cpu
-             * @enum {string}
-             */
-            kind: "cpu" | "gpu";
-            /**
-             * Memory Gb
-             * @description Memory of the machine
-             */
-            memory_gb?: number | null;
-            /**
-             * Gpus
-             * @description How many cards
-             * @default 0
-             */
-            gpus: number;
-            /**
-             * Gpu Memory Gb
-             * @description Memory of each card
-             */
-            gpu_memory_gb?: number | null;
-        };
-        /** HardwareOut */
-        app__schemas__trainer__HardwareOut: {
-            /** Kind */
-            kind: string;
-            /** Memory Gb */
-            memory_gb: number | null;
-            /** Gpus */
-            gpus: number;
-            /** Gpu Memory Gb */
-            gpu_memory_gb: number | null;
-        };
-        /**
-         * ClaimOut
-         * @description A job for a trainer. Without work, `lease` is null.
-         */
-        app__schemas__training__ClaimOut: {
-            /** Lease */
-            lease?: string | null;
-            /** Expires At */
-            expires_at?: string | null;
-            /** Job */
-            job?: string | null;
-            task?: components["schemas"]["app__schemas__training__TaskOut"] | null;
-            /** Labels */
-            labels?: components["schemas"]["LabelOut"][];
-            /** Params */
-            params?: {
-                [key: string]: unknown;
-            };
-            /**
-             * Train Rows
-             * @default 0
-             */
-            train_rows: number;
-            /**
-             * Held Out Rows
-             * @default 0
-             */
-            held_out_rows: number;
-            /** Dataset Version */
-            dataset_version?: number | null;
-        };
-        /** ProgressOut */
-        app__schemas__training__ProgressOut: {
-            /** Stop */
-            stop: boolean;
-        };
-        /** TaskOut */
-        app__schemas__training__TaskOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Type */
-            type: string;
-            /** Name */
-            name: string;
-            /** Config */
-            config: {
-                [key: string]: unknown;
-            };
         };
     };
     responses: never;
@@ -8525,7 +8525,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__schemas__annotation__TaskOut"][];
+                    "application/json": components["schemas"]["TaskOut"][];
                 };
             };
             /** @description Validation Error */
@@ -8561,7 +8561,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__schemas__annotation__TaskOut"];
+                    "application/json": components["schemas"]["TaskOut"];
                 };
             };
             /** @description Validation Error */
@@ -8592,7 +8592,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__schemas__annotation__TaskOut"];
+                    "application/json": components["schemas"]["TaskOut"];
                 };
             };
             /** @description Validation Error */
@@ -8656,7 +8656,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__schemas__annotation__TaskOut"];
+                    "application/json": components["schemas"]["TaskOut"];
                 };
             };
             /** @description Validation Error */
@@ -8900,7 +8900,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__schemas__annotation__ProgressOut"];
+                    "application/json": components["schemas"]["ProgressOut"];
                 };
             };
             /** @description Validation Error */
@@ -10100,7 +10100,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__schemas__training__ClaimOut"];
+                    "application/json": components["schemas"]["TrainingClaimOut"];
                 };
             };
             /** @description Validation Error */
@@ -10127,7 +10127,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProgressIn"];
+                "application/json": components["schemas"]["TrainingProgressIn"];
             };
         };
         responses: {
@@ -10137,7 +10137,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__schemas__training__ProgressOut"];
+                    "application/json": components["schemas"]["TrainingProgressOut"];
                 };
             };
             /** @description Validation Error */
@@ -10164,7 +10164,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FailIn"];
+                "application/json": components["schemas"]["TrainingFailIn"];
             };
         };
         responses: {
