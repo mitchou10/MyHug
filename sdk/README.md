@@ -301,19 +301,21 @@ calls `train`, sends the model and the predictions, and leaves on a signal.
 ```python
 from myhug import Param, Trainer, serve_trainer
 
+
 class Mood(Trainer):
-    name = "ada/mood"                       # `owner/name`: the owner is the person who runs it
-    task_types = ("classification",)        # also: row_label, regression, ner, qa
+    name = "ada/mood"  # `owner/name`: the owner is the person who runs it
+    task_types = ("classification",)  # also: row_label, regression, ner, qa
     params = (Param("epochs", "integer", default=5, min=1, max=100),)
 
     def train(self, job):
-        model = fit(job.train, epochs=job.params["epochs"])   # each row has .text and .label (.value for a regression)
-        job.report(step="fitted", loss=0.12)                  # says how far it is; raises Stopped if a person stopped it
-        model.save("out/")                                    # where the model goes: a file or a folder
+        model = fit(job.train, epochs=job.params["epochs"])  # each row has .text and .label (.value for a regression)
+        job.report(step="fitted", loss=0.12)  # says how far it is; raises Stopped if a person stopped it
+        model.save("out/")  # where the model goes: a file or a folder
         job.predict_validation(lambda rows: [job.task.label(model.predict(r.text)) for r in rows])
         return "out"
 
-serve_trainer(Mood())     # `await aserve_trainer(Mood())` with asyncio
+
+serve_trainer(Mood())  # `await aserve_trainer(Mood())` with asyncio
 ```
 
 - `job.train` gives the rows to learn from (each with its `answer`) and `job.validation` the rows held out, **with no
