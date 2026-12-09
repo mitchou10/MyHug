@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useDataset } from '@/features/datasets/api/datasets'
+import { useGiveTask, useModelStats, usePreannotators } from './api/preannotations'
 import { type ApiTrainer, type ApiTraining, type Holdout, useAllowExternalTrainers, usePlan, useStartTraining, useStopTraining, useTrainers, useTrainings } from './api/trainings'
 import type { ApiTask } from './api/types'
 import { initial, ParamField, paramsOf, type Value } from './PreannotatorPicker'
@@ -94,7 +95,58 @@ function JobCard({ task, job }: { task: ApiTask; job: ApiTraining }) {
           {job.evaluation && <span className="text-muted-foreground">{t('datasets.annotation.train.job.scoredBy')}</span>}
         </div>
       )}
+      {job.status === 'done' && job.version !== null && task.canEdit && <UseModel task={task} job={job} />}
       <ErrorNotice error={stop.error} className="text-xs text-destructive" />
+    </div>
+  )
+}
+
+/**
+ * What a version that was trained can do for the rows nobody answered: the program that trained it serves it as a
+ * preannotator under the same name. A person decides what is proposed; nothing counts before. What people decided of
+ * its proposals is told next to its score on the rows held out.
+ */
+function UseModel({ task, job }: { task: ApiTask; job: ApiTraining }) {
+  const { t } = useTranslation()
+  const serving = usePreannotators(task.dataset, task.type)
+  const give = useGiveTask(task.id)
+  const stats = useModelStats(task.id)
+  const [owner, name] = job.trainer.split('/')
+  const server = serving.data?.find((p) => p.owner === owner && p.name === name)
+  const decided = stats.data?.models.find((m) => m.model === job.model && m.version === String(job.version))
+  return (
+    <div className="space-y-1 border-t pt-2 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" disabled={!server?.online || give.isPending || give.isSuccess}
+          onClick={() => give.mutate({ preannotator: job.trainer, params: {}, selection: { mode: 'unannotated' }, trained: { model: job.model, version: job.version as number } })}>
+          <Play />{t('datasets.annotation.train.use.button')}
+        </Button>
+        {!server?.online && <span className="text-muted-foreground">{t(server ? 'datasets.annotation.train.use.offline' : 'datasets.annotation.train.use.notServed', { name: job.trainer })}</span>}
+        {give.isSuccess && <span className="text-muted-foreground">{t('datasets.annotation.train.use.started')}</span>}
+      </div>
+      {decided && (
+        <p className="text-muted-foreground" data-testid="decided">
+          {t('datasets.annotation.train.use.decided', { n: decided.decided, kept: Math.round(decided.acceptRate * 100), edited: Math.round(decided.editRate * 100), rejected: Math.round(decided.rejectRate * 100) })}
+        </p>
+      )}
+      <ErrorNotice error={give.error} className="text-xs text-destructive" />
+    </div>
+  )
+}
+
+/** Enough rows were answered since the last training that asked for it: the same settings, scored on the same rows. */
+function Retrain({ task, job }: { task: ApiTask; job: ApiTraining }) {
+  const { t } = useTranslation()
+  const start = useStartTraining(task.id)
+  return (
+    <div className="space-y-1 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm" data-testid="retrain">
+      <p className="font-medium">{t('datasets.annotation.train.retrain.title', { n: job.newAnswers })}</p>
+      <p className="text-xs text-muted-foreground">{t('datasets.annotation.train.retrain.hint', { trainer: job.trainer })}</p>
+      <Button size="sm" disabled={start.isPending}
+        onClick={() => start.mutate({ trainer: job.trainer, params: job.params, holdout: { sameAs: job.id }, model: job.model.split('/')[1], retrainAfter: job.retrainAfter ?? undefined })}>
+        <Play />{t('datasets.annotation.train.retrain.button')}
+      </Button>
+      <ErrorNotice error={start.error} className="text-xs text-destructive" />
     </div>
   )
 }
@@ -115,6 +167,7 @@ function Launch({ task }: { task: ApiTask }) {
   const [percent, setPercent] = useState('20')
   const [seed, setSeed] = useState('0')
   const [model, setModel] = useState('')
+  const [retrain, setRetrain] = useState('')
 
   const allow = useAllowExternalTrainers(task.dataset)
   const allowed = dataset.data?.allowExternalTrainers ?? false
@@ -130,7 +183,7 @@ function Launch({ task }: { task: ApiTask }) {
 
   const launch = () => {
     if (!picked || !ready) return
-    start.mutate({ trainer: address(picked), params: paramsOf(picked.params, values), holdout, model: model.trim() || undefined })
+    start.mutate({ trainer: address(picked), params: paramsOf(picked.params, values), holdout, model: model.trim() || undefined, retrainAfter: Number(retrain) > 0 ? Number(retrain) : undefined })
   }
 
   return (
@@ -232,6 +285,9 @@ function Launch({ task }: { task: ApiTask }) {
             <label className="space-y-1 text-xs">{t('datasets.annotation.train.model.label')}
               <Input className="h-9 w-56" value={model} onChange={(e) => setModel(e.target.value)} placeholder={t('datasets.annotation.train.model.placeholder')} maxLength={100} pattern="[a-z0-9][a-z0-9._-]*" />
             </label>
+            <label className="space-y-1 text-xs">{t('datasets.annotation.train.retrain.after')}
+              <Input className="h-9 w-32" type="number" min={1} value={retrain} onChange={(e) => setRetrain(e.target.value)} />
+            </label>
             <Button type="submit" disabled={!ready}><Play />{t('datasets.annotation.train.launch')}</Button>
           </div>
           <p className="text-xs text-muted-foreground">{t('datasets.annotation.train.model.hint')}</p>
@@ -250,6 +306,9 @@ function Launch({ task }: { task: ApiTask }) {
 export function TrainingDialog({ task, open, onOpenChange }: { task: ApiTask; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation()
   const jobs = useTrainings(task.id, open)
+  // The latest training that asked for it, if nothing newer is going on and enough was answered since.
+  const latest = jobs.data?.[0]
+  const due = latest?.status === 'done' && latest.retrainAfter !== null && (latest.newAnswers ?? 0) >= latest.retrainAfter ? latest : null
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
@@ -258,6 +317,7 @@ export function TrainingDialog({ task, open, onOpenChange }: { task: ApiTask; op
           <DialogDescription>{t('datasets.annotation.train.hint')}</DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] space-y-5 overflow-y-auto pr-1">
+          {task.canEdit && due && <Retrain task={task} job={due} />}
           {task.canEdit && <Launch task={task} />}
           <section className="space-y-2">
             <ErrorNotice error={jobs.error} className="text-sm text-destructive" />

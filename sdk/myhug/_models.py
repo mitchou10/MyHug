@@ -1286,6 +1286,13 @@ class HoldoutIn(BaseModel):
             title="Seed",
         ),
     ] = 0
+    same_as: Annotated[
+        UUID | None,
+        Field(
+            description="Hold out the rows that this earlier training of the task held out, so that the two versions are scored on the same rows (refused if the dataset changed since)",
+            title="Same As",
+        ),
+    ] = None
 
 
 class ImageOut(BaseModel):
@@ -2888,6 +2895,22 @@ class TrackOut(BaseModel):
     reason: Annotated[str | None, Field(title="Reason")]
 
 
+class TrainedVersionIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    model: Annotated[
+        str,
+        Field(
+            description="`owner/name` of a model I can read",
+            max_length=255,
+            pattern="^[^/]+/[^/]+$",
+            title="Model",
+        ),
+    ]
+    version: Annotated[int, Field(ge=1, title="Version")]
+
+
 class Kind6(StrEnum):
     cpu = "cpu"
     gpu = "gpu"
@@ -3042,6 +3065,18 @@ class Model1(RootModel[str]):
     ]
 
 
+class RetrainAfter(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="Propose a new training once this many rows were answered since",
+            ge=1,
+            le=10000000,
+            title="Retrain After",
+        ),
+    ]
+
+
 class TrainingIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3070,6 +3105,13 @@ class TrainingIn(BaseModel):
             title="Model",
         ),
     ] = None
+    retrain_after: Annotated[
+        RetrainAfter | None,
+        Field(
+            description="Propose a new training once this many rows were answered since",
+            title="Retrain After",
+        ),
+    ] = None
 
 
 class TrainingOut(BaseModel):
@@ -3095,6 +3137,20 @@ class TrainingOut(BaseModel):
     evaluation: Annotated[UUID | None, Field(title="Evaluation")]
     declared: Annotated[dict[str, Any], Field(title="Declared")]
     trainer_online: Annotated[bool | None, Field(title="Trainer Online")]
+    retrain_after: Annotated[
+        int | None,
+        Field(
+            description="Set when it was launched: a new training is proposed after so many new answers",
+            title="Retrain After",
+        ),
+    ] = None
+    new_answers: Annotated[
+        int | None,
+        Field(
+            description="With `retrain_after`, on a job that is done: the rows answered since it was counted",
+            title="New Answers",
+        ),
+    ] = None
     started_by: Annotated[str, Field(title="Started By")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
     started_at: Annotated[AwareDatetime | None, Field(title="Started At")]
@@ -3917,6 +3973,12 @@ class RunIn(BaseModel):
     ] = None
     selection: Annotated[
         SelectionIn | None, Field(description="With a preannotator: which rows it does")
+    ] = None
+    trained: Annotated[
+        TrainedVersionIn | None,
+        Field(
+            description="With a preannotator: the version of a model it works with (the one it made when it trained). The run is then told by that model and that version in the statistics, and the preannotator is given them in its parameters (`_model`: `{name, version}`)"
+        ),
     ] = None
 
 

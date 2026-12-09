@@ -63,6 +63,8 @@ class Outcome:
     version: int | None = None
     evaluation: uuid.UUID | None = None
     trainer_online: bool | None = None
+    # With `retrain_after`: how many rows were answered since the rows it learnt from and held out were counted.
+    new_answers: int | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,8 @@ class Holdout:
     split: str | None = None
     fraction: float | None = None
     seed: int = 0
+    # The rows that an earlier training of the task held out, so that two versions are scored on the same rows.
+    same_as: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -100,6 +104,7 @@ class Plan:
             "labels": self.labels,
             "too_few": self.too_few,
             "fingerprint": self.fingerprint,
+            "held_rows": held_rows_of(self.held),
         }
 
 
@@ -140,7 +145,22 @@ def one_answer_per_row(answers: list[Annotation]) -> dict[tuple[str, int], Annot
     return first
 
 
-def _held_out(rows: list[tuple[str, int]], holdout: Holdout, splits: set[str]) -> tuple[set[tuple[str, int]], dict]:
+def held_rows_of(held: list[tuple[str, int]]) -> dict[str, list[int]]:
+    """The rows held out, by split: what a later training needs to hold out the same ones."""
+    out: dict[str, list[int]] = {}
+    for split, row in sorted(held):
+        out.setdefault(split, []).append(row)
+    return out
+
+
+def _held_out(
+    rows: list[tuple[str, int]],
+    holdout: Holdout,
+    splits: set[str],
+    same: set[tuple[str, int]] | None = None,
+) -> tuple[set[tuple[str, int]], dict]:
+    if same is not None:
+        return {r for r in rows if r in same}, {"same_as": str(holdout.same_as)}
     split, fraction = holdout.split, holdout.fraction
     if split is None and fraction is None:
         if DEFAULT_HELD_SPLIT in splits:
@@ -167,12 +187,13 @@ def make_plan(
     version: int | None,
     holdout: Holdout,
     max_rows: int | None = None,
+    same: set[tuple[str, int]] | None = None,
 ) -> Plan:
     """Counts what a training would use. `problems` says why it would be refused; an empty list says it can start."""
     one = one_answer_per_row(answers)
     rows = sorted(one)
     try:
-        held, described = _held_out(rows, holdout, splits)
+        held, described = _held_out(rows, holdout, splits, same)
     except InvalidTraining as error:
         return Plan(version, len(rows), 0, problems=[str(error)])
     train = [r for r in rows if r not in held]
@@ -284,7 +305,22 @@ class TrainingService:
         counts = await self._annotations.row_counts(task, dataset)
         answers = await self._trainings.submitted_answers(task.id, latest.number)
         labels = await self._answers.labels(task.id)
-        return make_plan(task, labels, answers, set(counts), latest.number, holdout, max_rows)
+        same: set[tuple[str, int]] | None = None
+        if holdout.same_as is not None:
+            earlier = await self._trainings.get(holdout.same_as)
+            if earlier is None or earlier.task_id != task.id:
+                return Plan(
+                    latest.number, 0, 0, problems=["The training to hold out the same rows as is not of this task"]
+                )
+            if earlier.plan.get("version") != latest.number or "held_rows" not in earlier.plan:
+                return Plan(
+                    latest.number,
+                    0,
+                    0,
+                    problems=["The dataset changed since that training: its rows held out are not these rows any more"],
+                )
+            same = {(split, row) for split, rows in earlier.plan["held_rows"].items() for row in rows}
+        return make_plan(task, labels, answers, set(counts), latest.number, holdout, max_rows, same)
 
     async def plan(self, actor: Actor, task_id: uuid.UUID, holdout: Holdout) -> Plan:
         """What a training of this task would learn from and hold out, and why it would be refused."""
@@ -316,6 +352,7 @@ class TrainingService:
         params: dict[str, Any],
         holdout: Holdout,
         model: str | None = None,
+        retrain_after: int | None = None,
     ) -> TrainingJob:
         """Gives a task to a trainer. Refused when it does not train this kind of task, is not there, or is not for the
         person; when a training is already going on for the task; or when there is not enough to learn from."""
@@ -360,6 +397,7 @@ class TrainingService:
             trainer_version=found.version,
             params=resolved,
             holdout=plan.holdout,
+            retrain_after=retrain_after,
             plan=plan.kept(),
             started_by=actor.user_id,
             started_by_username=actor.username,
@@ -468,7 +506,11 @@ class TrainingService:
             if job.status in OPEN_JOB_STATUSES:
                 trainer = trainers.get(job.trainer_id) if job.trainer_id else None
                 online = trainer is not None and trainer.left_at is None and is_online(trainer)
-            out[job.id] = Outcome(version, evaluation, online)
+            new = None
+            if job.status == DONE and job.retrain_after is not None and job.plan.get("version") is not None:
+                answered = one_answer_per_row(await self._trainings.submitted_answers(job.task_id, job.plan["version"]))
+                new = max(0, len(answered) - job.plan.get("train_rows", 0) - job.plan.get("held_out_rows", 0))
+            out[job.id] = Outcome(version, evaluation, online, new)
         return out
 
     async def of_task(self, actor: Actor, task_id: uuid.UUID) -> list[TrainingJob]:

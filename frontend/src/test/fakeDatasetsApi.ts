@@ -303,7 +303,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         if (!trainer) return fail(404, 'This trainer does not exist')
         if (given.trainer.split('/')[0] !== datasetOf(stored.find((x) => x.wire.id === taskId)!).wire.owner && !datasetOf(stored.find((x) => x.wire.id === taskId)!).wire.allow_external_trainers) return fail(403, 'The rows and the answers of this dataset do not go to a trainer run by somebody else: its owner may allow it in its settings')
         if (api.trainings.some((j) => j.task_id === taskId && (j.status === 'queued' || j.status === 'running'))) return fail(409, 'A training of this task is already going on')
-        const job = api.addTraining(taskId, { trainer: given.trainer, trainer_version: trainer.version, status: 'queued', params: given.params ?? {}, holdout: given.holdout ?? {}, model: given.model ? `ada/${given.model}` : 'ada/reviews-sentiment', started_at: null })
+        const job = api.addTraining(taskId, { trainer: given.trainer, trainer_version: trainer.version, status: 'queued', params: given.params ?? {}, holdout: given.holdout ?? {}, model: given.model ? `ada/${given.model}` : 'ada/reviews-sentiment', started_at: null, retrain_after: given.retrain_after ?? null })
         return new Reply(201, job)
       }
     }
@@ -465,7 +465,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         const data = body()
         const given = data.preannotator as string | undefined
         if (given && given.split('/')[0] !== datasetOf(task).wire.owner && !datasetOf(task).wire.allow_external_preannotators) return fail(403, 'The rows of this dataset do not go to a preannotator run by somebody else: its owner may allow it in its settings')
-        const run = api.addRun(task.wire.id, { model: given ? given.split('/')[1] : data.model, version: given ? (api.preannotators.find((p) => `${p.owner}/${p.name}` === given)?.version ?? '') : (data.version ?? ''), status: given ? 'queued' : 'running' })
+        const run = api.addRun(task.wire.id, { model: data.trained ? data.trained.model : given ? given.split('/')[1] : data.model, version: data.trained ? String(data.trained.version) : given ? (api.preannotators.find((p) => `${p.owner}/${p.name}` === given)?.version ?? '') : (data.version ?? ''), status: given ? 'queued' : 'running' })
         run.expected = data.expected ?? null
         if (given) {
           const total = data.selection?.mode === 'sample' ? data.selection.size : 3

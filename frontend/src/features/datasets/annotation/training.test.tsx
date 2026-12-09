@@ -146,6 +146,72 @@ it('links a job that is done to the version it made and to the evaluation the pl
   expect(within(unscored).getByText(/Not scored/)).toBeInTheDocument()
 })
 
+it('proposes the rest with the version a training made, when its program serves it, and tells what people decided of it', async () => {
+  const user = userEvent.setup()
+  const b = await open()
+  b.datasets.addPreannotator({ owner: 'bob', name: 'tfidf', taskTypes: ['classification'] })
+  b.datasets.addTraining(b.task.wire.id, job({ status: 'done', version: 3, model: 'bob/reviews-sentiment', evaluation: 'e1', trainer_online: null }))
+  b.task.decisions.push(
+    { proposal_id: 'p1', run_id: 'r', annotator: 'bob', confidence: 0.9, outcome: 'accepted', model: 'bob/reviews-sentiment', version: '3', edit_score: null, decision_ms: 900 },
+    { proposal_id: 'p2', run_id: 'r', annotator: 'bob', confidence: 0.8, outcome: 'rejected', model: 'bob/reviews-sentiment', version: '3', edit_score: null, decision_ms: 900 },
+  )
+  const d = await dialog(user)
+  const card = await within(d).findByTestId('training')
+  expect(await within(card).findByTestId('decided')).toHaveTextContent('2 decided, 50 % kept, 0 % corrected, 50 % rejected')
+  const button = within(card).getByRole('button', { name: 'Pre-annotate the rest with this model' })
+  await waitFor(() => expect(button).toBeEnabled())
+  await user.click(button)
+  expect(await within(card).findByText(/nothing counts before somebody decides/)).toBeInTheDocument()
+  // the statistics tell it by the model that was trained and its version
+  expect(b.task.runs[0]).toMatchObject({ model: 'bob/reviews-sentiment', version: '3', preannotator: 'bob/tfidf' })
+})
+
+it('says why a trained version cannot propose when its program is not there or does not serve models', async () => {
+  const user = userEvent.setup()
+  const b = await open()
+  b.datasets.addPreannotator({ owner: 'bob', name: 'tfidf', taskTypes: ['classification'], online: false })
+  b.datasets.addTraining(b.task.wire.id, job({ status: 'done', version: 3, trainer_online: null }))
+  const d = await dialog(user)
+  const card = await within(d).findByTestId('training')
+  expect(await within(card).findByText(/bob\/tfidf is not there/)).toBeInTheDocument()
+  expect(within(card).getByRole('button', { name: 'Pre-annotate the rest with this model' })).toBeDisabled()
+})
+
+it('does not propose to train again before enough rows were answered', async () => {
+  const user = userEvent.setup()
+  const b = await open()
+  b.datasets.addTraining(b.task.wire.id, job({ status: 'done', version: 1, retrain_after: 2, new_answers: 1, trainer_online: null }))
+  const d = await dialog(user)
+  await within(d).findByTestId('training')
+  expect(within(d).queryByTestId('retrain')).not.toBeInTheDocument()
+})
+
+it('asks for a new training from the settings of the last one, scored on its held-out rows', async () => {
+  const user = userEvent.setup()
+  const b = await open()
+  b.datasets.addTrainer({ owner: 'bob', name: 'tfidf' })
+  const old = b.datasets.addTraining(b.task.wire.id, job({ status: 'done', version: 1, model: 'ada/reviews-sentiment', params: { epochs: 8 }, retrain_after: 2, new_answers: 3, trainer_online: null }))
+  const d = await dialog(user)
+  const banner = await within(d).findByTestId('retrain')
+  expect(banner).toHaveTextContent('3 rows were answered since: train again?')
+  await user.click(within(banner).getByRole('button', { name: 'Train again' }))
+  await waitFor(() => expect(b.datasets.trainings).toHaveLength(2))
+  expect(b.datasets.trainings[0]).toMatchObject({ trainer: 'bob/tfidf', params: { epochs: 8 }, holdout: { same_as: old.id }, retrain_after: 2, model: 'ada/reviews-sentiment' })
+})
+
+it('asks when to propose a new training from the form', async () => {
+  const user = userEvent.setup()
+  const b = await open()
+  b.datasets.addTrainer({ owner: 'bob', name: 'tfidf' })
+  const d = await dialog(user)
+  await user.click(await within(d).findByRole('radio', { name: 'bob/tfidf' }))
+  await user.type(within(d).getByLabelText('Propose again after (new answers)'), '25')
+  await within(d).findByText('6 rows to train on, 2 held out to score.')
+  await user.click(within(d).getByRole('button', { name: 'Start training' }))
+  await within(d).findByTestId('training')
+  expect(b.datasets.trainings[0]).toMatchObject({ retrain_after: 25 })
+})
+
 it('tells the time left and draws the curve from what was reported', () => {
   const now = Date.parse('2026-12-09T10:10:00Z')
   const base = { status: 'running', startedAt: '2026-12-09T10:00:00Z', progress: 0.25, history: [] } as unknown as ApiTraining

@@ -12920,6 +12920,19 @@
             "title": "Seed",
             "description": "Draws the fraction: the same seed holds out the same rows",
             "default": 0
+          },
+          "same_as": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same As",
+            "description": "Hold out the rows that this earlier training of the task held out, so that the two versions are scored on the same rows (refused if the dataset changed since)"
           }
         },
         "additionalProperties": false,
@@ -16572,6 +16585,17 @@
               }
             ],
             "description": "With a preannotator: which rows it does"
+          },
+          "trained": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainedVersionIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a preannotator: the version of a model it works with (the one it made when it trained). The run is then told by that model and that version in the statistics, and the preannotator is given them in its parameters (`_model`: `{name, version}`)"
           }
         },
         "additionalProperties": false,
@@ -17868,6 +17892,30 @@
         ],
         "title": "TrackOut"
       },
+      "TrainedVersionIn": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^/]+/[^/]+$",
+            "title": "Model",
+            "description": "`owner/name` of a model I can read"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model",
+          "version"
+        ],
+        "title": "TrainedVersionIn",
+        "description": "A version of a model that the preannotator is asked to use: a model trained on the answers, served by the\nprogram that trained it."
+      },
       "TrainerHardwareIn": {
         "properties": {
           "kind": {
@@ -18314,6 +18362,20 @@
             ],
             "title": "Model",
             "description": "The name of the model that gets the result, in your own namespace: it is made by the first training and a later one adds a version. Empty: the name of the dataset and of the task"
+          },
+          "retrain_after": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrain After",
+            "description": "Propose a new training once this many rows were answered since"
           }
         },
         "additionalProperties": false,
@@ -18472,6 +18534,30 @@
               }
             ],
             "title": "Trainer Online"
+          },
+          "retrain_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrain After",
+            "description": "Set when it was launched: a new training is proposed after so many new answers"
+          },
+          "new_answers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Answers",
+            "description": "With `retrain_after`, on a job that is done: the rows answered since it was counted"
           },
           "started_by": {
             "type": "string",

@@ -929,6 +929,19 @@
         "hint": "A trainer takes the answers given so far and learns from them. Some rows are held out: the platform scores the model on them itself, from what the trainer predicts.",
         "none": "No training yet.",
         "launch": "Start training",
+        "use": {
+          "button": "Pre-annotate the rest with this model",
+          "offline": "{{name}} is not there: start the program that trained it to let it serve the model.",
+          "notServed": "{{name}} does not serve its models: it needs a load function (see the SDK).",
+          "started": "Started: the proposals appear in the annotation space, and nothing counts before somebody decides.",
+          "decided": "What people decided of its proposals: {{n}} decided, {{kept}} % kept, {{edited}} % corrected, {{rejected}} % rejected."
+        },
+        "retrain": {
+          "title": "{{n}} rows were answered since: train again?",
+          "hint": "The same settings as the last training by {{trainer}}, scored on the same held-out rows, so the two versions can be compared.",
+          "button": "Train again",
+          "after": "Propose again after (new answers)"
+        },
         "pick": {
           "title": "Who trains",
           "none": "No trainer for {{type}} is registered yet.",

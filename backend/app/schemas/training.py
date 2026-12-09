@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.config import settings
 from app.schemas.annotation import LabelOut
@@ -25,6 +25,11 @@ class HoldoutIn(BaseModel):
         None, gt=0, le=0.9, allow_inf_nan=False, description="Hold out this fraction of the answered rows"
     )
     seed: int = Field(0, ge=0, le=2**31 - 1, description="Draws the fraction: the same seed holds out the same rows")
+    same_as: uuid.UUID | None = Field(
+        None,
+        description="Hold out the rows that this earlier training of the task held out, so that the two versions are "
+        "scored on the same rows (refused if the dataset changed since)",
+    )
 
     @field_validator("fraction")
     @classmethod
@@ -33,8 +38,14 @@ class HoldoutIn(BaseModel):
             raise ValueError("Hold out a split or a fraction, not both")
         return value
 
+    @model_validator(mode="after")
+    def _same_alone(self) -> "HoldoutIn":
+        if self.same_as is not None and (self.split is not None or self.fraction is not None):
+            raise ValueError("The same rows as an earlier training, or a split, or a fraction")
+        return self
+
     def to_holdout(self) -> Holdout:
-        return Holdout(self.split, self.fraction, self.seed)
+        return Holdout(self.split, self.fraction, self.seed, self.same_as)
 
 
 class PlanOut(BaseModel):
@@ -74,6 +85,9 @@ class TrainingIn(BaseModel):
         description="The name of the model that gets the result, in your own namespace: it is made by the first "
         "training and a later one adds a version. Empty: the name of the dataset and of the task",
     )
+    retrain_after: int | None = Field(
+        None, ge=1, le=10_000_000, description="Propose a new training once this many rows were answered since"
+    )
 
 
 class HistoryPointOut(BaseModel):
@@ -112,6 +126,12 @@ class TrainingOut(BaseModel):
     declared: dict[str, Any]
     # Whether the trainer of a job that waits or goes on is there: false is shown on the job, which is not abandoned.
     trainer_online: bool | None
+    retrain_after: int | None = Field(
+        None, description="Set when it was launched: a new training is proposed after so many new answers"
+    )
+    new_answers: int | None = Field(
+        None, description="With `retrain_after`, on a job that is done: the rows answered since it was counted"
+    )
     started_by: str
     created_at: datetime
     started_at: datetime | None
@@ -141,6 +161,8 @@ class TrainingOut(BaseModel):
             version=outcome.version,
             evaluation=outcome.evaluation,
             trainer_online=outcome.trainer_online,
+            retrain_after=job.retrain_after,
+            new_answers=outcome.new_answers,
             progress=job.progress,
             history=[HistoryPointOut(**point) for point in job.history],
             declared=job.result,

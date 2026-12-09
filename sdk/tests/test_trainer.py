@@ -254,3 +254,77 @@ def test_the_examples_train_and_give_what_the_platform_takes() -> None:
         validation=[{"columns": ["rooms", "surface"], "values": [11, 115]}],
     )
     assert abs(made.predictions[0] - 1120) < 60
+
+
+# ---- the model that was trained proposes answers
+
+
+class Serving(Mood):
+    """A trainer that can load what it made: it serves it."""
+
+    loaded: list[Path]
+
+    def load(self, directory: Path):
+        self.loaded.append(directory)
+        good = set(json.loads((directory / "model.json").read_text()))
+
+        def predict(task, items):
+            return [task.label("pos" if set(i.text.split()) & good else "neg") for i in items]
+
+        return predict
+
+
+async def test_a_trainer_that_loads_its_models_serves_them_for_the_runs_given_to_it(driver, platform, tmp_path) -> None:
+    import threading
+
+    platform.catalog.add("models", "ada/reviews-sentiment", {"model.json": json.dumps(["good"]).encode()})
+    work = platform.annotation.add_task()
+    platform.annotation.give(work, ["so good", "so bad"])
+    platform.annotation.params = {"_model": {"name": "ada/reviews-sentiment", "version": 1}}
+    trainer = Serving()
+    trainer.folder = tmp_path / "out"
+    trainer.folder.mkdir()
+    trainer.loaded = []
+    give(platform, rounds=1)
+    stop = threading.Event() if driver.mode == "sync" else asyncio.Event()
+
+    async def watch() -> None:
+        for _ in range(500):
+            if platform.annotation.results:
+                break
+            await asyncio.sleep(0.01)
+        stop.set()
+
+    watcher = asyncio.create_task(watch())
+    await serve_it(driver, trainer, stop=stop, max_jobs=None)
+    await watcher
+    entry = platform.annotation.registry["ada/mood"]  # the trainer is also registered as a preannotator
+    assert entry["body"]["task_types"] == ["classification"] and entry["left"] is True
+    sent = platform.annotation.results[0]["proposals"]
+    pos, neg = (next(x["id"] for x in work["labels"] if x["name"] == n) for n in ("pos", "neg"))
+    assert [p["payload"]["label_id"] for p in sent] == [pos, neg]
+    assert len(trainer.loaded) == 1 and trainer.loaded[0].name == "1"  # the version, loaded once
+
+
+async def test_a_trainer_that_does_not_load_is_not_a_preannotator(driver, platform, mood) -> None:
+    give(platform, rounds=1)
+    await serve_it(driver, mood)
+    assert "ada/mood" not in platform.annotation.registry
+
+
+def test_a_run_that_does_not_say_which_version_fails_its_items_and_a_version_is_loaded_once(tmp_path) -> None:
+    from myhug import Item, PredictTask, Result
+    from myhug._served import companion
+
+    trainer = Serving()
+    trainer.loaded = []
+    (tmp_path / "model.json").write_text("[]")
+    served = companion(trainer, lambda address, version: tmp_path)
+    task = PredictTask("classification", ["pos", "neg"])
+    items = [Item.sample("so good", 0)]
+    assert (
+        isinstance(failed := served.predict(task, items)[0], Result) and not failed.ok
+    )  # nothing says which model to use
+    task.params["_model"] = {"name": "ada/m", "version": 3}
+    assert all(isinstance(r, Result) and r.ok for r in [*served.predict(task, items), *served.predict(task, items)])
+    assert len(trainer.loaded) == 1

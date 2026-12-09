@@ -185,6 +185,27 @@ Un entraîneur reçoit les réponses des personnes et fait tourner du code que l
   version vient d'un jeu aujourd'hui privé est refusé (409) tant que la requête ne porte pas
   `confirm_private_training: true`; le message nomme le jeu.
 
+## 7. Fermer la boucle (#162)
+
+Un modèle entraîné propose des réponses pour les lignes que personne n'a encore répondues, et ses versions se comparent.
+
+- **Préannoter avec une version.** `POST /api/tasks/{id}/preannotations` accepte, avec `preannotator`, un champ
+  `trained: {model, version}` (un modèle que la personne peut lire, une version qui existe). Le run est alors compté dans
+  les statistiques de #84 sous ce **modèle** et cette **version**, pas sous le nom du programme, et le préannotateur reçoit
+  `_model: {name, version}` dans les paramètres du run. Les lignes sont celles sans réponse (`unannotated`); une personne
+  décide, rien ne compte avant.
+- **Le programme qui a entraîné sert le modèle.** Dans le SDK, un `Trainer` qui écrit `load(directory)` s'inscrit aussi
+  comme préannotateur **sous le même nom**; quand un run lui est donné pour une version, il télécharge ses fichiers, appelle
+  `load` une fois (une version reste chargée) et répond avec la fonction rendue (`predict(task, items)`, comme un
+  préannotateur). Dans la fenêtre d'entraînement, le bouton « Préannoter le reste avec ce modèle » est actif quand ce
+  préannotateur est là, et la ligne dessous donne ce que les personnes ont décidé de ses propositions (gardées, corrigées,
+  rejetées), à côté du lien vers son évaluation sur les lignes écartées.
+- **Réentraîner.** Au lancement, `retrain_after` (nombre de lignes) demande à l'app de proposer un nouvel entraînement une
+  fois autant de lignes répondues depuis: le job `done` porte `new_answers`. Le bouton « Entraîner à nouveau » lance avec
+  les mêmes réglages et `holdout: {same_as: <job>}`: les **mêmes lignes écartées** (gardées dans le plan du job,
+  `held_rows`), de sorte que les deux scores se comparent. Refusé (problème du plan) si le jeu a changé de version depuis,
+  car ces lignes ne seraient plus les mêmes, ou si le job n'est pas de cette tâche.
+
 ## Limites
 
 Ce que l'épique #163 ne fait pas (encore). Chaque point dit ce qui se passe à la place.
@@ -219,6 +240,14 @@ Ce que l'épique #163 ne fait pas (encore). Chaque point dit ce qui se passe à 
   là où il s'était arrêté, contrairement à l'envoi d'une version par le client des modèles.
 - **Le score est calculé après coup.** Le job est `done` dès que la version existe; l'évaluation passe de `pending` à `done`
   quand le worker l'a calculée (ou `failed`, avec la raison).
+
+**La boucle** (#162)
+- **Le SDK asynchrone ne sert un modèle que pour un entraîneur qui écrit `load`**, comme le synchrone; `load` s'exécute
+  dans un fil, pas dans la boucle asyncio. Un seul modèle reste chargé à la fois.
+- **Les lignes écartées gardées sont celles qui ont encore une réponse**: si une réponse a disparu, la ligne n'est plus
+  écartée ni apprise. La vérité est relue au lancement: une correction entre les deux entraînements joue sur les deux scores.
+- **Les propositions ne sont pas notées sur les lignes écartées**: l'évaluation (plateforme) et les décisions des personnes
+  sont deux chiffres côte à côte, pas un seul score.
 
 **La confiance** (#161)
 - **Ce que dit l'entraîneur n'est pas vérifié**: durée, matériel, énergie, métriques de suivi, version. Ils sont affichés

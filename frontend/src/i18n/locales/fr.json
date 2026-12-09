@@ -929,6 +929,19 @@
         "hint": "Un entraîneur prend les réponses données jusqu'ici et apprend d'elles. Des lignes sont tenues de côté: la plateforme note elle-même le modèle dessus, à partir de ce que l'entraîneur prédit.",
         "none": "Aucun entraînement pour l'instant.",
         "launch": "Lancer l'entraînement",
+        "use": {
+          "button": "Préannoter le reste avec ce modèle",
+          "offline": "{{name}} n'est pas là : démarrez le programme qui l'a entraîné pour qu'il serve le modèle.",
+          "notServed": "{{name}} ne sert pas ses modèles : il lui faut une fonction load (voir le SDK).",
+          "started": "Lancé : les propositions arrivent dans l'espace d'annotation, et rien ne compte avant qu'une personne décide.",
+          "decided": "Ce que les personnes ont décidé de ses propositions : {{n}} décidées, {{kept}} % gardées, {{edited}} % corrigées, {{rejected}} % rejetées."
+        },
+        "retrain": {
+          "title": "{{n}} lignes ont été répondues depuis : entraîner à nouveau ?",
+          "hint": "Les mêmes réglages que le dernier entraînement de {{trainer}}, notés sur les mêmes lignes écartées, pour comparer les deux versions.",
+          "button": "Entraîner à nouveau",
+          "after": "Reproposer après (nouvelles réponses)"
+        },
         "pick": {
           "title": "Qui entraîne",
           "none": "Aucun entraîneur de {{type}} n'est encore inscrit.",

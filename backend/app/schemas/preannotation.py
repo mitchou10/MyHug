@@ -25,6 +25,16 @@ class SelectionIn(BaseModel):
     seed: int | None = Field(None, ge=0, le=2**31 - 1)
 
 
+class TrainedVersionIn(BaseModel):
+    """A version of a model that the preannotator is asked to use: a model trained on the answers, served by the
+    program that trained it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model: str = Field(pattern=r"^[^/]+/[^/]+$", max_length=255, description="`owner/name` of a model I can read")
+    version: int = Field(ge=1)
+
+
 class RunIn(BaseModel):
     """Opens a run. Either a model that sends its proposals itself (`model`), or a preannotator that is given the work
     (`preannotator`, with the `selection` of rows and its `params`)."""
@@ -46,14 +56,20 @@ class RunIn(BaseModel):
         "the rows, it takes them by batches and sends its proposals. Then there is no `model`, `version` or `expected`",
     )
     selection: SelectionIn | None = Field(None, description="With a preannotator: which rows it does")
+    trained: TrainedVersionIn | None = Field(
+        None,
+        description="With a preannotator: the version of a model it works with (the one it made when it trained). The "
+        "run is then told by that model and that version in the statistics, and the preannotator is given them in its "
+        "parameters (`_model`: `{name, version}`)",
+    )
 
     @model_validator(mode="after")
     def _one_way(self) -> "RunIn":
         if self.preannotator is None:
             if self.model is None:
                 raise ValueError("A run names its model, or the preannotator that does it")
-            if self.selection is not None:
-                raise ValueError("A selection of rows is for a run given to a preannotator")
+            if self.selection is not None or self.trained is not None:
+                raise ValueError("A selection of rows, or a version to use, is for a run given to a preannotator")
         elif self.model is not None or self.version or self.expected is not None:
             raise ValueError("A run given to a preannotator takes its model and version from it")
         return self

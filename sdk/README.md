@@ -328,6 +328,10 @@ serve_trainer(Mood())  # `await aserve_trainer(Mood())` with asyncio
   sent as declared. `Artifact(path, code={"url": "https://github.com/...", "ref": "..."})` adds a link to the code.
 - A job that raises fails with the reason; a job a person stopped ends cleanly (`job.stopped`, or `Stopped` from `report`);
   a crash leaves nothing stuck: the lease ends and the job goes back to the queue.
+- **Serve what it made**: write `load(self, directory)` (it gets the files of a version, downloaded, and gives
+  `predict(task, items)` as a preannotator writes it). The trainer then also registers as a preannotator **under the same
+  name**: a person can ask it, from the training window, to propose answers for the rows nobody answered with a version it
+  made. The proposals are told by that model and version in the statistics; a person still decides each one.
 - **Trust**: run it with a token of the **Trainer only** scope (made in your tokens page): it registers your trainers,
   takes their jobs and sends their progress and results, and reads nothing else. The rows **and the answers** of a
   dataset go to a trainer that somebody else runs only when the dataset's owner allows it, with a switch of its own
