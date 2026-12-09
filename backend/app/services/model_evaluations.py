@@ -268,7 +268,8 @@ class ModelEvaluationService:
             raise InvalidEvaluation(f"There are over {MAX_DECLARED_METRICS} metrics")
         if wrong := [m for m in metrics if m not in known and not m.startswith(FREE_PREFIX)]:
             raise InvalidEvaluation(
-                f"{wrong[0]} is not a metric of {task}: use {', '.join(known)}, or a free one starting with {FREE_PREFIX}"
+                f"{wrong[0]} is not a metric of {task}: use {', '.join(known)}, "
+                f"or a free one starting with {FREE_PREFIX}"
             )
         chosen = list(dict.fromkeys(shown)) if shown is not None else list(metrics)
         if unknown := [m for m in chosen if m not in metrics]:
