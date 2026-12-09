@@ -31,6 +31,7 @@ from app.routers import (
     preannotations,
     preannotators,
     profile,
+    trainers,
 )
 from app.routers.errors import register_error_handlers
 from app.version import VERSION
@@ -75,6 +76,7 @@ app.include_router(annotations.router)
 app.include_router(column_annotations.router)
 app.include_router(preannotations.router)
 app.include_router(preannotators.router)
+app.include_router(trainers.router)
 app.include_router(dataset_schema.router)
 app.include_router(model_evaluations.router)
 app.include_router(metrics.router)
