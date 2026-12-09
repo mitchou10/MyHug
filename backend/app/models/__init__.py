@@ -45,7 +45,7 @@ from app.models.preannotation import (
     Proposal,
     ProposalDecision,
 )
-from app.models.training import Trainer
+from app.models.training import Trainer, TrainingJob
 from app.models.user_profile import UserProfile
 
 __all__ = [
@@ -95,6 +95,7 @@ __all__ = [
     "InteractiveCall",
     "Preannotator",
     "Trainer",
+    "TrainingJob",
     "Proposal",
     "ProposalDecision",
     "QaPair",

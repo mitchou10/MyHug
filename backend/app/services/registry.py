@@ -83,3 +83,35 @@ def check_param(item: ParamInput, fail: type[Exception]) -> dict[str, Any]:
         "choices": choices,
         "description": item.description.strip(),
     }
+
+
+def resolve_params(
+    schema: list[dict[str, Any]], given: dict[str, Any], fail: type[Exception], who: str = "program"
+) -> dict[str, Any]:
+    """The parameters of a run: what a person gave, checked against what the program accepts, with the defaults
+    of the ones they left out. A parameter it does not know, or a value that does not fit, is refused."""
+    known = {p["name"]: p for p in schema}
+    unknown = [k for k in given if k not in known]
+    if unknown:
+        raise fail(f"This {who} has no parameter {', '.join(sorted(unknown))}")
+    out: dict[str, Any] = {}
+    for name, spec in known.items():
+        value = given.get(name, spec["default"])
+        if value is None:
+            continue
+        kind = spec["type"]
+        ok = (
+            (kind == "string" and isinstance(value, str) and len(value) <= 5000)
+            or (kind == "integer" and is_number(value) and float(value).is_integer())
+            or (kind == "number" and is_number(value))
+            or (kind == "boolean" and isinstance(value, bool))
+            or (kind == "choice" and value in spec["choices"])
+        )
+        if not ok:
+            raise fail(f"The value of {name} is not a {kind}")
+        if kind in ("integer", "number") and (
+            (spec["min"] is not None and value < spec["min"]) or (spec["max"] is not None and value > spec["max"])
+        ):
+            raise fail(f"The value of {name} is outside of its bounds")
+        out[name] = int(value) if kind == "integer" else value
+    return out

@@ -7,7 +7,14 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    RootModel,
+    StringConstraints,
+)
 
 
 class Scope(StrEnum):
@@ -986,6 +993,14 @@ class Format2(StrEnum):
     parquet = "parquet"
 
 
+class FailIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    lease: Annotated[UUID, Field(title="Lease")]
+    reason: Annotated[str, Field(max_length=500, title="Reason")]
+
+
 class FailedItemOut(BaseModel):
     split: Annotated[str, Field(title="Split")]
     row_index: Annotated[int, Field(title="Row Index")]
@@ -1140,6 +1155,54 @@ class GpuOut(BaseModel):
 
 class HealthOut(BaseModel):
     status: Annotated[str, Field(title="Status")]
+
+
+class Split(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="Hold out the answered rows of this split",
+            max_length=50,
+            title="Split",
+        ),
+    ]
+
+
+class Fraction(RootModel[float]):
+    root: Annotated[
+        float,
+        Field(
+            description="Hold out this fraction of the answered rows",
+            gt=0.0,
+            le=0.9,
+            title="Fraction",
+        ),
+    ]
+
+
+class HoldoutIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    split: Annotated[
+        Split | None,
+        Field(description="Hold out the answered rows of this split", title="Split"),
+    ] = None
+    fraction: Annotated[
+        Fraction | None,
+        Field(
+            description="Hold out this fraction of the answered rows", title="Fraction"
+        ),
+    ] = None
+    seed: Annotated[
+        int | None,
+        Field(
+            description="Draws the fraction: the same seed holds out the same rows",
+            ge=0,
+            le=2147483647,
+            title="Seed",
+        ),
+    ] = 0
 
 
 class ImageOut(BaseModel):
@@ -1808,6 +1871,16 @@ class PartsIn(BaseModel):
     ]
 
 
+class PlanOut(BaseModel):
+    version: Annotated[int | None, Field(title="Version")]
+    train_rows: Annotated[int, Field(title="Train Rows")]
+    held_out_rows: Annotated[int, Field(title="Held Out Rows")]
+    labels: Annotated[dict[str, int], Field(title="Labels")]
+    too_few: Annotated[list[str], Field(title="Too Few")]
+    holdout: Annotated[dict[str, Any], Field(title="Holdout")]
+    problems: Annotated[list[str], Field(title="Problems")]
+
+
 class Language3(RootModel[str]):
     root: Annotated[str, Field(max_length=20)]
 
@@ -1898,24 +1971,34 @@ class ProfileOut(BaseModel):
     backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.45.0"
 
 
-class ProgressOut(BaseModel):
-    total: Annotated[
-        int,
-        Field(description="Rows in the latest version of the dataset", title="Total"),
-    ]
-    mine: Annotated[
-        int, Field(description="Answers of the person who asks", title="Mine")
-    ]
-    mine_submitted: Annotated[int, Field(title="Mine Submitted")]
-    answered_rows: Annotated[
-        int,
+class Step(RootModel[str]):
+    root: Annotated[
+        str,
         Field(
-            description="Rows that have at least one answer, from anybody",
-            title="Answered Rows",
+            description="`epoch 2/5`, `rows seen: 1200`", max_length=200, title="Step"
         ),
     ]
-    annotators: Annotated[int, Field(title="Annotators")]
-    by_label: Annotated[list[LabelCountOut], Field(title="By Label")]
+
+
+class LogItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=500)]
+
+
+class ProgressIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    lease: Annotated[UUID, Field(title="Lease")]
+    step: Annotated[
+        Step | None, Field(description="`epoch 2/5`, `rows seen: 1200`", title="Step")
+    ] = None
+    metrics: Annotated[
+        dict[Annotated[str, StringConstraints(max_length=100)], float] | None,
+        Field(
+            description="`loss`, a validation score…", max_length=50, title="Metrics"
+        ),
+    ] = None
+    log: Annotated[list[LogItem] | None, Field(max_length=200, title="Log")] = None
 
 
 class Confidence(RootModel[float]):
@@ -2625,22 +2708,6 @@ class TaskMetricsOut(BaseModel):
     default_shown: Annotated[list[str], Field(title="Default Shown")]
 
 
-class TaskOut(BaseModel):
-    id: Annotated[UUID, Field(title="Id")]
-    dataset: Annotated[
-        str, Field(description="`owner/name` of the dataset", title="Dataset")
-    ]
-    name: Annotated[str, Field(title="Name")]
-    type: Annotated[str, Field(title="Type")]
-    status: Annotated[str, Field(title="Status")]
-    config: Annotated[dict[str, Any], Field(title="Config")]
-    labels: Annotated[list[LabelOut], Field(title="Labels")]
-    created_by_username: Annotated[str, Field(title="Created By Username")]
-    created_at: Annotated[AwareDatetime, Field(title="Created At")]
-    can_edit: Annotated[bool, Field(title="Can Edit")]
-    can_annotate: Annotated[bool, Field(title="Can Annotate")]
-
-
 class Status4(StrEnum):
     open = "open"
     closed = "closed"
@@ -2712,6 +2779,51 @@ class MaxRows(RootModel[int]):
             title="Max Rows",
         ),
     ]
+
+
+class TrainingIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    trainer: Annotated[
+        str,
+        Field(
+            description="`owner/name`",
+            max_length=300,
+            pattern="^[^/]+/[^/]+$",
+            title="Trainer",
+        ),
+    ]
+    params: Annotated[
+        dict[str, Any] | None,
+        Field(
+            description="The hyperparameters, checked against its schema",
+            title="Params",
+        ),
+    ] = None
+    holdout: HoldoutIn | None = None
+
+
+class TrainingOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    task_id: Annotated[UUID, Field(title="Task Id")]
+    status: Annotated[str, Field(title="Status")]
+    trainer: Annotated[str, Field(title="Trainer")]
+    trainer_version: Annotated[str, Field(title="Trainer Version")]
+    params: Annotated[dict[str, Any], Field(title="Params")]
+    holdout: Annotated[dict[str, Any], Field(title="Holdout")]
+    train_rows: Annotated[int, Field(title="Train Rows")]
+    held_out_rows: Annotated[int, Field(title="Held Out Rows")]
+    labels: Annotated[dict[str, int], Field(title="Labels")]
+    dataset_version: Annotated[int | None, Field(title="Dataset Version")]
+    step: Annotated[str, Field(title="Step")]
+    declared_metrics: Annotated[dict[str, float], Field(title="Declared Metrics")]
+    logs: Annotated[list[str], Field(title="Logs")]
+    error: Annotated[str | None, Field(title="Error")]
+    started_by: Annotated[str, Field(title="Started By")]
+    created_at: Annotated[AwareDatetime, Field(title="Created At")]
+    started_at: Annotated[AwareDatetime | None, Field(title="Started At")]
+    updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
 
 
 class UnreadCountOut(BaseModel):
@@ -2824,6 +2936,42 @@ class WarningOut(BaseModel):
     end: Annotated[int, Field(title="End")]
     value: Annotated[str, Field(title="Value")]
     message: Annotated[str, Field(title="Message")]
+
+
+class AppSchemasAnnotationProgressOut(BaseModel):
+    total: Annotated[
+        int,
+        Field(description="Rows in the latest version of the dataset", title="Total"),
+    ]
+    mine: Annotated[
+        int, Field(description="Answers of the person who asks", title="Mine")
+    ]
+    mine_submitted: Annotated[int, Field(title="Mine Submitted")]
+    answered_rows: Annotated[
+        int,
+        Field(
+            description="Rows that have at least one answer, from anybody",
+            title="Answered Rows",
+        ),
+    ]
+    annotators: Annotated[int, Field(title="Annotators")]
+    by_label: Annotated[list[LabelCountOut], Field(title="By Label")]
+
+
+class AppSchemasAnnotationTaskOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    dataset: Annotated[
+        str, Field(description="`owner/name` of the dataset", title="Dataset")
+    ]
+    name: Annotated[str, Field(title="Name")]
+    type: Annotated[str, Field(title="Type")]
+    status: Annotated[str, Field(title="Status")]
+    config: Annotated[dict[str, Any], Field(title="Config")]
+    labels: Annotated[list[LabelOut], Field(title="Labels")]
+    created_by_username: Annotated[str, Field(title="Created By Username")]
+    created_at: Annotated[AwareDatetime, Field(title="Created At")]
+    can_edit: Annotated[bool, Field(title="Can Edit")]
+    can_annotate: Annotated[bool, Field(title="Can Annotate")]
 
 
 class AppSchemasDatasetRowsOut(BaseModel):
@@ -2980,6 +3128,17 @@ class AppSchemasTrainerHardwareOut(BaseModel):
     memory_gb: Annotated[float | None, Field(title="Memory Gb")]
     gpus: Annotated[int, Field(title="Gpus")]
     gpu_memory_gb: Annotated[float | None, Field(title="Gpu Memory Gb")]
+
+
+class AppSchemasTrainingProgressOut(BaseModel):
+    stop: Annotated[bool, Field(title="Stop")]
+
+
+class AppSchemasTrainingTaskOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    type: Annotated[str, Field(title="Type")]
+    name: Annotated[str, Field(title="Name")]
+    config: Annotated[dict[str, Any], Field(title="Config")]
 
 
 class Spans(RootModel[list[SpanIn]]):
@@ -3176,6 +3335,26 @@ class DatasetOut(BaseModel):
 
 class HTTPValidationError(BaseModel):
     detail: Annotated[list[ValidationError] | None, Field(title="Detail")] = None
+
+
+class HeartbeatOut(BaseModel):
+    owner: Annotated[str, Field(title="Owner")]
+    name: Annotated[str, Field(title="Name")]
+    version: Annotated[str, Field(title="Version")]
+    description: Annotated[str, Field(title="Description")]
+    task_types: Annotated[list[str], Field(title="Task Types")]
+    modalities: Annotated[list[str], Field(title="Modalities")]
+    languages: Annotated[list[str], Field(title="Languages")]
+    hardware: AppSchemasTrainerHardwareOut
+    max_jobs: Annotated[int, Field(title="Max Jobs")]
+    max_rows: Annotated[int | None, Field(title="Max Rows")]
+    params: Annotated[list[ParamOut], Field(title="Params")]
+    shared: Annotated[bool, Field(title="Shared")]
+    online: Annotated[bool, Field(title="Online")]
+    left: Annotated[bool, Field(title="Left")]
+    registered_at: Annotated[AwareDatetime, Field(title="Registered At")]
+    last_seen_at: Annotated[AwareDatetime, Field(title="Last Seen At")]
+    stop: Annotated[list[UUID], Field(title="Stop")]
 
 
 class InferenceIn(BaseModel):
@@ -3486,6 +3665,18 @@ class AppSchemasPreannotationClaimOut(BaseModel):
     labels: Annotated[list[LabelOut], Field(title="Labels")]
     params: Annotated[dict[str, Any], Field(title="Params")]
     items: Annotated[list[ClaimItemOut], Field(title="Items")]
+
+
+class AppSchemasTrainingClaimOut(BaseModel):
+    lease: Annotated[UUID | None, Field(title="Lease")] = None
+    expires_at: Annotated[AwareDatetime | None, Field(title="Expires At")] = None
+    job: Annotated[UUID | None, Field(title="Job")] = None
+    task: AppSchemasTrainingTaskOut | None = None
+    labels: Annotated[list[LabelOut] | None, Field(title="Labels")] = None
+    params: Annotated[dict[str, Any] | None, Field(title="Params")] = None
+    train_rows: Annotated[int | None, Field(title="Train Rows")] = 0
+    held_out_rows: Annotated[int | None, Field(title="Held Out Rows")] = 0
+    dataset_version: Annotated[int | None, Field(title="Dataset Version")] = None
 
 
 class AnswerIn(BaseModel):

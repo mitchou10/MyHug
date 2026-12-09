@@ -1,0 +1,450 @@
+"""Training jobs. A person launches a training of a model on the answers of a task and chooses the trainer; the
+platform counts what there is to learn from and what is held out, and keeps the job. The trainer comes to take it (a
+**claim**) under a lease that its heartbeats renew; when it stops answering, the job goes back to the queue, up to a
+number of tries. It says how it goes (the **progress**) and a person can stop it. Nothing here trains a model."""
+
+import hashlib
+import random
+import re
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from app.config import settings
+from app.models import Annotation, AnnotationLabel, AnnotationTask, TrainingJob
+from app.models.training import FAILED, OPEN_JOB_STATUSES, QUEUED, RUNNING, STOPPED
+from app.repositories.annotations import AnnotationRepository
+from app.repositories.dataset_versions import DatasetVersionRepository
+from app.repositories.trainings import TrainingRepository
+from app.services import registry
+from app.services.actor import Actor
+from app.services.annotations import AnnotationService
+from app.services.dataset_access import EDITORS
+from app.services.errors import (
+    InvalidTrainer,
+    InvalidTraining,
+    NotAllowed,
+    ServiceError,
+    TrainerLeft,
+    TrainerOffline,
+    TrainingInProgress,
+    TrainingLeaseLost,
+    TrainingLimitReached,
+    TrainingNotFound,
+)
+from app.services.trainers import TrainerService, is_online
+
+DEFAULT_HELD_SPLIT = "test"
+DEFAULT_FRACTION = 0.2
+MAX_FRACTION = 0.9
+MAX_ERROR = 500
+METRIC_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_./-]{0,99}$")
+# What a trainer can learn the label of a row from: one label for each row.
+ONE_LABEL = ("classification", "row_label")
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+@dataclass(frozen=True)
+class Holdout:
+    """Which rows are kept back to be scored: the rows answered of one split of the dataset, or a fraction of the
+    answered rows drawn with a seed. Without either, the `test` split if the dataset has one, else a fifth."""
+
+    split: str | None = None
+    fraction: float | None = None
+    seed: int = 0
+
+
+@dataclass(frozen=True)
+class Plan:
+    """What a training would learn from, counted before it starts: never the answers themselves."""
+
+    version: int | None
+    train_rows: int
+    held_out_rows: int
+    labels: dict[str, int] = field(default_factory=dict)
+    too_few: list[str] = field(default_factory=list)
+    holdout: dict[str, Any] = field(default_factory=dict)
+    fingerprint: str = ""
+    problems: list[str] = field(default_factory=list)
+
+    def kept(self) -> dict[str, Any]:
+        return {
+            "version": self.version,
+            "train_rows": self.train_rows,
+            "held_out_rows": self.held_out_rows,
+            "labels": self.labels,
+            "too_few": self.too_few,
+            "fingerprint": self.fingerprint,
+        }
+
+
+@dataclass(frozen=True)
+class Claim:
+    """A job for a trainer: under which lease, until when, what the task is and with which hyperparameters."""
+
+    job: TrainingJob
+    task: AnnotationTask
+    labels: list[AnnotationLabel]
+    lease: uuid.UUID
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class Beat:
+    """What a heartbeat answers: the jobs a person stopped, which the trainer has to stop cleanly."""
+
+    stop: list[uuid.UUID]
+
+
+def one_answer_per_row(answers: list[Annotation]) -> dict[tuple[str, int], Annotation]:
+    """The first answer given to each row (the answers come oldest first)."""
+    first: dict[tuple[str, int], Annotation] = {}
+    for a in answers:
+        first.setdefault((a.split, a.row_index), a)
+    return first
+
+
+def _held_out(rows: list[tuple[str, int]], holdout: Holdout, splits: set[str]) -> tuple[set[tuple[str, int]], dict]:
+    split, fraction = holdout.split, holdout.fraction
+    if split is None and fraction is None:
+        if DEFAULT_HELD_SPLIT in splits:
+            split = DEFAULT_HELD_SPLIT
+        else:
+            fraction = DEFAULT_FRACTION
+    if split is not None:
+        if split not in splits:
+            raise InvalidTraining(f"This dataset has no split {split!r}: it has {', '.join(sorted(splits))}")
+        return {r for r in rows if r[0] == split}, {"split": split}
+    assert fraction is not None
+    if not 0 < fraction <= MAX_FRACTION:
+        raise InvalidTraining(f"A fraction held out is above 0 and at most {MAX_FRACTION}")
+    size = min(len(rows), max(1, round(len(rows) * fraction))) if rows else 0
+    drawn = random.Random(holdout.seed).sample(sorted(rows), size)
+    return set(drawn), {"fraction": fraction, "seed": holdout.seed}
+
+
+def make_plan(
+    task: AnnotationTask,
+    labels: list[AnnotationLabel],
+    answers: list[Annotation],
+    splits: set[str],
+    version: int | None,
+    holdout: Holdout,
+    max_rows: int | None = None,
+) -> Plan:
+    """Counts what a training would use. `problems` says why it would be refused; an empty list says it can start."""
+    one = one_answer_per_row(answers)
+    rows = sorted(one)
+    try:
+        held, described = _held_out(rows, holdout, splits)
+    except InvalidTraining as error:
+        return Plan(version, len(rows), 0, problems=[str(error)])
+    train = [r for r in rows if r not in held]
+    problems: list[str] = []
+    names = {label.id: label.name for label in labels}
+    counts: dict[str, int] = {}
+    too_few: list[str] = []
+    if task.type in ONE_LABEL:
+        counts = dict.fromkeys(names.values(), 0)
+        for r in train:
+            name = names.get(one[r].label_id) if one[r].label_id else None
+            if name is not None:
+                counts[name] += 1
+        too_few = [n for n, c in counts.items() if c < settings.TRAINING_MIN_LABEL_EXAMPLES]
+    limit = min(settings.TRAINING_MAX_ROWS, max_rows or settings.TRAINING_MAX_ROWS)
+    if len(rows) > limit:
+        problems.append(f"A training takes at most {limit} rows, this task has {len(rows)} answered")
+    if len(train) < settings.TRAINING_MIN_TRAIN_ROWS:
+        problems.append(
+            f"There are {len(train)} rows to train on: at least {settings.TRAINING_MIN_TRAIN_ROWS} are needed"
+        )
+    if len(held) < settings.TRAINING_MIN_HELD_OUT_ROWS:
+        problems.append(
+            f"There are {len(held)} rows held out: at least {settings.TRAINING_MIN_HELD_OUT_ROWS} are needed to score"
+        )
+    if too_few:
+        problems.append(
+            f"These labels have fewer than {settings.TRAINING_MIN_LABEL_EXAMPLES} examples to train on: "
+            + ", ".join(too_few)
+        )
+    digest = hashlib.sha256()
+    for r in rows:
+        a = one[r]
+        digest.update(f"{r[0]}|{r[1]}|{a.id}|{a.updated_at.isoformat()}|{r in held}\n".encode())
+    return Plan(version, len(train), len(held), counts, too_few, described, digest.hexdigest(), problems)
+
+
+def clean_metrics(given: dict[str, Any], kept: dict[str, Any]) -> dict[str, Any]:
+    """What a trainer says it measures, merged into what it said before: names and finite numbers, a few of them."""
+    out = dict(kept)
+    for key, value in given.items():
+        if not METRIC_NAME.match(key):
+            raise InvalidTraining(f"The name of a metric is letters, digits and _ . / -: {key!r}")
+        if not registry.is_number(value):
+            raise InvalidTraining(f"A metric is a number: {key}")
+        out[key] = value
+    if len(out) > settings.TRAINING_MAX_METRICS:
+        raise InvalidTraining(f"A training has at most {settings.TRAINING_MAX_METRICS} metrics")
+    return out
+
+
+class TrainingService:
+    def __init__(
+        self,
+        annotations: AnnotationService,
+        answers: AnnotationRepository,
+        trainings: TrainingRepository,
+        trainers: TrainerService,
+        versions: DatasetVersionRepository,
+    ) -> None:
+        self._annotations = annotations
+        self._answers = answers
+        self._trainings = trainings
+        self._trainers = trainers
+        self._versions = versions
+
+    # ---- launching
+
+    async def _plan(self, task: AnnotationTask, dataset: Any, holdout: Holdout, max_rows: int | None = None) -> Plan:
+        latest = await self._versions.latest(dataset.id)
+        if latest is None:
+            return Plan(None, 0, 0, problems=["The dataset has no rows yet"])
+        counts = await self._annotations.row_counts(task, dataset)
+        answers = await self._trainings.submitted_answers(task.id, latest.number)
+        labels = await self._answers.labels(task.id)
+        return make_plan(task, labels, answers, set(counts), latest.number, holdout, max_rows)
+
+    async def plan(self, actor: Actor, task_id: uuid.UUID, holdout: Holdout) -> Plan:
+        """What a training of this task would learn from and hold out, and why it would be refused."""
+        task, dataset, role = await self._annotations.load(actor, task_id)
+        if role not in EDITORS:
+            raise NotAllowed
+        return await self._plan(task, dataset, holdout)
+
+    async def start(
+        self, actor: Actor, task_id: uuid.UUID, *, trainer: str, params: dict[str, Any], holdout: Holdout
+    ) -> TrainingJob:
+        """Gives a task to a trainer. Refused when it does not train this kind of task, is not there, or is not for the
+        person; when a training is already going on for the task; or when there is not enough to learn from."""
+        task, dataset, role = await self._annotations.load(actor, task_id)
+        if role not in EDITORS:
+            raise NotAllowed
+        owner, _, name = trainer.partition("/")
+        found = await self._trainers.usable(actor, owner, name)
+        if task.type not in found.task_types:
+            raise InvalidTraining(f"This trainer does not train {task.type}: it trains {', '.join(found.task_types)}")
+        if found.modalities and dataset.modality not in found.modalities:
+            raise InvalidTraining(f"This trainer does not read {dataset.modality}")
+        if found.left_at is not None or not is_online(found):
+            raise TrainerOffline
+        if found.owner != dataset.owner.lower() and not dataset.allow_external_preannotators:
+            raise InvalidTraining(
+                "The rows of this dataset do not go to a trainer run by somebody else: its owner may allow it in its "
+                "settings"
+            )
+        if await self._trainings.given_since(task.id, _now() - timedelta(days=1)) >= settings.TRAINING_MAX_JOBS_PER_DAY:
+            raise TrainingLimitReached
+        if await self._trainings.busy(task.id) is not None:
+            raise TrainingInProgress
+        try:
+            resolved = registry.resolve_params(found.params, params, InvalidTrainer, "trainer")
+        except InvalidTrainer as error:
+            raise InvalidTraining(str(error)) from error
+        plan = await self._plan(task, dataset, holdout, found.max_rows)
+        if plan.problems:
+            raise InvalidTraining("; ".join(plan.problems))
+        job = TrainingJob(
+            task_id=task.id,
+            status=QUEUED,
+            trainer_id=found.id,
+            trainer=f"{found.owner}/{found.name}",
+            trainer_version=found.version,
+            params=resolved,
+            holdout=plan.holdout,
+            plan=plan.kept(),
+            started_by=actor.user_id,
+            started_by_username=actor.username,
+        )
+        self._trainings.add(job)
+        await self._trainings.flush()
+        await self._trainings.commit()
+        return job
+
+    # ---- what a person sees and does
+
+    async def _job(self, actor: Actor, job_id: uuid.UUID) -> TrainingJob:
+        job = await self._trainings.get(job_id)
+        if job is None:
+            raise TrainingNotFound
+        try:
+            _, _, role = await self._annotations.load(actor, job.task_id)
+        except ServiceError as error:
+            raise TrainingNotFound from error
+        if role not in EDITORS:
+            raise TrainingNotFound
+        return job
+
+    async def get(self, actor: Actor, job_id: uuid.UUID) -> TrainingJob:
+        return await self._job(actor, job_id)
+
+    async def of_task(self, actor: Actor, task_id: uuid.UUID) -> list[TrainingJob]:
+        _, _, role = await self._annotations.load(actor, task_id)
+        if role not in EDITORS:
+            raise NotAllowed
+        return await self._trainings.of_task(task_id)
+
+    async def stop(self, actor: Actor, job_id: uuid.UUID) -> TrainingJob:
+        """Stops a job that waits or goes on. The trainer is told at its next heartbeat. Doing it again changes
+        nothing."""
+        job = await self._job(actor, job_id)
+        if job.status in OPEN_JOB_STATUSES:
+            if job.status == QUEUED:
+                job.lease_token = job.lease_until = None
+            job.status = STOPPED
+            await self._trainings.commit()
+            await self._trainings.refresh(job)
+        return job
+
+    # ---- the trainer
+
+    async def heartbeat(self, actor: Actor, owner: str, name: str) -> tuple[Any, Beat]:
+        """A sign of life of the trainer: it also keeps its running jobs under its lease, and says which ones a
+        person stopped."""
+        view = await self._trainers.heartbeat(actor, owner, name)
+        now = _now()
+        until = now + timedelta(seconds=settings.TRAINING_LEASE_SECONDS)
+        for job in await self._trainings.running_of(view.trainer.id):
+            job.lease_until = until
+        stop = await self._trainings.told_to_stop(view.trainer.id)
+        await self._trainings.commit()
+        return view, Beat([j.id for j in stop])
+
+    async def claim(self, actor: Actor, owner: str, name: str) -> Claim | None:
+        """The next job for a trainer, or None when there is nothing to do (or it is full). Asking is a sign of
+        life."""
+        found = await self._trainers.own(actor, owner, name)
+        if found.left_at is not None:
+            raise TrainerLeft
+        await self._trainers.touch(found)
+        now = _now()
+        running = await self._trainings.running_of(found.id)
+        for job in running:
+            if job.lease_until is not None and job.lease_until < now:
+                self._requeue(job)
+        running = [j for j in running if j.status == RUNNING]
+        if len(running) >= found.max_jobs:
+            await self._trainings.commit()
+            return None
+        job = await self._trainings.next_queued(found.id)
+        if job is None:
+            await self._trainings.commit()
+            return None
+        launcher = Actor(user_id=job.started_by, username=job.started_by_username)
+        try:
+            task, dataset, role = await self._annotations.load(launcher, job.task_id)
+            if role not in EDITORS:
+                raise NotAllowed
+        except ServiceError:
+            job.status, job.error = FAILED, "The person who launched this training can no longer read the dataset"
+            await self._trainings.commit()
+            return None
+        if found.owner != dataset.owner.lower() and not dataset.allow_external_preannotators:
+            job.status, job.error = FAILED, "The owner of the dataset no longer lets this trainer read its rows"
+            await self._trainings.commit()
+            return None
+        lease, until = uuid.uuid4(), now + timedelta(seconds=settings.TRAINING_LEASE_SECONDS)
+        job.status, job.lease_token, job.lease_until, job.tries = RUNNING, lease, until, job.tries + 1
+        job.started_at = job.started_at or now
+        labels = await self._answers.labels(task.id)
+        await self._trainings.commit()
+        return Claim(job, task, labels, lease, until)
+
+    async def _held(self, actor: Actor, owner: str, name: str, job_id: uuid.UUID, lease: uuid.UUID) -> TrainingJob:
+        found = await self._trainers.own(actor, owner, name)
+        job = await self._trainings.get(job_id)
+        if job is None or job.trainer_id != found.id:
+            raise TrainingNotFound
+        if job.lease_token != lease:
+            raise TrainingLeaseLost
+        return job
+
+    async def progress(
+        self,
+        actor: Actor,
+        owner: str,
+        name: str,
+        job_id: uuid.UUID,
+        lease: uuid.UUID,
+        *,
+        step: str | None,
+        metrics: dict[str, Any],
+        log: list[str],
+    ) -> bool:
+        """How it goes, as the trainer says it: a step, its own metrics, a few lines of log. It keeps the lease. Returns
+        True when a person stopped the job: the trainer stops cleanly (it holds no lease after that)."""
+        job = await self._held(actor, owner, name, job_id, lease)
+        if job.status == STOPPED:
+            job.lease_token = job.lease_until = None
+            await self._trainings.commit()
+            return True
+        if job.status != RUNNING:
+            raise TrainingLeaseLost
+        if step is not None:
+            job.step = step[:200]
+        job.metrics = clean_metrics(metrics, job.metrics)
+        lines = [line[: settings.TRAINING_MAX_LOG_LINE] for line in log]
+        job.logs = [*job.logs, *lines][-settings.TRAINING_MAX_LOG_LINES :]
+        job.lease_until = _now() + timedelta(seconds=settings.TRAINING_LEASE_SECONDS)
+        await self._trainings.commit()
+        return False
+
+    async def fail(self, actor: Actor, owner: str, name: str, job_id: uuid.UUID, lease: uuid.UUID, reason: str) -> None:
+        """The trainer says it could not do the job."""
+        job = await self._held(actor, owner, name, job_id, lease)
+        if job.status == RUNNING:
+            job.status, job.error = FAILED, reason[:MAX_ERROR]
+        job.lease_token = job.lease_until = None
+        await self._trainings.commit()
+
+    # ---- the sweep
+
+    @staticmethod
+    def _requeue(job: TrainingJob) -> None:
+        """A job whose trainer stopped answering goes back to the queue, or fails when it had its tries."""
+        job.lease_token = job.lease_until = None
+        if job.tries >= settings.TRAINING_MAX_TRIES:
+            job.status, job.error = FAILED, "The trainer stopped answering"
+        else:
+            job.status = QUEUED
+
+    async def sweep(self) -> int:
+        """Gives back the jobs whose lease ended, fails the ones that ran too long or wait for a trainer that is gone,
+        and lets go of the leases of the jobs a person stopped. Returns how many jobs changed."""
+        now = _now()
+        gone_before = now - timedelta(seconds=settings.TRAINING_ABANDON_AFTER_SECONDS)
+        changed = 0
+        for job in await self._trainings.open_jobs():
+            before = job.status
+            if job.status == RUNNING:
+                if job.started_at and now - job.started_at > timedelta(seconds=settings.TRAINING_MAX_RUNNING_SECONDS):
+                    job.status, job.error = FAILED, "The training ran for too long"
+                    job.lease_token = job.lease_until = None
+                elif job.lease_until is not None and job.lease_until < now:
+                    self._requeue(job)
+            if job.status == QUEUED:
+                trainer = await self._trainings.trainer_of(job)
+                if trainer is None or (trainer.left_at or trainer.last_seen_at) < gone_before:
+                    job.status, job.error = FAILED, "The trainer is gone"
+            changed += job.status != before
+        for job in await self._trainings.stopped_with_lease():
+            if job.lease_until is None or job.lease_until < now:
+                job.lease_token = job.lease_until = None
+        await self._trainings.commit()
+        return changed
+
+
+__all__ = ["Beat", "Claim", "Holdout", "Plan", "TrainingService", "make_plan"]

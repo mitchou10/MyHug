@@ -136,6 +136,17 @@ class TrainerService:
             raise TrainerNotFound
         return found
 
+    async def usable(self, actor: Actor, owner: str, name: str) -> Trainer:
+        """A trainer the actor may give work to: their own, or one that is shared. For anybody else it does not
+        exist."""
+        found = await self._trainers.get(owner.lower(), name)
+        if found is None or (found.owner_id != actor.user_id and not found.shared):
+            raise TrainerNotFound
+        return found
+
+    async def touch(self, found: Trainer) -> None:
+        await self._trainers.touch(found)
+
     @staticmethod
     def _view(t: Trainer) -> TrainerView:
         return TrainerView(t, is_online(t))

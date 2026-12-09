@@ -1600,9 +1600,147 @@ export interface paths {
         put?: never;
         /**
          * Say that I am still there
-         * @description To send every half minute or so: after a few missed ones the trainer is offline. Refused (409) for one that left: register it again.
+         * @description To send every half minute or so: after a few missed ones the trainer is offline. It also keeps the jobs it is working on under its lease, and `stop` lists the ones a person stopped: stop them cleanly. Refused (409) for one that left: register it again.
          */
         post: operations["heartbeat_api_trainers__owner___name__heartbeat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trainers/{owner}/{name}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the next training job
+         * @description Only for its owner; asking is a sign of life. Gives the oldest job waiting for this trainer, under a **lease** that its heartbeats renew: if it stops answering the job goes back to the queue, a few times. Without work (or when it already holds as many jobs as it said it takes), `lease` is null: ask again a little later.
+         */
+        post: operations["claim_api_trainers__owner___name__claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trainers/{owner}/{name}/jobs/{job_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say how the training goes
+         * @description A step, metrics as the trainer measures them (shown as **declared by the trainer**: the platform measured none of it) and a few lines of log; it keeps the lease. `stop` is true when a person stopped the job: stop cleanly. 409 when the lease ended and the job went elsewhere. 413 when what is sent is too big.
+         */
+        post: operations["progress_api_trainers__owner___name__jobs__job_id__progress_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trainers/{owner}/{name}/jobs/{job_id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that it could not do the job
+         * @description The job fails with this reason, and the lease is released. Doing it again changes nothing.
+         */
+        post: operations["fail_api_trainers__owner___name__jobs__job_id__fail_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/trainings/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a training would learn from and hold out
+         * @description Counts, before anything starts: the rows to train on, the rows held out, the examples of each label, and `problems` (why it would be refused). The answers of the held-out rows are never given to a trainer. For the people who can edit the dataset.
+         */
+        post: operations["plan_api_tasks__task_id__trainings_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{task_id}/trainings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The trainings of a task, the latest first */
+        get: operations["list_trainings_api_tasks__task_id__trainings_get"];
+        put?: never;
+        /**
+         * Launch a training: give a task to a trainer
+         * @description For the people who can edit the dataset. The trainer (`owner/name`) must train this kind of task and be there; its hyperparameters are checked against its schema. Trains on the answers given for good to the dataset as it is now (one for each row: the first); the held-out rows are scored by the platform. Refused (409) while another training of the task is waiting or going on, (422) when there is not enough to learn from, (429) after too many in a day.
+         */
+        post: operations["start_api_tasks__task_id__trainings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trainings/{training_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One training, with how it goes */
+        get: operations["get_training_api_trainings__training_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trainings/{training_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a training
+         * @description A job that waits stops at once; one that goes on is told at the next heartbeat of its trainer. Doing it again changes nothing.
+         */
+        post: operations["stop_api_trainings__training_id__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3150,6 +3288,16 @@ export interface components {
             /** @description How long it took and on what: what you say, not checked */
             inference?: components["schemas"]["InferenceIn"] | null;
         };
+        /** FailIn */
+        FailIn: {
+            /**
+             * Lease
+             * Format: uuid
+             */
+            lease: string;
+            /** Reason */
+            reason: string;
+        };
         /** FailedItemOut */
         FailedItemOut: {
             /** Split */
@@ -3444,6 +3592,71 @@ export interface components {
         HealthOut: {
             /** Status */
             status: string;
+        };
+        /** HeartbeatOut */
+        HeartbeatOut: {
+            /** Owner */
+            owner: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: string;
+            /** Description */
+            description: string;
+            /** Task Types */
+            task_types: string[];
+            /** Modalities */
+            modalities: string[];
+            /** Languages */
+            languages: string[];
+            hardware: components["schemas"]["app__schemas__trainer__HardwareOut"];
+            /** Max Jobs */
+            max_jobs: number;
+            /** Max Rows */
+            max_rows: number | null;
+            /** Params */
+            params: components["schemas"]["ParamOut"][];
+            /** Shared */
+            shared: boolean;
+            /** Online */
+            online: boolean;
+            /** Left */
+            left: boolean;
+            /**
+             * Registered At
+             * Format: date-time
+             */
+            registered_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Stop */
+            stop: string[];
+        };
+        /**
+         * HoldoutIn
+         * @description Which rows are kept back to be scored. Without either, the `test` split if the dataset has one, else a fifth of
+         *     the answered rows.
+         */
+        HoldoutIn: {
+            /**
+             * Split
+             * @description Hold out the answered rows of this split
+             */
+            split?: string | null;
+            /**
+             * Fraction
+             * @description Hold out this fraction of the answered rows
+             */
+            fraction?: number | null;
+            /**
+             * Seed
+             * @description Draws the fraction: the same seed holds out the same rows
+             * @default 0
+             */
+            seed: number;
         };
         /**
          * ImageOut
@@ -4363,6 +4576,30 @@ export interface components {
             expires_in: number;
         };
         /**
+         * PlanOut
+         * @description What a training would learn from and hold out, counted before it starts. Never the answers themselves.
+         */
+        PlanOut: {
+            /** Version */
+            version: number | null;
+            /** Train Rows */
+            train_rows: number;
+            /** Held Out Rows */
+            held_out_rows: number;
+            /** Labels */
+            labels: {
+                [key: string]: number;
+            };
+            /** Too Few */
+            too_few: string[];
+            /** Holdout */
+            holdout: {
+                [key: string]: unknown;
+            };
+            /** Problems */
+            problems: string[];
+        };
+        /**
          * PreannotatorIn
          * @description What a preannotator says of itself when it registers.
          */
@@ -4469,29 +4706,30 @@ export interface components {
              */
             backend_version: string;
         };
-        /** ProgressOut */
-        ProgressOut: {
+        /**
+         * ProgressIn
+         * @description How it goes, as the trainer says it: it is shown as declared by the trainer.
+         */
+        ProgressIn: {
             /**
-             * Total
-             * @description Rows in the latest version of the dataset
+             * Lease
+             * Format: uuid
              */
-            total: number;
+            lease: string;
             /**
-             * Mine
-             * @description Answers of the person who asks
+             * Step
+             * @description `epoch 2/5`, `rows seen: 1200`
              */
-            mine: number;
-            /** Mine Submitted */
-            mine_submitted: number;
+            step?: string | null;
             /**
-             * Answered Rows
-             * @description Rows that have at least one answer, from anybody
+             * Metrics
+             * @description `loss`, a validation score…
              */
-            answered_rows: number;
-            /** Annotators */
-            annotators: number;
-            /** By Label */
-            by_label: components["schemas"]["LabelCountOut"][];
+            metrics?: {
+                [key: string]: number;
+            };
+            /** Log */
+            log?: string[];
         };
         /** ProposalIn */
         ProposalIn: {
@@ -5188,42 +5426,6 @@ export interface components {
             /** Default Shown */
             default_shown: string[];
         };
-        /** TaskOut */
-        TaskOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Dataset
-             * @description `owner/name` of the dataset
-             */
-            dataset: string;
-            /** Name */
-            name: string;
-            /** Type */
-            type: string;
-            /** Status */
-            status: string;
-            /** Config */
-            config: {
-                [key: string]: unknown;
-            };
-            /** Labels */
-            labels: components["schemas"]["LabelOut"][];
-            /** Created By Username */
-            created_by_username: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Can Edit */
-            can_edit: boolean;
-            /** Can Annotate */
-            can_annotate: boolean;
-        };
         /** TaskPatch */
         TaskPatch: {
             /** Name */
@@ -5355,6 +5557,83 @@ export interface components {
              * Format: date-time
              */
             last_seen_at: string;
+        };
+        /** TrainingIn */
+        TrainingIn: {
+            /**
+             * Trainer
+             * @description `owner/name`
+             */
+            trainer: string;
+            /**
+             * Params
+             * @description The hyperparameters, checked against its schema
+             */
+            params?: {
+                [key: string]: unknown;
+            };
+            holdout?: components["schemas"]["HoldoutIn"];
+        };
+        /** TrainingOut */
+        TrainingOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Status */
+            status: string;
+            /** Trainer */
+            trainer: string;
+            /** Trainer Version */
+            trainer_version: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Holdout */
+            holdout: {
+                [key: string]: unknown;
+            };
+            /** Train Rows */
+            train_rows: number;
+            /** Held Out Rows */
+            held_out_rows: number;
+            /** Labels */
+            labels: {
+                [key: string]: number;
+            };
+            /** Dataset Version */
+            dataset_version: number | null;
+            /** Step */
+            step: string;
+            /** Declared Metrics */
+            declared_metrics: {
+                [key: string]: number;
+            };
+            /** Logs */
+            logs: string[];
+            /** Error */
+            error: string | null;
+            /** Started By */
+            started_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** UnreadCountOut */
         UnreadCountOut: {
@@ -5547,6 +5826,30 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** ProgressOut */
+        app__schemas__annotation__ProgressOut: {
+            /**
+             * Total
+             * @description Rows in the latest version of the dataset
+             */
+            total: number;
+            /**
+             * Mine
+             * @description Answers of the person who asks
+             */
+            mine: number;
+            /** Mine Submitted */
+            mine_submitted: number;
+            /**
+             * Answered Rows
+             * @description Rows that have at least one answer, from anybody
+             */
+            answered_rows: number;
+            /** Annotators */
+            annotators: number;
+            /** By Label */
+            by_label: components["schemas"]["LabelCountOut"][];
+        };
         /** RowsOut */
         app__schemas__annotation__RowsOut: {
             /** Split */
@@ -5567,6 +5870,42 @@ export interface components {
              * @description A review by confidence: the proposals still to decide (no decision, no answer of mine)
              */
             left?: number | null;
+        };
+        /** TaskOut */
+        app__schemas__annotation__TaskOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Dataset
+             * @description `owner/name` of the dataset
+             */
+            dataset: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Status */
+            status: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Labels */
+            labels: components["schemas"]["LabelOut"][];
+            /** Created By Username */
+            created_by_username: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Can Annotate */
+            can_annotate: boolean;
         };
         /**
          * RowsOut
@@ -5722,6 +6061,58 @@ export interface components {
             gpus: number;
             /** Gpu Memory Gb */
             gpu_memory_gb: number | null;
+        };
+        /**
+         * ClaimOut
+         * @description A job for a trainer. Without work, `lease` is null.
+         */
+        app__schemas__training__ClaimOut: {
+            /** Lease */
+            lease?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Job */
+            job?: string | null;
+            task?: components["schemas"]["app__schemas__training__TaskOut"] | null;
+            /** Labels */
+            labels?: components["schemas"]["LabelOut"][];
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Train Rows
+             * @default 0
+             */
+            train_rows: number;
+            /**
+             * Held Out Rows
+             * @default 0
+             */
+            held_out_rows: number;
+            /** Dataset Version */
+            dataset_version?: number | null;
+        };
+        /** ProgressOut */
+        app__schemas__training__ProgressOut: {
+            /** Stop */
+            stop: boolean;
+        };
+        /** TaskOut */
+        app__schemas__training__TaskOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Type */
+            type: string;
+            /** Name */
+            name: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
         };
     };
     responses: never;
@@ -8134,7 +8525,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskOut"][];
+                    "application/json": components["schemas"]["app__schemas__annotation__TaskOut"][];
                 };
             };
             /** @description Validation Error */
@@ -8170,7 +8561,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskOut"];
+                    "application/json": components["schemas"]["app__schemas__annotation__TaskOut"];
                 };
             };
             /** @description Validation Error */
@@ -8201,7 +8592,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskOut"];
+                    "application/json": components["schemas"]["app__schemas__annotation__TaskOut"];
                 };
             };
             /** @description Validation Error */
@@ -8265,7 +8656,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskOut"];
+                    "application/json": components["schemas"]["app__schemas__annotation__TaskOut"];
                 };
             };
             /** @description Validation Error */
@@ -8509,7 +8900,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProgressOut"];
+                    "application/json": components["schemas"]["app__schemas__annotation__ProgressOut"];
                 };
             };
             /** @description Validation Error */
@@ -9677,7 +10068,274 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TrainerOut"];
+                    "application/json": components["schemas"]["HeartbeatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_api_trainers__owner___name__claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__schemas__training__ClaimOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    progress_api_trainers__owner___name__jobs__job_id__progress_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__schemas__training__ProgressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fail_api_trainers__owner___name__jobs__job_id__fail_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_api_tasks__task_id__trainings_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HoldoutIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_trainings_api_tasks__task_id__trainings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_tasks__task_id__trainings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_training_api_trainings__training_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                training_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_trainings__training_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                training_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingOut"];
                 };
             };
             /** @description Validation Error */

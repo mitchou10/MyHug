@@ -21,6 +21,7 @@ from app.routers.deps import (
     ModelUploadExpiryDep,
     PreannotationQueueDep,
     StorageGarbageDep,
+    TrainingServiceDep,
     UploadExpiryDep,
 )
 from app.schemas.evaluation import Value
@@ -335,12 +336,14 @@ async def expire_uploads(
     models: ModelUploadExpiryDep,
     evaluations: EvaluationExpiryDep,
     queue: PreannotationQueueDep,
+    trainings: TrainingServiceDep,
 ) -> ExpiredOut:
     return ExpiredOut(
         expired=await datasets.expire_stale()
         + await models.expire_stale()
         + await evaluations.expire_stale()
         + await queue.sweep()
+        + await trainings.sweep()
     )
 
 

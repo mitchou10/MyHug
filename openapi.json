@@ -4045,7 +4045,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/TaskOut"
+                    "$ref": "#/components/schemas/app__schemas__annotation__TaskOut"
                   },
                   "title": "Response List Tasks Api Datasets  Owner   Name  Tasks Get"
                 }
@@ -4107,7 +4107,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TaskOut"
+                  "$ref": "#/components/schemas/app__schemas__annotation__TaskOut"
                 }
               }
             }
@@ -4150,7 +4150,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TaskOut"
+                  "$ref": "#/components/schemas/app__schemas__annotation__TaskOut"
                 }
               }
             }
@@ -4201,7 +4201,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TaskOut"
+                  "$ref": "#/components/schemas/app__schemas__annotation__TaskOut"
                 }
               }
             }
@@ -4734,7 +4734,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProgressOut"
+                  "$ref": "#/components/schemas/app__schemas__annotation__ProgressOut"
                 }
               }
             }
@@ -6706,7 +6706,7 @@
           "training"
         ],
         "summary": "Say that I am still there",
-        "description": "To send every half minute or so: after a few missed ones the trainer is offline. Refused (409) for one that left: register it again.",
+        "description": "To send every half minute or so: after a few missed ones the trainer is offline. It also keeps the jobs it is working on under its lease, and `stop` lists the ones a person stopped: stop them cleanly. Refused (409) for one that left: register it again.",
         "operationId": "heartbeat_api_trainers__owner___name__heartbeat_post",
         "parameters": [
           {
@@ -6734,7 +6734,443 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TrainerOut"
+                  "$ref": "#/components/schemas/HeartbeatOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trainers/{owner}/{name}/claim": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Take the next training job",
+        "description": "Only for its owner; asking is a sign of life. Gives the oldest job waiting for this trainer, under a **lease** that its heartbeats renew: if it stops answering the job goes back to the queue, a few times. Without work (or when it already holds as many jobs as it said it takes), `lease` is null: ask again a little later.",
+        "operationId": "claim_api_trainers__owner___name__claim_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__schemas__training__ClaimOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trainers/{owner}/{name}/jobs/{job_id}/progress": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Say how the training goes",
+        "description": "A step, metrics as the trainer measures them (shown as **declared by the trainer**: the platform measured none of it) and a few lines of log; it keeps the lease. `stop` is true when a person stopped the job: stop cleanly. 409 when the lease ended and the job went elsewhere. 413 when what is sent is too big.",
+        "operationId": "progress_api_trainers__owner___name__jobs__job_id__progress_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__schemas__training__ProgressOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trainers/{owner}/{name}/jobs/{job_id}/fail": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Say that it could not do the job",
+        "description": "The job fails with this reason, and the lease is released. Doing it again changes nothing.",
+        "operationId": "fail_api_trainers__owner___name__jobs__job_id__fail_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/trainings/plan": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "What a training would learn from and hold out",
+        "description": "Counts, before anything starts: the rows to train on, the rows held out, the examples of each label, and `problems` (why it would be refused). The answers of the held-out rows are never given to a trainer. For the people who can edit the dataset.",
+        "operationId": "plan_api_tasks__task_id__trainings_plan_post",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/HoldoutIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/trainings": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Launch a training: give a task to a trainer",
+        "description": "For the people who can edit the dataset. The trainer (`owner/name`) must train this kind of task and be there; its hyperparameters are checked against its schema. Trains on the answers given for good to the dataset as it is now (one for each row: the first); the held-out rows are scored by the platform. Refused (409) while another training of the task is waiting or going on, (422) when there is not enough to learn from, (429) after too many in a day.",
+        "operationId": "start_api_tasks__task_id__trainings_post",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "The trainings of a task, the latest first",
+        "operationId": "list_trainings_api_tasks__task_id__trainings_get",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrainingOut"
+                  },
+                  "title": "Response List Trainings Api Tasks  Task Id  Trainings Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trainings/{training_id}": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "One training, with how it goes",
+        "operationId": "get_training_api_trainings__training_id__get",
+        "parameters": [
+          {
+            "name": "training_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Training Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trainings/{training_id}/stop": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Stop a training",
+        "description": "A job that waits stops at once; one that goes on is told at the next heartbeat of its trainer. Doing it again changes nothing.",
+        "operationId": "stop_api_trainings__training_id__stop_post",
+        "parameters": [
+          {
+            "name": "training_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Training Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingOut"
                 }
               }
             }
@@ -11016,6 +11452,27 @@
         "title": "EvaluationStartIn",
         "description": "An evaluation to start: which model version, on which part of which dataset, and the predictions that will be\nsent to compare with it. The platform computes the metrics; a person never sends one."
       },
+      "FailIn": {
+        "properties": {
+          "lease": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lease",
+          "reason"
+        ],
+        "title": "FailIn"
+      },
       "FailedItemOut": {
         "properties": {
           "split": {
@@ -11846,6 +12303,166 @@
           "status"
         ],
         "title": "HealthOut"
+      },
+      "HeartbeatOut": {
+        "properties": {
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "task_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Task Types"
+          },
+          "modalities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Modalities"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "hardware": {
+            "$ref": "#/components/schemas/app__schemas__trainer__HardwareOut"
+          },
+          "max_jobs": {
+            "type": "integer",
+            "title": "Max Jobs"
+          },
+          "max_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Rows"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/ParamOut"
+            },
+            "type": "array",
+            "title": "Params"
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online"
+          },
+          "left": {
+            "type": "boolean",
+            "title": "Left"
+          },
+          "registered_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Registered At"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Seen At"
+          },
+          "stop": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Stop"
+          }
+        },
+        "type": "object",
+        "required": [
+          "owner",
+          "name",
+          "version",
+          "description",
+          "task_types",
+          "modalities",
+          "languages",
+          "hardware",
+          "max_jobs",
+          "max_rows",
+          "params",
+          "shared",
+          "online",
+          "left",
+          "registered_at",
+          "last_seen_at",
+          "stop"
+        ],
+        "title": "HeartbeatOut"
+      },
+      "HoldoutIn": {
+        "properties": {
+          "split": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split",
+            "description": "Hold out the answered rows of this split"
+          },
+          "fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.9,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fraction",
+            "description": "Hold out this fraction of the answered rows"
+          },
+          "seed": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "description": "Draws the fraction: the same seed holds out the same rows",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "HoldoutIn",
+        "description": "Which rows are kept back to be scored. Without either, the `test` split if the dataset has one, else a fifth of\nthe answered rows."
       },
       "ImageOut": {
         "properties": {
@@ -14399,6 +15016,67 @@
         ],
         "title": "PartsOut"
       },
+      "PlanOut": {
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "train_rows": {
+            "type": "integer",
+            "title": "Train Rows"
+          },
+          "held_out_rows": {
+            "type": "integer",
+            "title": "Held Out Rows"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Labels"
+          },
+          "too_few": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Too Few"
+          },
+          "holdout": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Holdout"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "train_rows",
+          "held_out_rows",
+          "labels",
+          "too_few",
+          "holdout",
+          "problems"
+        ],
+        "title": "PlanOut",
+        "description": "What a training would learn from and hold out, counted before it starts. Never the answers themselves."
+      },
       "PreannotatorIn": {
         "properties": {
           "version": {
@@ -14625,49 +15303,55 @@
         ],
         "title": "ProfileOut"
       },
-      "ProgressOut": {
+      "ProgressIn": {
         "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total",
-            "description": "Rows in the latest version of the dataset"
+          "lease": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease"
           },
-          "mine": {
-            "type": "integer",
-            "title": "Mine",
-            "description": "Answers of the person who asks"
+          "step": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step",
+            "description": "`epoch 2/5`, `rows seen: 1200`"
           },
-          "mine_submitted": {
-            "type": "integer",
-            "title": "Mine Submitted"
+          "metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "maxLength": 100
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "title": "Metrics",
+            "description": "`loss`, a validation score…"
           },
-          "answered_rows": {
-            "type": "integer",
-            "title": "Answered Rows",
-            "description": "Rows that have at least one answer, from anybody"
-          },
-          "annotators": {
-            "type": "integer",
-            "title": "Annotators"
-          },
-          "by_label": {
+          "log": {
             "items": {
-              "$ref": "#/components/schemas/LabelCountOut"
+              "type": "string",
+              "maxLength": 500
             },
             "type": "array",
-            "title": "By Label"
+            "maxItems": 200,
+            "title": "Log"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "total",
-          "mine",
-          "mine_submitted",
-          "answered_rows",
-          "annotators",
-          "by_label"
+          "lease"
         ],
-        "title": "ProgressOut"
+        "title": "ProgressIn",
+        "description": "How it goes, as the trainer says it: it is shown as declared by the trainer."
       },
       "ProposalIn": {
         "properties": {
@@ -16486,76 +17170,6 @@
         ],
         "title": "TaskMetricsOut"
       },
-      "TaskOut": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "dataset": {
-            "type": "string",
-            "title": "Dataset",
-            "description": "`owner/name` of the dataset"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "type": {
-            "type": "string",
-            "title": "Type"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "config": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Config"
-          },
-          "labels": {
-            "items": {
-              "$ref": "#/components/schemas/LabelOut"
-            },
-            "type": "array",
-            "title": "Labels"
-          },
-          "created_by_username": {
-            "type": "string",
-            "title": "Created By Username"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "can_edit": {
-            "type": "boolean",
-            "title": "Can Edit"
-          },
-          "can_annotate": {
-            "type": "boolean",
-            "title": "Can Annotate"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "dataset",
-          "name",
-          "type",
-          "status",
-          "config",
-          "labels",
-          "created_by_username",
-          "created_at",
-          "can_edit",
-          "can_annotate"
-        ],
-        "title": "TaskOut"
-      },
       "TaskPatch": {
         "properties": {
           "name": {
@@ -16896,6 +17510,172 @@
           "last_seen_at"
         ],
         "title": "TrainerOut"
+      },
+      "TrainingIn": {
+        "properties": {
+          "trainer": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^[^/]+/[^/]+$",
+            "title": "Trainer",
+            "description": "`owner/name`"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params",
+            "description": "The hyperparameters, checked against its schema"
+          },
+          "holdout": {
+            "$ref": "#/components/schemas/HoldoutIn"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "trainer"
+        ],
+        "title": "TrainingIn"
+      },
+      "TrainingOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Task Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "trainer": {
+            "type": "string",
+            "title": "Trainer"
+          },
+          "trainer_version": {
+            "type": "string",
+            "title": "Trainer Version"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "holdout": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Holdout"
+          },
+          "train_rows": {
+            "type": "integer",
+            "title": "Train Rows"
+          },
+          "held_out_rows": {
+            "type": "integer",
+            "title": "Held Out Rows"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Labels"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version"
+          },
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "declared_metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Declared Metrics"
+          },
+          "logs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Logs"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "started_by": {
+            "type": "string",
+            "title": "Started By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "status",
+          "trainer",
+          "trainer_version",
+          "params",
+          "holdout",
+          "train_rows",
+          "held_out_rows",
+          "labels",
+          "dataset_version",
+          "step",
+          "declared_metrics",
+          "logs",
+          "error",
+          "started_by",
+          "created_at",
+          "started_at",
+          "updated_at"
+        ],
+        "title": "TrainingOut"
       },
       "UnreadCountOut": {
         "properties": {
@@ -17380,6 +18160,50 @@
         "title": "WarningOut",
         "description": "A value that does not follow the formats of its label: kept as written, and told."
       },
+      "app__schemas__annotation__ProgressOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Rows in the latest version of the dataset"
+          },
+          "mine": {
+            "type": "integer",
+            "title": "Mine",
+            "description": "Answers of the person who asks"
+          },
+          "mine_submitted": {
+            "type": "integer",
+            "title": "Mine Submitted"
+          },
+          "answered_rows": {
+            "type": "integer",
+            "title": "Answered Rows",
+            "description": "Rows that have at least one answer, from anybody"
+          },
+          "annotators": {
+            "type": "integer",
+            "title": "Annotators"
+          },
+          "by_label": {
+            "items": {
+              "$ref": "#/components/schemas/LabelCountOut"
+            },
+            "type": "array",
+            "title": "By Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "mine",
+          "mine_submitted",
+          "answered_rows",
+          "annotators",
+          "by_label"
+        ],
+        "title": "ProgressOut"
+      },
       "app__schemas__annotation__RowsOut": {
         "properties": {
           "split": {
@@ -17434,6 +18258,76 @@
           "rows"
         ],
         "title": "RowsOut"
+      },
+      "app__schemas__annotation__TaskOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "dataset": {
+            "type": "string",
+            "title": "Dataset",
+            "description": "`owner/name` of the dataset"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/LabelOut"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "created_by_username": {
+            "type": "string",
+            "title": "Created By Username"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          },
+          "can_annotate": {
+            "type": "boolean",
+            "title": "Can Annotate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset",
+          "name",
+          "type",
+          "status",
+          "config",
+          "labels",
+          "created_by_username",
+          "created_at",
+          "can_edit",
+          "can_annotate"
+        ],
+        "title": "TaskOut"
       },
       "app__schemas__dataset__RowsOut": {
         "properties": {
@@ -17894,6 +18788,135 @@
           "gpu_memory_gb"
         ],
         "title": "HardwareOut"
+      },
+      "app__schemas__training__ClaimOut": {
+        "properties": {
+          "lease": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lease"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__schemas__training__TaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/LabelOut"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "train_rows": {
+            "type": "integer",
+            "title": "Train Rows",
+            "default": 0
+          },
+          "held_out_rows": {
+            "type": "integer",
+            "title": "Held Out Rows",
+            "default": 0
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version"
+          }
+        },
+        "type": "object",
+        "title": "ClaimOut",
+        "description": "A job for a trainer. Without work, `lease` is null."
+      },
+      "app__schemas__training__ProgressOut": {
+        "properties": {
+          "stop": {
+            "type": "boolean",
+            "title": "Stop"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stop"
+        ],
+        "title": "ProgressOut"
+      },
+      "app__schemas__training__TaskOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "config"
+        ],
+        "title": "TaskOut"
       }
     }
   }
