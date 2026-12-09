@@ -2810,6 +2810,18 @@ export interface components {
             token: string;
         };
         /**
+         * DataFileOut
+         * @description A file of data for this lease only: an address of the storage that stops working a little after it ends.
+         */
+        DataFileOut: {
+            /** Url */
+            url: string;
+            /** Rows */
+            rows: number;
+            /** Format */
+            format: string;
+        };
+        /**
          * DatasetChange
          * @description What to change: the fields that are not sent stay as they are, and at least one is needed.
          */
@@ -5704,6 +5716,10 @@ export interface components {
             held_out_rows: number;
             /** Dataset Version */
             dataset_version?: number | null;
+            /** Data */
+            data?: {
+                [key: string]: components["schemas"]["DataFileOut"];
+            };
         };
         /** TrainingFailIn */
         TrainingFailIn: {

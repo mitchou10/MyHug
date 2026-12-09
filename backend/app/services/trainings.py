@@ -17,7 +17,7 @@ from app.models.training import FAILED, OPEN_JOB_STATUSES, QUEUED, RUNNING, STOP
 from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.trainings import TrainingRepository
-from app.services import registry
+from app.services import registry, training_data
 from app.services.actor import Actor
 from app.services.annotations import AnnotationService
 from app.services.dataset_access import EDITORS
@@ -34,6 +34,7 @@ from app.services.errors import (
     TrainingNotFound,
 )
 from app.services.trainers import TrainerService, is_online
+from app.storage import ObjectStore
 
 DEFAULT_HELD_SPLIT = "test"
 DEFAULT_FRACTION = 0.2
@@ -70,6 +71,10 @@ class Plan:
     holdout: dict[str, Any] = field(default_factory=dict)
     fingerprint: str = ""
     problems: list[str] = field(default_factory=list)
+    # The rows to train on and the rows held out, and the answer counted for each row. Never shown or kept as such.
+    train: list[tuple[str, int]] = field(default_factory=list)
+    held: list[tuple[str, int]] = field(default_factory=list)
+    chosen: dict[tuple[str, int], Annotation] = field(default_factory=dict)
 
     def kept(self) -> dict[str, Any]:
         return {
@@ -83,6 +88,16 @@ class Plan:
 
 
 @dataclass(frozen=True)
+class SignedData:
+    """A file of data as a trainer reads it: an address of the storage that stops working a little after the lease, and
+    how many rows it has."""
+
+    url: str
+    rows: int
+    format: str = "jsonl"
+
+
+@dataclass(frozen=True)
 class Claim:
     """A job for a trainer: under which lease, until when, what the task is and with which hyperparameters."""
 
@@ -91,6 +106,7 @@ class Claim:
     labels: list[AnnotationLabel]
     lease: uuid.UUID
     expires_at: datetime
+    data: dict[str, SignedData] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -175,7 +191,19 @@ def make_plan(
     for r in rows:
         a = one[r]
         digest.update(f"{r[0]}|{r[1]}|{a.id}|{a.updated_at.isoformat()}|{r in held}\n".encode())
-    return Plan(version, len(train), len(held), counts, too_few, described, digest.hexdigest(), problems)
+    return Plan(
+        version,
+        len(train),
+        len(held),
+        counts,
+        too_few,
+        described,
+        digest.hexdigest(),
+        problems,
+        train,
+        sorted(held),
+        one,
+    )
 
 
 def clean_metrics(given: dict[str, Any], kept: dict[str, Any]) -> dict[str, Any]:
@@ -200,7 +228,9 @@ class TrainingService:
         trainings: TrainingRepository,
         trainers: TrainerService,
         versions: DatasetVersionRepository,
+        store: ObjectStore,
     ) -> None:
+        self._store = store
         self._annotations = annotations
         self._answers = answers
         self._trainings = trainings
@@ -234,6 +264,8 @@ class TrainingService:
         if role not in EDITORS:
             raise NotAllowed
         owner, _, name = trainer.partition("/")
+        if task.type not in training_data.SUPPORTED:
+            raise InvalidTraining(f"A trainer cannot be given the answers to {task.type} yet")
         found = await self._trainers.usable(actor, owner, name)
         if task.type not in found.task_types:
             raise InvalidTraining(f"This trainer does not train {task.type}: it trains {', '.join(found.task_types)}")
@@ -271,8 +303,44 @@ class TrainingService:
         )
         self._trainings.add(job)
         await self._trainings.flush()
+        try:
+            await self._write_data(actor, job, task, dataset, plan)
+        except BaseException:
+            await self._trainings.rollback()
+            await self._store.delete_many(training_data_keys(job.id))
+            raise
         await self._trainings.commit()
+        await self._trainings.refresh(job)
         return job
+
+    async def _write_data(self, actor: Actor, job: TrainingJob, task: AnnotationTask, dataset: Any, plan: Plan) -> None:
+        """Makes the two files of the job: the rows to train on with their answer, and the rows held out without."""
+        labels = await self._answers.labels(task.id)
+        inputs = await training_data.read_inputs(
+            self._annotations, actor, task, dataset, set(plan.train) | set(plan.held)
+        )
+        answers = await training_data.answers_of(self._answers, task, labels, [plan.chosen[row] for row in plan.train])
+        train = [
+            {"split": s, "row_index": i, **inputs[(s, i)], "answer": answers[plan.chosen[(s, i)].id]}
+            for s, i in plan.train
+            if (s, i) in inputs
+        ]
+        held = [{"split": s, "row_index": i, **inputs[(s, i)]} for s, i in plan.held if (s, i) in inputs]
+        keys: list[str] = []
+        for part, records in ((training_data.TRAIN, train), (training_data.HELD_OUT, held)):
+            key = training_data.key_of(job.id, part)
+            await self._store.put(key, training_data.lines(records), training_data.CONTENT_TYPE)
+            keys.append(key)
+        job.data_keys = keys
+        job.plan = {**job.plan, "train_rows": len(train), "held_out_rows": len(held)}
+        if len(train) < settings.TRAINING_MIN_TRAIN_ROWS or len(held) < settings.TRAINING_MIN_HELD_OUT_ROWS:
+            raise InvalidTraining("Too many rows of the dataset could not be read: try again")
+
+    async def _release(self, job: TrainingJob) -> None:
+        """Lets go of the files made for a job that is over."""
+        if job.data_keys:
+            await self._store.delete_many(list(job.data_keys))
+            job.data_keys = []
 
     # ---- what a person sees and does
 
@@ -305,6 +373,7 @@ class TrainingService:
             if job.status == QUEUED:
                 job.lease_token = job.lease_until = None
             job.status = STOPPED
+            await self._release(job)
             await self._trainings.commit()
             await self._trainings.refresh(job)
         return job
@@ -350,18 +419,25 @@ class TrainingService:
                 raise NotAllowed
         except ServiceError:
             job.status, job.error = FAILED, "The person who launched this training can no longer read the dataset"
+            await self._release(job)
             await self._trainings.commit()
             return None
         if found.owner != dataset.owner.lower() and not dataset.allow_external_preannotators:
             job.status, job.error = FAILED, "The owner of the dataset no longer lets this trainer read its rows"
+            await self._release(job)
             await self._trainings.commit()
             return None
         lease, until = uuid.uuid4(), now + timedelta(seconds=settings.TRAINING_LEASE_SECONDS)
         job.status, job.lease_token, job.lease_until, job.tries = RUNNING, lease, until, job.tries + 1
         job.started_at = job.started_at or now
         labels = await self._answers.labels(task.id)
+        expires_in = settings.TRAINING_LEASE_SECONDS + settings.TRAINING_DATA_URL_GRACE_SECONDS
+        data = {
+            part: SignedData(await self._store.presign_get(key, expires_in), job.plan.get(f"{part}_rows", 0))
+            for part, key in zip(("train", "held_out"), job.data_keys, strict=False)
+        }
         await self._trainings.commit()
-        return Claim(job, task, labels, lease, until)
+        return Claim(job, task, labels, lease, until, data)
 
     async def _held(self, actor: Actor, owner: str, name: str, job_id: uuid.UUID, lease: uuid.UUID) -> TrainingJob:
         found = await self._trainers.own(actor, owner, name)
@@ -407,6 +483,7 @@ class TrainingService:
         job = await self._held(actor, owner, name, job_id, lease)
         if job.status == RUNNING:
             job.status, job.error = FAILED, reason[:MAX_ERROR]
+            await self._release(job)
         job.lease_token = job.lease_until = None
         await self._trainings.commit()
 
@@ -439,7 +516,11 @@ class TrainingService:
                 trainer = await self._trainings.trainer_of(job)
                 if trainer is None or (trainer.left_at or trainer.last_seen_at) < gone_before:
                     job.status, job.error = FAILED, "The trainer is gone"
+            if job.status not in OPEN_JOB_STATUSES:
+                await self._release(job)
             changed += job.status != before
+        for job in await self._trainings.ended_with_data():
+            await self._release(job)
         for job in await self._trainings.stopped_with_lease():
             if job.lease_until is None or job.lease_until < now:
                 job.lease_token = job.lease_until = None
@@ -447,4 +528,8 @@ class TrainingService:
         return changed
 
 
-__all__ = ["Beat", "Claim", "Holdout", "Plan", "TrainingService", "make_plan"]
+def training_data_keys(job_id: uuid.UUID) -> list[str]:
+    return [training_data.key_of(job_id, part) for part in (training_data.TRAIN, training_data.HELD_OUT)]
+
+
+__all__ = ["Beat", "Claim", "Holdout", "Plan", "SignedData", "TrainingService", "make_plan"]

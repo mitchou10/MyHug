@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -281,3 +282,73 @@ async def test_a_trainer_run_by_somebody_else_gets_the_rows_only_if_the_dataset_
     await db.execute(__import__("sqlalchemy").text("UPDATE datasets SET allow_external_preannotators = true"))
     await db.commit()
     assert (await client.post(f"/api/tasks/{task['id']}/trainings", json={"trainer": "bob/tfidf"})).status_code == 201
+
+
+def lines_of(store, key: str) -> list[dict]:
+    return [json.loads(line) for line in store.objects[key].data.decode().splitlines()]
+
+
+def data_keys(store) -> list[str]:
+    return sorted(k for k in store.objects if k.startswith("training/"))
+
+
+async def test_the_trainer_is_given_the_rows_to_learn_from_with_their_answers_and_the_held_out_without(
+    client, ready, small, store
+) -> None:
+    _, job = await started(client)
+    assert len(data_keys(store)) == 2  # made when the training is launched
+    first = await claim(client)
+    assert set(first["data"]) == {"train", "held_out"}
+    train, held = first["data"]["train"], first["data"]["held_out"]
+    assert (train["rows"], held["rows"], train["format"]) == (5, 2, "jsonl")
+    assert train["url"].startswith("memory://get/training/") and held["url"] != train["url"]
+    rows = lines_of(store, f"training/{job['id']}/train.jsonl")
+    assert [(r["split"], r["row_index"], r["text"], r["answer"]) for r in rows] == [
+        ("train", 0, "great", {"label": "pos"}),
+        ("train", 1, "awful", {"label": "neg"}),
+        ("train", 2, "fine", {"label": "pos"}),
+        ("train", 3, "bad", {"label": "neg"}),
+        ("train", 4, "ok", {"label": "pos"}),
+    ]
+    held_out = lines_of(store, f"training/{job['id']}/held_out.jsonl")
+    assert [(r["split"], r["row_index"], r["text"]) for r in held_out] == [("test", 0, "nice"), ("test", 1, "horrible")]
+    assert all("answer" not in r and "label" not in r for r in held_out)  # their answers never leave
+    assert b"pos" not in store.objects[f"training/{job['id']}/held_out.jsonl"].data
+
+
+async def test_the_files_are_what_was_counted_even_if_an_answer_changes_later(client, ready, small, store) -> None:
+    task, job = await started(client)
+    await client.put(answer_url(task, "train", 0), json={"label_id": label(task, "neg"), "status": "submitted"})
+    rows = lines_of(store, f"training/{job['id']}/train.jsonl")
+    assert rows[0]["answer"] == {"label": "pos"}  # as it was when the training was launched
+
+
+async def test_the_files_go_when_the_job_is_over(client, ready, small, store, db, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "WORKER_API_KEY", WORKER["X-Api-Key"])
+    task, job = await started(client)
+    assert len(data_keys(store)) == 2
+    await client.post(f"/api/trainings/{job['id']}/stop")
+    assert data_keys(store) == []
+    again = (await launch(client, task)).json()
+    lease = (await claim(client))["lease"]
+    assert len(data_keys(store)) == 2
+    body = {"lease": lease, "reason": "out of memory"}
+    await client.post(url(what=f"/jobs/{again['id']}/fail"), json=body)
+    assert data_keys(store) == []
+    # a job that is over and left files behind (a crash) is cleaned by the sweep
+    await store.put(f"training/{again['id']}/train.jsonl", b"x", "application/x-ndjson")
+    await db.execute(
+        update(TrainingJob)
+        .where(TrainingJob.id == again["id"])
+        .values(data_keys=[f"training/{again['id']}/train.jsonl"])
+    )
+    await db.commit()
+    await client.post("/api/internal/dataset-uploads/expire", headers=WORKER)
+    assert data_keys(store) == []
+
+
+async def test_a_kind_of_task_whose_answers_cannot_be_given_yet_is_refused(client, ready, small) -> None:
+    await register(client, task_types=["classification", "cell_review"])
+    task = await make(client, name="cells", type="cell_review", labels=[{"name": "bad"}], text_column=None)
+    refused = await launch(client, task)
+    assert refused.status_code in (404, 422)

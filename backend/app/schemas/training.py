@@ -131,6 +131,14 @@ class TrainingTaskOut(BaseModel):
     config: dict[str, Any]
 
 
+class DataFileOut(BaseModel):
+    """A file of data for this lease only: an address of the storage that stops working a little after it ends."""
+
+    url: str
+    rows: int
+    format: str
+
+
 class TrainingClaimOut(BaseModel):
     """A job for a trainer. Without work, `lease` is null."""
 
@@ -143,6 +151,9 @@ class TrainingClaimOut(BaseModel):
     train_rows: int = 0
     held_out_rows: int = 0
     dataset_version: int | None = None
+    # `train`: one line for each row, with its input and its `answer`. `held_out`: the inputs of the rows kept back to
+    # be scored, with no answer: predict them and send what you predict.
+    data: dict[str, DataFileOut] = Field(default_factory=dict)
 
     @classmethod
     def of(cls, claim: Claim | None) -> "TrainingClaimOut":
@@ -161,6 +172,7 @@ class TrainingClaimOut(BaseModel):
             train_rows=job.plan.get("train_rows", 0),
             held_out_rows=job.plan.get("held_out_rows", 0),
             dataset_version=job.plan.get("version"),
+            data={part: DataFileOut(url=d.url, rows=d.rows, format=d.format) for part, d in claim.data.items()},
         )
 
 

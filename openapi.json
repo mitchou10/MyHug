@@ -10267,6 +10267,30 @@
         "title": "CreatedAccessTokenOut",
         "description": "The answer to making a token, and the only time `token` is given: it cannot be read again."
       },
+      "DataFileOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "rows",
+          "format"
+        ],
+        "title": "DataFileOut",
+        "description": "A file of data for this lease only: an address of the storage that stops working a little after it ends."
+      },
       "DatasetChange": {
         "properties": {
           "description": {
@@ -17910,6 +17934,13 @@
               }
             ],
             "title": "Dataset Version"
+          },
+          "data": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DataFileOut"
+            },
+            "type": "object",
+            "title": "Data"
           }
         },
         "type": "object",
