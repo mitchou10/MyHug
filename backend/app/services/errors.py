@@ -426,6 +426,34 @@ class TooManyTrainers(ServiceError):
     message = "Too many trainers"
 
 
+class TrainerOffline(ServiceError):
+    message = "This trainer is not there: start it, and try again"
+
+
+class InvalidTraining(ServiceError):
+    message = "This training cannot be made"
+
+
+class TrainingNotFound(ServiceError):
+    message = "This training does not exist"
+
+
+class TrainingInProgress(ServiceError):
+    message = "A training is already going on for this task"
+
+
+class TrainingLimitReached(ServiceError):
+    message = "Too many trainings for this task today: wait, or stop asking"
+
+
+class TrainingNotRunning(ServiceError):
+    message = "This training is not running"
+
+
+class TrainingLeaseLost(ServiceError):
+    message = "The lease of this training ended and it was given elsewhere, or it was stopped"
+
+
 class RunNotRunning(ServiceError):
     message = "This run takes no more proposals: resume it first"
 

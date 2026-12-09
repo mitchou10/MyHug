@@ -10,6 +10,7 @@ from app.config import settings
 from app.models import Preannotator
 from app.models.dataset import MODALITIES
 from app.repositories.preannotators import PreannotatorRepository
+from app.services import registry
 from app.services.actor import Actor
 from app.services.annotations import IMPLEMENTED
 from app.services.dataset_access import DatasetAccess
@@ -20,7 +21,7 @@ from app.services.errors import (
     PreannotatorNotFound,
     TooManyPreannotators,
 )
-from app.services.registry import MAX_LANGUAGES, MAX_PARAMS, NAME, ParamInput, check_param, is_alive, is_number
+from app.services.registry import MAX_LANGUAGES, MAX_PARAMS, NAME, ParamInput, check_param, is_alive
 
 INTERACTIVE = ("image_detection", "image_segmentation")  # what a click can outline
 MAX_BATCH = 2000
@@ -58,33 +59,8 @@ def is_online(p: Preannotator) -> bool:
 
 
 def resolve_params(schema: list[dict[str, Any]], given: dict[str, Any]) -> dict[str, Any]:
-    """The parameters of a run: what a person gave, checked against what the preannotator accepts, with the defaults
-    of the ones they left out. A parameter it does not know, or a value that does not fit, is refused."""
-    known = {p["name"]: p for p in schema}
-    unknown = [k for k in given if k not in known]
-    if unknown:
-        raise InvalidPreannotator(f"This preannotator has no parameter {', '.join(sorted(unknown))}")
-    out: dict[str, Any] = {}
-    for name, spec in known.items():
-        value = given.get(name, spec["default"])
-        if value is None:
-            continue
-        kind = spec["type"]
-        ok = (
-            (kind == "string" and isinstance(value, str) and len(value) <= 5000)
-            or (kind == "integer" and is_number(value) and float(value).is_integer())
-            or (kind == "number" and is_number(value))
-            or (kind == "boolean" and isinstance(value, bool))
-            or (kind == "choice" and value in spec["choices"])
-        )
-        if not ok:
-            raise InvalidPreannotator(f"The value of {name} is not a {kind}")
-        if kind in ("integer", "number") and (
-            (spec["min"] is not None and value < spec["min"]) or (spec["max"] is not None and value > spec["max"])
-        ):
-            raise InvalidPreannotator(f"The value of {name} is outside of its bounds")
-        out[name] = int(value) if kind == "integer" else value
-    return out
+    """The parameters of a run, checked against what the preannotator accepts (see `registry.resolve_params`)."""
+    return registry.resolve_params(schema, given, InvalidPreannotator, "preannotator")
 
 
 class PreannotatorService:

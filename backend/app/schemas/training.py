@@ -1,0 +1,196 @@
+import math
+import uuid
+from datetime import datetime
+from typing import Annotated, Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.config import settings
+from app.schemas.annotation import LabelOut
+from app.schemas.trainer import TrainerOut
+from app.services.trainings import Beat, Claim, Holdout, Plan
+
+
+class HoldoutIn(BaseModel):
+    """Which rows are kept back to be scored. Without either, the `test` split if the dataset has one, else a fifth of
+    the answered rows."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    split: str | None = Field(None, max_length=50, description="Hold out the answered rows of this split")
+    fraction: float | None = Field(
+        None, gt=0, le=0.9, allow_inf_nan=False, description="Hold out this fraction of the answered rows"
+    )
+    seed: int = Field(0, ge=0, le=2**31 - 1, description="Draws the fraction: the same seed holds out the same rows")
+
+    @field_validator("fraction")
+    @classmethod
+    def _one_way(cls, value: float | None, info: Any) -> float | None:
+        if value is not None and info.data.get("split") is not None:
+            raise ValueError("Hold out a split or a fraction, not both")
+        return value
+
+    def to_holdout(self) -> Holdout:
+        return Holdout(self.split, self.fraction, self.seed)
+
+
+class PlanOut(BaseModel):
+    """What a training would learn from and hold out, counted before it starts. Never the answers themselves."""
+
+    version: int | None
+    train_rows: int
+    held_out_rows: int
+    labels: dict[str, int]
+    too_few: list[str]
+    holdout: dict[str, Any]
+    problems: list[str]
+
+    @classmethod
+    def of(cls, plan: Plan) -> "PlanOut":
+        return cls(
+            version=plan.version,
+            train_rows=plan.train_rows,
+            held_out_rows=plan.held_out_rows,
+            labels=plan.labels,
+            too_few=plan.too_few,
+            holdout=plan.holdout,
+            problems=plan.problems,
+        )
+
+
+class TrainingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    trainer: str = Field(max_length=300, pattern=r"^[^/]+/[^/]+$", description="`owner/name`")
+    params: dict[str, Any] = Field(default_factory=dict, description="The hyperparameters, checked against its schema")
+    holdout: HoldoutIn = Field(default_factory=HoldoutIn)
+
+
+class TrainingOut(BaseModel):
+    id: uuid.UUID
+    task_id: uuid.UUID
+    status: str
+    trainer: str
+    trainer_version: str
+    params: dict[str, Any]
+    holdout: dict[str, Any]
+    # What was counted when it was launched.
+    train_rows: int
+    held_out_rows: int
+    labels: dict[str, int]
+    dataset_version: int | None
+    # What the trainer says of how it goes. Declared by the trainer: the platform did not measure any of it.
+    step: str
+    declared_metrics: dict[str, float]
+    logs: list[str]
+    error: str | None
+    started_by: str
+    created_at: datetime
+    started_at: datetime | None
+    updated_at: datetime
+
+    @classmethod
+    def of(cls, job: Any) -> "TrainingOut":
+        plan = job.plan
+        return cls(
+            id=job.id,
+            task_id=job.task_id,
+            status=job.status,
+            trainer=job.trainer,
+            trainer_version=job.trainer_version,
+            params=job.params,
+            holdout=job.holdout,
+            train_rows=plan.get("train_rows", 0),
+            held_out_rows=plan.get("held_out_rows", 0),
+            labels=plan.get("labels", {}),
+            dataset_version=plan.get("version"),
+            step=job.step,
+            declared_metrics=job.metrics,
+            logs=job.logs,
+            error=job.error,
+            started_by=job.started_by_username,
+            created_at=job.created_at,
+            started_at=job.started_at,
+            updated_at=job.updated_at,
+        )
+
+
+class HeartbeatOut(TrainerOut):
+    # The trainings a person stopped: stop them cleanly.
+    stop: list[uuid.UUID]
+
+    @classmethod
+    def with_beat(cls, base: TrainerOut, beat: Beat) -> "HeartbeatOut":
+        return cls(**base.model_dump(), stop=beat.stop)
+
+
+class TaskOut(BaseModel):
+    id: uuid.UUID
+    type: str
+    name: str
+    config: dict[str, Any]
+
+
+class ClaimOut(BaseModel):
+    """A job for a trainer. Without work, `lease` is null."""
+
+    lease: uuid.UUID | None = None
+    expires_at: datetime | None = None
+    job: uuid.UUID | None = None
+    task: TaskOut | None = None
+    labels: list[LabelOut] = Field(default_factory=list)
+    params: dict[str, Any] = Field(default_factory=dict)
+    train_rows: int = 0
+    held_out_rows: int = 0
+    dataset_version: int | None = None
+
+    @classmethod
+    def of(cls, claim: Claim | None) -> "ClaimOut":
+        if claim is None:
+            return cls()
+        job = claim.job
+        return cls(
+            lease=claim.lease,
+            expires_at=claim.expires_at,
+            job=job.id,
+            task=TaskOut(id=claim.task.id, type=claim.task.type, name=claim.task.name, config=claim.task.config),
+            labels=[LabelOut.of(label) for label in claim.labels],
+            params=job.params,
+            train_rows=job.plan.get("train_rows", 0),
+            held_out_rows=job.plan.get("held_out_rows", 0),
+            dataset_version=job.plan.get("version"),
+        )
+
+
+class ProgressIn(BaseModel):
+    """How it goes, as the trainer says it: it is shown as declared by the trainer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lease: uuid.UUID
+    step: str | None = Field(None, max_length=200, description="`epoch 2/5`, `rows seen: 1200`")
+    metrics: dict[Annotated[str, Field(max_length=100)], float] = Field(
+        default_factory=dict, max_length=settings.TRAINING_MAX_METRICS, description="`loss`, a validation score…"
+    )
+    log: list[Annotated[str, Field(max_length=settings.TRAINING_MAX_LOG_LINE)]] = Field(
+        default_factory=list, max_length=settings.TRAINING_MAX_LOG_LINES
+    )
+
+    @field_validator("metrics")
+    @classmethod
+    def _finite(cls, value: dict[str, float]) -> dict[str, float]:
+        if any(not math.isfinite(v) for v in value.values()):
+            raise ValueError("A metric is a finite number")
+        return value
+
+
+class ProgressOut(BaseModel):
+    # True when a person stopped the job: stop cleanly. The lease is released.
+    stop: bool
+
+
+class FailIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lease: uuid.UUID
+    reason: str = Field(max_length=500)

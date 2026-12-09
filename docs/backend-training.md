@@ -45,3 +45,42 @@ paramètres, la règle « en ligne »), pas une seule table avec un `kind`:
 
 Un programme qui fait les deux s'enregistre sous le **même nom** dans les deux listes; le SDK le fait en un appel
 (#159). Une seule règle de présence, un seul code de contrôle des paramètres.
+
+## 2. La file des entraînements (#157)
+
+Une personne qui peut modifier le jeu de données **lance** un entraînement sur les réponses d'une tâche et choisit un
+entraîneur; l'entraîneur vient prendre le travail (pull). La plateforme n'entraîne rien.
+
+| Route | Rôle |
+|---|---|
+| `POST /api/tasks/{id}/trainings/plan` | Compte, avant de commencer: lignes d'entraînement, lignes tenues de côté, exemples par label, et `problems` (pourquoi ce serait refusé). |
+| `POST /api/tasks/{id}/trainings` | Lance (201). 409 si un entraînement de la tâche attend ou tourne, 422 s'il n'y a pas assez à apprendre ou si l'entraîneur ne convient pas, 429 après trop de lancements dans la journée. |
+| `GET /api/tasks/{id}/trainings`, `GET /api/trainings/{id}` | Les entraînements d'une tâche, et un entraînement avec son avancement. |
+| `POST /api/trainings/{id}/stop` | Arrêter (refaire ne change rien). |
+| `POST /api/trainers/{owner}/{name}/claim` | L'entraîneur prend le plus ancien travail qui l'attend, sous un **bail**. |
+| `POST …/heartbeat` | Renouvelle le bail des travaux en cours, et répond `stop`: les travaux qu'une personne a arrêtés. |
+| `POST …/jobs/{id}/progress`, `POST …/jobs/{id}/fail` | Dire où il en est; dire qu'il n'a pas pu. |
+
+- **Les données comptées.** Les réponses données pour de bon (pas des brouillons) à la version courante du jeu, **une par
+  ligne** (la première donnée). Le consensus (#96) n'est pas encore utilisé. Le job garde le numéro de version et une
+  empreinte des réponses comptées.
+- **Ce qui est tenu de côté.** Un split (`test` par défaut s'il existe) ou une fraction des lignes répondues tirée avec une
+  graine (un cinquième par défaut). Ces lignes ne sont jamais entraînées; **leurs réponses ne sortent jamais**: la
+  plateforme calculera le score elle-même (#158).
+- **Refus.** Trop peu de lignes (`TRAINING_MIN_TRAIN_ROWS`, `TRAINING_MIN_HELD_OUT_ROWS`), un label avec moins de
+  `TRAINING_MIN_LABEL_EXAMPLES` exemples (classification), trop de lignes (`TRAINING_MAX_ROWS` ou `max_rows` de
+  l'entraîneur), un entraîneur d'une autre personne quand le jeu n'autorise pas d'envoyer ses lignes dehors (le même
+  réglage que pour les préannotateurs).
+- **Le bail.** `queued` → `running` à la prise. Le bail dure `TRAINING_LEASE_SECONDS` et chaque battement le renouvelle. Sans
+  nouvelle, le travail retourne dans la file (`TRAINING_MAX_TRIES` essais), puis échoue avec la raison. Un entraînement qui
+  dépasse `TRAINING_MAX_RUNNING_SECONDS` échoue; un travail qui attend un entraîneur parti depuis
+  `TRAINING_ABANDON_AFTER_SECONDS` aussi. Le balayage est celui de `/api/internal/dataset-uploads/expire`.
+- **Ce que dit l'entraîneur.** Une étape, des métriques (nombres finis, `TRAINING_MAX_METRICS`) et quelques lignes de log
+  (les `TRAINING_MAX_LOG_LINES` dernières). Ce sont des chiffres **déclarés par l'entraîneur**, jamais des résultats de la
+  plateforme. Au-delà de `TRAINING_MAX_PROGRESS_BYTES`: 413.
+- **L'arrêt.** Un travail en attente s'arrête tout de suite. Pour un travail en cours, l'entraîneur l'apprend au battement
+  suivant (`stop`) ou à son prochain `progress` (`stop: true`), qui lui retire le bail: il s'arrête proprement.
+
+**Pas encore là**: les données remises à l'entraîneur par adresses signées (un fichier par split) et la fin d'un travail
+avec un modèle et son score (#158). Le claim donne pour l'instant la tâche, les labels, les hyperparamètres et les
+comptes.

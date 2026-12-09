@@ -72,6 +72,22 @@ class Settings(BaseSettings):
     TRAINER_ONLINE_AFTER_SECONDS: int = 90
     TRAINERS_MAX: int = 50
     TRAINER_MAX_JOBS: int = 16
+    # Training jobs: how long a lease lasts without a heartbeat, how many tries a job has, how long it may run, the most
+    # rows it holds, the jobs a task may have in a day, what has to be there to learn from (rows to train on, rows held
+    # out, examples of each label), and how much a trainer may say while it works.
+    TRAINING_LEASE_SECONDS: int = 120
+    TRAINING_MAX_TRIES: int = 3
+    TRAINING_MAX_RUNNING_SECONDS: int = 24 * 3600
+    TRAINING_ABANDON_AFTER_SECONDS: int = 3600  # a queued job whose trainer has been gone for that long fails
+    TRAINING_MAX_ROWS: int = 1_000_000
+    TRAINING_MAX_JOBS_PER_DAY: int = 10
+    TRAINING_MIN_TRAIN_ROWS: int = 10
+    TRAINING_MIN_HELD_OUT_ROWS: int = 5
+    TRAINING_MIN_LABEL_EXAMPLES: int = 3
+    TRAINING_MAX_METRICS: int = 50
+    TRAINING_MAX_LOG_LINES: int = 200
+    TRAINING_MAX_LOG_LINE: int = 500
+    TRAINING_MAX_PROGRESS_BYTES: int = 20_000
     # A run given to a preannotator: the most rows it holds, how long a batch is held before it is given to another
     # try, how many tries a row has, and how long a preannotator may be gone before its runs are given up.
     PREANNOTATION_MAX_ITEMS: int = 200_000

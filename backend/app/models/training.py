@@ -2,11 +2,17 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, Integer, String, UniqueConstraint, Uuid, func, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, Uuid, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
+
+# A training job waits for a trainer (`queued`), is being done under a lease (`running`), was stopped by a person
+# (`stopped`), or ended: `done` (a model came out of it) or `failed` (and `error` says why).
+QUEUED, RUNNING, STOPPED, DONE, FAILED = "queued", "running", "stopped", "done", "failed"
+JOB_STATUSES = (QUEUED, RUNNING, STOPPED, DONE, FAILED)
+OPEN_JOB_STATUSES = (QUEUED, RUNNING)
 
 
 class Trainer(Base):
@@ -47,3 +53,49 @@ class Trainer(Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # Set when it says it leaves: it is offline until it registers again.
     left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TrainingJob(Base):
+    """A training of a model on the answers of a task, given to a trainer. The platform runs nothing: the trainer
+    comes to take the job (a **claim**) under a lease that its heartbeats renew; when it stops answering, the job goes
+    back to the queue, up to a number of tries. `plan` is what was counted when the job was launched (the rows to train
+    on and the rows held out, never their answers); `metrics` and `logs` are **what the trainer says**, kept as it said
+    them, never a result of the platform."""
+
+    __tablename__ = "training_jobs"
+    __table_args__ = (
+        CheckConstraint(f"status IN ({', '.join(repr(s) for s in JOB_STATUSES)})", name="status"),
+        CheckConstraint("tries >= 0", name="tries"),
+        Index("ix_training_jobs_task_id_created_at", "task_id", "created_at"),
+        Index("ix_training_jobs_trainer_id_status", "trainer_id", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    task_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("annotation_tasks.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(10), default=QUEUED, server_default=QUEUED)
+    # The trainer it was given to. It stays when the trainer is gone, so that the job can be read, but points to
+    # nothing.
+    trainer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("trainers.id", ondelete="SET NULL"))
+    trainer: Mapped[str] = mapped_column(String(255))
+    trainer_version: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    # The hyperparameters, checked against what the trainer accepts, with the defaults of the ones left out.
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    # How the rows are held out (`split` or `fraction` and `seed`) and what was counted (see the service).
+    holdout: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    plan: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    started_by: Mapped[str] = mapped_column(String(255))
+    started_by_username: Mapped[str] = mapped_column(String(255))
+    # The lease: whoever holds the token works on the job until `lease_until`, which the heartbeats push forward.
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # What the trainer says of how it goes: a step, its own metrics (declared), a few lines of log.
+    step: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    metrics: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    logs: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    error: Mapped[str | None] = mapped_column(String(500))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
