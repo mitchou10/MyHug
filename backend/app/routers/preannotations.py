@@ -92,7 +92,12 @@ async def start_run(
 ) -> RunOut:
     if data.preannotator is not None:
         view = await queue.start(
-            actor, task_id, preannotator=data.preannotator, params=data.params, selection=data.to_selection()
+            actor,
+            task_id,
+            preannotator=data.preannotator,
+            params=data.params,
+            selection=data.to_selection(),
+            trained=(data.trained.model, data.trained.version) if data.trained else None,
         )
         return RunOut.of(view)
     assert data.model is not None

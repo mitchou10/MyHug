@@ -14,6 +14,7 @@ from app.models import AnnotationLabel, AnnotationTask, PreannotationItem, Prean
 from app.models.preannotation import DONE, FAILED, QUEUED, RUNNING
 from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
+from app.repositories.model_versions import ModelVersionRepository
 from app.repositories.preannotations import PreannotationRepository
 from app.services.actor import Actor
 from app.services.annotations import COLUMNAR, IMAGES, REGIONAL, TABULAR, TRACKING, AnnotationService, ColumnSample
@@ -31,6 +32,7 @@ from app.services.errors import (
     ServiceError,
 )
 from app.services.image_files import SignedImage
+from app.services.model_access import ModelAccess
 from app.services.preannotations import PROPOSABLE, PreannotationService, ProposalItem, RunView
 from app.services.preannotators import PreannotatorService, is_online, resolve_params
 from app.services.timed_files import SignedMedia, SignedSeries
@@ -123,7 +125,11 @@ class PreannotationQueue:
         proposals: PreannotationRepository,
         preannotators: PreannotatorService,
         versions: DatasetVersionRepository,
+        models: ModelAccess,
+        model_versions: ModelVersionRepository,
     ) -> None:
+        self._models = models
+        self._model_versions = model_versions
         self._annotations = annotations
         self._answers = answers
         self._runs = runs
@@ -141,6 +147,7 @@ class PreannotationQueue:
         preannotator: str,
         params: dict[str, Any],
         selection: Selection,
+        trained: tuple[str, int] | None = None,
     ) -> RunView:
         """Gives a task to a preannotator. Refused when it does not answer this kind of task, is not there, or is not
         for the person; when a run given to a preannotator is already going on for the task; or when there is nothing
@@ -166,12 +173,18 @@ class PreannotationQueue:
         if await self._proposals.busy_run(task.id) is not None:
             raise RunInProgress
         resolved = resolve_params(found.params, params)
+        model_name, version_name = found.name, found.version
+        if trained is not None:
+            # The proposals are told by the model that was trained and its version, not by the program that serves it.
+            model_name, number = await self._trained(actor, trained)
+            version_name = str(number)
+            resolved = {**resolved, "_model": {"name": model_name, "version": number}}
         rows = await self._rows(task, dataset, selection)
         run = PreannotationRun(
             task_id=task.id,
             status=QUEUED,
-            model=found.name,
-            version=found.version,
+            model=model_name,
+            version=version_name,
             expected=len(rows),
             params=resolved,
             started_by=actor.user_id,
@@ -184,6 +197,16 @@ class PreannotationQueue:
         await self._proposals.add_items(run.id, rows)
         await self._proposals.commit()
         return (await self._runs.views_of([run], True))[0]
+
+    async def _trained(self, actor: Actor, trained: tuple[str, int]) -> tuple[str, int]:
+        """The model and the version, if the person can read them and the version is made."""
+        address, number = trained
+        owner, _, name = address.partition("/")
+        model, _ = await self._models.get_readable(actor, owner, name)
+        version = await self._model_versions.get(model.id, number)
+        if version is None:
+            raise InvalidRun("This model has no such version")
+        return f"{model.owner}/{model.name}", number
 
     async def _rows(self, task: AnnotationTask, dataset: Any, selection: Selection) -> list[tuple[str, int]]:
         if selection.mode not in MODES:

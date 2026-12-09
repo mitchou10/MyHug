@@ -33,7 +33,13 @@ async def plan(
 )
 async def start(task_id: uuid.UUID, data: TrainingIn, actor: ActorDep, service: TrainingServiceDep) -> TrainingOut:
     job = await service.start(
-        actor, task_id, trainer=data.trainer, params=data.params, holdout=data.holdout.to_holdout(), model=data.model
+        actor,
+        task_id,
+        trainer=data.trainer,
+        params=data.params,
+        holdout=data.holdout.to_holdout(),
+        model=data.model,
+        retrain_after=data.retrain_after,
     )
     return TrainingOut.of(job)
 

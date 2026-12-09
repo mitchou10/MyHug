@@ -331,6 +331,8 @@ def build_preannotation_queue(db: AsyncSession, store: ObjectStore) -> Preannota
         PreannotationRepository(db),
         build_preannotators(db),
         DatasetVersionRepository(db),
+        ModelAccess(ModelRepository(db)),
+        ModelVersionRepository(db),
     )
 
 

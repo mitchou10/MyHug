@@ -59,7 +59,7 @@ export function usePreannotators(dataset: string, taskType: string, enabled = tr
 export function useGiveTask(taskId: string) {
   const refresh = useRefreshRuns(taskId)
   return useMutation({
-    mutationFn: async (input: { preannotator: string; params: Record<string, unknown>; selection: { mode: 'unannotated' | 'all' | 'sample'; size?: number } }): Promise<ApiRun> =>
+    mutationFn: async (input: { preannotator: string; params: Record<string, unknown>; selection: { mode: 'unannotated' | 'all' | 'sample'; size?: number }; trained?: { model: string; version: number } }): Promise<ApiRun> =>
       toRun(await api<WireRun>(`${task(taskId)}/preannotations`, { method: 'POST', json: input })),
     onSuccess: refresh,
   })

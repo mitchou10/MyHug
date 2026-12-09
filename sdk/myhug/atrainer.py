@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from myhug import errors
+from myhug._served import companion, folder_of
 from myhug._trainer import (
     Claim,
     Job,
@@ -26,6 +27,7 @@ from myhug._trainer import (
 from myhug._transfer import ATTEMPTS, LocalFile, read_part
 from myhug.aclient import AsyncClient
 from myhug.apreannotator import _signals, _sleep, _try
+from myhug.apreannotator import aserve as aserve_preannotator
 from myhug.errors import ConnectionFailed, UploadError
 from myhug.preannotator import _wait_of
 from myhug.trainer import Trainer
@@ -149,6 +151,35 @@ async def _run(
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def _side(
+    trainer: Trainer, client: AsyncClient, poll_every: float, heartbeat_every: float, stop: asyncio.Event
+) -> "asyncio.Task[Any] | None":
+    """The preannotator of a trainer that can serve what it made, as a task until `stop`. The model is loaded in a
+    thread (`predict` runs in one), which asks this loop to download the files."""
+    if not trainer.serves_models():
+        return None
+    loop = asyncio.get_running_loop()
+
+    async def download(address: str, version: int) -> Path:
+        folder = folder_of(client.cache_dir, address, version)
+        await (await client.models.get(address)).download(folder, version=version)
+        return folder
+
+    def fetch(address: str, version: int) -> Path:
+        return asyncio.run_coroutine_threadsafe(download(address, version), loop).result()
+
+    return asyncio.create_task(
+        aserve_preannotator(
+            companion(trainer, fetch),
+            client,
+            poll_every=poll_every,
+            heartbeat_every=heartbeat_every,
+            stop=stop,
+            signals=False,
+        )
+    )
+
+
 async def aserve(
     trainer: Trainer,
     client: AsyncClient | None = None,
@@ -189,11 +220,13 @@ async def aserve(
                 log.warning("heartbeat failed: %s", error)
 
     heart: asyncio.Task[None] | None = None
+    side: asyncio.Task[Any] | None = None
     try:
         await asyncio.to_thread(trainer.setup)
         await register()
         log.info("%s/%s is registered", owner, name)
         heart = asyncio.create_task(beat())
+        side = _side(trainer, client, poll_every, heartbeat_every, stop)
         failed = 0
         while not stop.is_set() and (
             max_jobs is None or served.done + served.failed + served.stopped + served.lost < max_jobs
@@ -216,6 +249,8 @@ async def aserve(
         restore()
         if heart is not None:
             await heart
+        if side is not None:
+            await side
         await _try(client.json("DELETE", base), "leave")
         if own:
             await client.aclose()

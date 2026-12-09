@@ -22,7 +22,7 @@ export interface ApiTrainer {
 }
 
 /** How the rows are held out to be scored: a split of the dataset, or a fraction drawn with a seed (none: the default). */
-export type Holdout = { split?: string; fraction?: number; seed?: number }
+export type Holdout = { split?: string; fraction?: number; seed?: number; sameAs?: string }
 
 /** What a training would learn from and hold out, counted before it starts: never the answers. */
 export interface ApiPlan {
@@ -61,6 +61,10 @@ export interface ApiTraining {
   evaluation: string | null
   /** Whether the trainer of a job that waits or goes on is there (null once it is over). */
   trainerOnline: boolean | null
+  /** Set by the person when it was launched: a new training is proposed after so many new answers. */
+  retrainAfter: number | null
+  /** With `retrainAfter`, once it is done: the rows answered since it was counted. */
+  newAnswers: number | null
   startedBy: string
   createdAt: string
   startedAt: string | null
@@ -80,10 +84,10 @@ const toPlan = (p: WirePlan): ApiPlan => ({ version: p.version, trainRows: p.tra
 export const toTraining = (j: WireTraining): ApiTraining => ({
   id: j.id, taskId: j.task_id, status: j.status as TrainingStatus, trainer: j.trainer, trainerVersion: j.trainer_version, params: j.params,
   trainRows: j.train_rows, heldOutRows: j.held_out_rows, datasetVersion: j.dataset_version, step: j.step, progress: j.progress, declaredMetrics: j.declared_metrics, history: j.history, logs: j.logs,
-  error: j.error, model: j.model, version: j.version, evaluation: j.evaluation, trainerOnline: j.trainer_online, startedBy: j.started_by, createdAt: j.created_at, startedAt: j.started_at, updatedAt: j.updated_at,
+  error: j.error, model: j.model, version: j.version, evaluation: j.evaluation, trainerOnline: j.trainer_online, retrainAfter: j.retrain_after ?? null, newAnswers: j.new_answers ?? null, startedBy: j.started_by, createdAt: j.created_at, startedAt: j.started_at, updatedAt: j.updated_at,
 })
 
-const holdoutBody = (h: Holdout) => ({ ...(h.split ? { split: h.split } : {}), ...(h.fraction !== undefined ? { fraction: h.fraction } : {}), ...(h.seed !== undefined ? { seed: h.seed } : {}) })
+const holdoutBody = (h: Holdout) => ({ ...(h.split ? { split: h.split } : {}), ...(h.fraction !== undefined ? { fraction: h.fraction } : {}), ...(h.seed !== undefined ? { seed: h.seed } : {}), ...(h.sameAs ? { same_as: h.sameAs } : {}) })
 const trainingsKey = (taskId: string) => ['trainings', taskId] as const
 const task = (id: string) => `/api/tasks/${encodeURIComponent(id)}`
 
@@ -120,8 +124,8 @@ export function useTrainings(taskId: string, enabled = true) {
 export function useStartTraining(taskId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: async (input: { trainer: string; params: Record<string, unknown>; holdout: Holdout; model?: string }): Promise<ApiTraining> =>
-      toTraining(await api<WireTraining>(`${task(taskId)}/trainings`, { method: 'POST', json: { trainer: input.trainer, params: input.params, holdout: holdoutBody(input.holdout), ...(input.model ? { model: input.model } : {}) } })),
+    mutationFn: async (input: { trainer: string; params: Record<string, unknown>; holdout: Holdout; model?: string; retrainAfter?: number }): Promise<ApiTraining> =>
+      toTraining(await api<WireTraining>(`${task(taskId)}/trainings`, { method: 'POST', json: { trainer: input.trainer, params: input.params, holdout: holdoutBody(input.holdout), ...(input.model ? { model: input.model } : {}), ...(input.retrainAfter ? { retrain_after: input.retrainAfter } : {}) } })),
     onSuccess: () => client.invalidateQueries({ queryKey: trainingsKey(taskId) }),
   })
 }

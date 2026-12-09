@@ -78,6 +78,7 @@ class TrainingJob(Base):
     __table_args__ = (
         CheckConstraint(f"status IN ({', '.join(repr(s) for s in JOB_STATUSES)})", name="status"),
         CheckConstraint("tries >= 0", name="tries"),
+        CheckConstraint("retrain_after IS NULL OR retrain_after >= 1", name="retrain_after"),
         CheckConstraint("progress IS NULL OR (progress >= 0 AND progress <= 1)", name="progress"),
         Index("ix_training_jobs_task_id_created_at", "task_id", "created_at"),
         Index("ix_training_jobs_trainer_id_status", "trainer_id", "status"),
@@ -116,6 +117,8 @@ class TrainingJob(Base):
     # and what the trainer said of its run (`seconds`, `hardware`, `energy_kwh`: declared). The score is an evaluation
     # of the model that points back to the job.
     model: Mapped[str] = mapped_column(String(201), default="", server_default="")
+    # Set by the person: a new training is proposed once this many rows were answered since this one.
+    retrain_after: Mapped[int | None] = mapped_column(Integer)
     upload_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("model_uploads.id", ondelete="SET NULL"))
     version_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("model_versions.id", ondelete="SET NULL"))
     result: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))

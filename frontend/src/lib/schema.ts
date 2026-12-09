@@ -3799,6 +3799,11 @@ export interface components {
              * @default 0
              */
             seed: number;
+            /**
+             * Same As
+             * @description Hold out the rows that this earlier training of the task held out, so that the two versions are scored on the same rows (refused if the dataset changed since)
+             */
+            same_as?: string | null;
         };
         /**
          * ImageOut
@@ -5156,6 +5161,8 @@ export interface components {
             preannotator?: string | null;
             /** @description With a preannotator: which rows it does */
             selection?: components["schemas"]["SelectionIn"] | null;
+            /** @description With a preannotator: the version of a model it works with (the one it made when it trained). The run is then told by that model and that version in the statistics, and the preannotator is given them in its parameters (`_model`: `{name, version}`) */
+            trained?: components["schemas"]["TrainedVersionIn"] | null;
         };
         /** RunOut */
         RunOut: {
@@ -5658,6 +5665,20 @@ export interface components {
             reason: string | null;
         };
         /**
+         * TrainedVersionIn
+         * @description A version of a model that the preannotator is asked to use: a model trained on the answers, served by the
+         *     program that trained it.
+         */
+        TrainedVersionIn: {
+            /**
+             * Model
+             * @description `owner/name` of a model I can read
+             */
+            model: string;
+            /** Version */
+            version: number;
+        };
+        /**
          * TrainerHardwareIn
          * @description What a trainer runs on, as it says: the platform cannot check it.
          */
@@ -5852,6 +5873,11 @@ export interface components {
              * @description The name of the model that gets the result, in your own namespace: it is made by the first training and a later one adds a version. Empty: the name of the dataset and of the task
              */
             model?: string | null;
+            /**
+             * Retrain After
+             * @description Propose a new training once this many rows were answered since
+             */
+            retrain_after?: number | null;
         };
         /** TrainingOut */
         TrainingOut: {
@@ -5915,6 +5941,16 @@ export interface components {
             };
             /** Trainer Online */
             trainer_online: boolean | null;
+            /**
+             * Retrain After
+             * @description Set when it was launched: a new training is proposed after so many new answers
+             */
+            retrain_after?: number | null;
+            /**
+             * New Answers
+             * @description With `retrain_after`, on a job that is done: the rows answered since it was counted
+             */
+            new_answers?: number | null;
             /** Started By */
             started_by: string;
             /**

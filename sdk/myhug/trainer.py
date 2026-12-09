@@ -25,12 +25,13 @@ import logging
 import shutil
 import tempfile
 import threading
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any, ClassVar
 
 from myhug import errors, hardware
 from myhug._preannotator import Param
+from myhug._served import companion, folder_of
 from myhug._trainer import (
     SCORED,
     TASK_TYPES,
@@ -54,6 +55,7 @@ from myhug._transfer import ATTEMPTS, LocalFile, read_part
 from myhug.client import Client
 from myhug.errors import ConnectionFailed, UploadError
 from myhug.preannotator import _signals, _try, _wait_of
+from myhug.preannotator import serve as serve_preannotator
 
 log = logging.getLogger("myhug.trainer")
 
@@ -90,6 +92,16 @@ class Trainer:
 
     def setup(self) -> None:
         """Called once, before it registers: load what it needs here, so it is not "online" while it is not ready."""
+
+    def load(self, directory: Path) -> Callable[[Any, list[Any]], Sequence[Any]]:
+        """Optional. Gives the function that proposes answers (`predict(task, items)`, as a preannotator writes it) from
+        the files of a version this trainer made, downloaded under `directory`. A trainer that writes it also serves
+        its models: it registers as a preannotator with the same name, and a person can ask it to propose answers for
+        the rows nobody answered with a version it made."""
+        raise NotImplementedError
+
+    def serves_models(self) -> bool:
+        return type(self).load is not Trainer.load
 
     def train(self, job: Job) -> Artifact | str | Path:
         """Trains on `job.train`, predicts `job.validation` (`job.predict_validation`) and gives back where the model
@@ -287,6 +299,30 @@ def _fail(client: Client, base: str, job: Claim, reason: str) -> None:
     _try(lambda: client.json("POST", f"{base}/jobs/{job.id}/fail", json={"lease": job.lease, "reason": reason}), "fail")
 
 
+def _side(
+    trainer: Trainer, client: Client, poll_every: float, heartbeat_every: float, stop: threading.Event
+) -> threading.Thread | None:
+    """The preannotator of a trainer that can serve what it made, in a thread of its own until `stop`."""
+    if not trainer.serves_models():
+        return None
+
+    def fetch(address: str, version: int) -> Path:
+        folder = folder_of(client.cache_dir, address, version)
+        client.models.get(address).download(folder, version=version)
+        return folder
+
+    served = companion(trainer, fetch)
+    thread = threading.Thread(
+        target=lambda: serve_preannotator(
+            served, client, poll_every=poll_every, heartbeat_every=heartbeat_every, stop=stop, signals=False
+        ),
+        name="myhug-serve-models",
+        daemon=True,
+    )
+    thread.start()
+    return thread
+
+
 def serve(
     trainer: Trainer,
     client: Client | None = None,
@@ -329,11 +365,13 @@ def serve(
             except (errors.ConnectionFailed, errors.ApiError) as error:
                 log.warning("heartbeat failed: %s", error)
 
+    side: threading.Thread | None = None
     try:
         trainer.setup()
         register()
         log.info("%s/%s is registered", owner, name)
         threading.Thread(target=beat, name="myhug-heartbeat", daemon=True).start()
+        side = _side(trainer, client, poll_every, heartbeat_every, stop)
         failed = 0
         while not stop.is_set() and (
             max_jobs is None or served.done + served.failed + served.stopped + served.lost < max_jobs
@@ -353,6 +391,8 @@ def serve(
                 failed += 1
     finally:
         stop.set()
+        if side is not None:
+            side.join()
         restore()
         _try(lambda: client.json("DELETE", base), "leave")
         if own:
