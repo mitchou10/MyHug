@@ -2705,6 +2705,13 @@ export interface components {
              * @default
              */
             message: string;
+            /** Label */
+            label?: string | null;
+            contract?: components["schemas"]["ModelContract"] | null;
+            /** Hyperparameters */
+            hyperparameters?: {
+                [key: string]: string | number | boolean | null;
+            } | null;
         };
         /**
          * ColumnDescriptionIn
@@ -2832,6 +2839,66 @@ export interface components {
             std: number | null;
             /** Items */
             items: components["schemas"]["MergedOut"][];
+        };
+        /** ContractColumn */
+        ContractColumn: {
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @default text
+             * @enum {string}
+             */
+            type: "text" | "date" | "number" | "identifier" | "amount";
+        };
+        /**
+         * ContractField
+         * @description One named input or output.
+         */
+        ContractField: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "image" | "audio" | "video" | "table" | "number" | "series";
+            /**
+             * Shape
+             * @description The dimensions, `null` for one that varies: `[null, 224, 224, 3]`. Optional
+             */
+            shape?: (number | null)[] | null;
+            /**
+             * Columns
+             * @description For a `table` only: its columns, with their kind of value
+             */
+            columns?: components["schemas"]["ContractColumn"][] | null;
+            /**
+             * Note
+             * @description A free note: a unit, a range, a language
+             * @default
+             */
+            note: string;
+        };
+        /**
+         * ContractOutput
+         * @description What a version gives: fields, and for a model that answers a task, which task and what it can say.
+         */
+        ContractOutput: {
+            /** Fields */
+            fields?: components["schemas"]["ContractField"][];
+            /**
+             * Task
+             * @description The kind of task it answers, as the tasks name it (`ner`, …)
+             */
+            task?: string | null;
+            /**
+             * Labels
+             * @description The classes it can say; not for a regression
+             */
+            labels?: string[] | null;
+            /** @description For a regression: the form of its value (a unit in `note`) */
+            value?: components["schemas"]["ContractField"] | null;
         };
         /**
          * CreatedAccessTokenOut
@@ -4185,6 +4252,21 @@ export interface components {
              */
             confirm_private_training?: boolean | null;
         };
+        /**
+         * ModelContract
+         * @description The contract of a version, set when the version is made and never changed after: a new contract is a new
+         *     version.
+         */
+        ModelContract: {
+            /** Input */
+            input?: components["schemas"]["ContractField"][];
+            output?: components["schemas"]["ContractOutput"];
+            /**
+             * Params
+             * @description What a person may set when calling it: a contract
+             */
+            params?: components["schemas"]["ParamIn"][];
+        };
         /** ModelFileOut */
         ModelFileOut: {
             /** Path */
@@ -4445,6 +4527,17 @@ export interface components {
              */
             message: string;
             code?: components["schemas"]["CodeIn"] | null;
+            /**
+             * Label
+             * @description The author's name for the version (`1.2.0`, `rc1`), free in this model
+             */
+            label?: string | null;
+            /** @description What it takes, gives and lets be set: set now, never changed (a new contract is a version) */
+            contract?: components["schemas"]["ModelContract"] | null;
+            /** Hyperparameters */
+            hyperparameters?: {
+                [key: string]: string | number | boolean | null;
+            } | null;
         };
         /** ModelVersionDetailOut */
         ModelVersionDetailOut: {
@@ -4463,6 +4556,13 @@ export interface components {
             code: components["schemas"]["CodeOut"] | null;
             /** Provenance */
             provenance?: {
+                [key: string]: unknown;
+            } | null;
+            /** Label */
+            label?: string | null;
+            contract?: components["schemas"]["ModelContract"] | null;
+            /** Hyperparameters */
+            hyperparameters?: {
                 [key: string]: unknown;
             } | null;
             /** Created By */
@@ -4494,6 +4594,13 @@ export interface components {
             code: components["schemas"]["CodeOut"] | null;
             /** Provenance */
             provenance?: {
+                [key: string]: unknown;
+            } | null;
+            /** Label */
+            label?: string | null;
+            contract?: components["schemas"]["ModelContract"] | null;
+            /** Hyperparameters */
+            hyperparameters?: {
                 [key: string]: unknown;
             } | null;
             /** Created By */
@@ -4862,7 +4969,7 @@ export interface components {
             avatar_version: number | null;
             /**
              * Backend Version
-             * @default 0.45.0
+             * @default 0.46.0
              */
             backend_version: string;
         };

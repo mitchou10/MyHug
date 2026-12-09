@@ -83,6 +83,10 @@ async def test_the_files_become_a_version_of_a_model_that_says_where_it_comes_fr
     )
     version = (await client.get("/api/models/ada/movie-reviews-sentiment/versions/1")).json()
     assert version["status"] in ("pending", "ready") and version["files"][0]["path"] == "weights/model.bin"
+    # the platform knows what the version takes and gives, from the task it learnt
+    assert version["contract"]["input"][0]["kind"] == "text"
+    assert version["contract"]["output"]["task"] == "classification"
+    assert version["contract"]["output"]["labels"] == ["pos", "neg"] and version["hyperparameters"] is None
     origin = version["provenance"]
     assert origin["training_job"] == job["id"] and origin["dataset"] == "ada/movie-reviews"
     assert (origin["task"], origin["train_rows"], origin["held_out_rows"]) == ("classification", 5, 2)

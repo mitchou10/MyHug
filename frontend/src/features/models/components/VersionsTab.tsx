@@ -8,6 +8,7 @@ import { useDeleteVersion, useVersions } from '../api/versions'
 import { formatBytes } from '../format'
 import type { Model, ModelVersion } from '../types'
 import { CodeReference } from './CodeReference'
+import { ContractPanel } from './ContractPanel'
 import { ProvenancePanel } from './ProvenancePanel'
 
 /** What a person reads of the state of a version: a worker reads its files before it is `ready`. */
@@ -37,6 +38,7 @@ export function VersionsTab({ model }: { model: Model }) {
           <li key={v.number} className="space-y-1.5 px-4 py-3 text-sm">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-mono font-medium">v{v.number}</span>
+              {v.label && <Badge variant="outline" title={t('models.versions.label')}>{v.label}</Badge>}
               {v.number === model.version && <Badge>{t('models.versions.current')}</Badge>}
               <StatusBadge version={v} />
               <span className="flex-1 text-muted-foreground">{v.message}</span>
@@ -47,6 +49,7 @@ export function VersionsTab({ model }: { model: Model }) {
             </div>
             {v.status === 'failed' && v.error && <p role="alert" className="text-xs text-destructive">{v.error}</p>}
             {v.code && <CodeReference code={v.code} />}
+            <ContractPanel contract={v.contract} hyperparameters={v.hyperparameters} />
             {v.provenance && <ProvenancePanel provenance={v.provenance} />}
           </li>
         ))}

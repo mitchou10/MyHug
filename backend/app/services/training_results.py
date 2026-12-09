@@ -24,7 +24,7 @@ from app.repositories.model_versions import ModelVersionRepository
 from app.repositories.models import ModelRepository
 from app.services import training_data
 from app.services.actor import Actor
-from app.services.annotations import AnnotationService
+from app.services.annotations import TABULAR, AnnotationService
 from app.services.dataset_uploads import PlannedFile
 from app.services.errors import (
     InvalidTrainingResult,
@@ -243,6 +243,9 @@ class TrainingResultService:
         if upload is None:
             raise InvalidTrainingResult("The upload of the model is gone: send the files again")
         upload.provenance = self._provenance(job, task.type, address, declared)
+        names = [label.name for label in await self._answers.labels(task.id)]
+        upload.contract = _contract(task.type, names)
+        upload.hyperparameters = job.params or None  # what it was made with: the values the person gave
         version = await self._uploads.complete(launcher, job.upload_id)
         model_owner, _, model_name = job.model.partition("/")
         model = await self._access.get_editable(launcher, model_owner, model_name)
@@ -332,6 +335,22 @@ class TrainingResultService:
             raise InvalidTrainingResult("The version this training made was deleted")
         evaluation = await self._evaluations.of_job(job.id)
         return Result(job, job.model, version, evaluation)
+
+
+def _contract(task_type: str, labels: list[str]) -> dict[str, Any]:
+    """What a version trained here takes and gives, from the task it learnt: the platform knows it, the trainer is not
+    asked. A table task takes a row, the others a text; a regression gives a number, the others one of the labels."""
+    table = task_type in TABULAR
+    given: dict[str, Any] = {"task": task_type}
+    if task_type == "regression":
+        given["value"] = {"name": "value", "kind": "number"}
+    elif labels:
+        given["labels"] = labels
+    return {
+        "input": [{"name": "row" if table else "text", "kind": "table" if table else "text"}],
+        "output": given,
+        "params": [],
+    }
 
 
 def _declared(declared: Declared) -> dict[str, Any]:

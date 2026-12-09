@@ -22,7 +22,18 @@ async def start_upload(
     files = [PlannedFile(path=f.path, size=f.size, content_type=f.content_type, sha256=f.sha256) for f in data.files]
     code = data.code.model_dump() if data.code else None
     return UploadOut.from_view(
-        await service.start(actor, owner, name, files=files, remove=data.remove, message=data.message, code=code)
+        await service.start(
+            actor,
+            owner,
+            name,
+            files=files,
+            remove=data.remove,
+            message=data.message,
+            code=code,
+            contract=data.contract.model_dump() if data.contract else None,
+            label=data.label,
+            hyperparameters=data.hyperparameters,
+        )
     )
 
 

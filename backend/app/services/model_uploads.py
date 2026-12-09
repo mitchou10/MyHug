@@ -82,10 +82,14 @@ class ModelUploadService:
         remove: list[str],
         message: str,
         code: dict | None,
+        contract: dict | None = None,
+        label: str | None = None,
+        hyperparameters: dict | None = None,
     ) -> ModelUploadView:
         """Announces the files. Raises what is wrong with them (path, size, number, code) before anything is made."""
         model = await self._access.get_editable(actor, owner, name)
         checked = self._versions.check_code(code)
+        identity = await self._versions.check_identity(model, contract, label, hyperparameters)
         if not files and not remove:
             raise NothingToCommit
         paths = [clean_path(file.path) for file in files]
@@ -105,6 +109,9 @@ class ModelUploadService:
             remove=[clean_path(path) for path in remove],
             message=message,
             code=checked.as_dict() if checked else None,
+            contract=identity[0],
+            label=identity[1],
+            hyperparameters=identity[2],
             created_by=actor.user_id,
             created_by_username=actor.username,
             expires_at=datetime.now(UTC) + self._session,
@@ -261,7 +268,14 @@ class ModelUploadService:
             ]
             code = CodeReference.from_dict(upload.code) if upload.code else None
             version = await self._versions.record(
-                actor, model, added, list(upload.remove), upload.message, code, upload.provenance
+                actor,
+                model,
+                added,
+                list(upload.remove),
+                upload.message,
+                code,
+                upload.provenance,
+                identity=(upload.contract, upload.label, upload.hyperparameters),
             )
             upload.status, upload.completed_at, upload.version_id = COMPLETED, datetime.now(UTC), version.id
             await self._uploads.commit()

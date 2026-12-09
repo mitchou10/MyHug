@@ -60,6 +60,7 @@ class ModelVersion(Base):
     __tablename__ = "model_versions"
     __table_args__ = (
         UniqueConstraint("model_id", "number", name="uq_model_versions_number"),
+        Index("uq_model_versions_label", "model_id", "label", unique=True, postgresql_where=text("label IS NOT NULL")),
         CheckConstraint("number >= 1 AND size_bytes >= 0 AND attempts >= 0 AND code_attempts >= 0", name="counters"),
         CheckConstraint(_one_of("status", STATUSES), name="status"),
         CheckConstraint(_one_of("code_state", CODE_STATES), name="code_state"),
@@ -112,6 +113,12 @@ class ModelVersion(Base):
     # Where it comes from, when a training made it: the job, the dataset and its version, the rows, the seed, the
     # hyperparameters, the trainer. What the platform counted is told apart from what the trainer said (`declared`).
     provenance: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The author's name for it (`1.2.0`, `rc1`), unique in the model; the number is the platform's.
+    label: Mapped[str | None] = mapped_column(String(50))
+    # What it takes, gives and lets be set (see `schemas/model_contract.py`), and what it was made with. Set when the
+    # version is made: a new contract is a new version.
+    contract: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    hyperparameters: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     created_by: Mapped[str] = mapped_column(String(255))
     created_by_username: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -1163,6 +1163,7 @@
       "fromTraining": "entraîné"
     },
     "versions": {
+      "label": "Étiquette choisie par l'auteur",
       "current": "actuelle",
       "none": "Aucune version pour l'instant.",
       "status": {
@@ -1274,6 +1275,16 @@
       "giveUp": "Abandonner",
       "partFailed": "Le morceau {{number}} de {{path}} n'est pas arrivé. Réessayez : ce qui est arrivé est gardé.",
       "wrongFile": "{{path}} n'est pas le fichier annoncé."
+    },
+    "contract": {
+      "title": "Ce qu'elle prend et donne",
+      "input": "Prend",
+      "output": "Donne",
+      "task": "Tâche",
+      "labels": "Classes",
+      "value": "Valeur",
+      "params": "Réglable",
+      "madeWith": "Faite avec"
     },
     "provenance": {
       "title": "D'où il vient",

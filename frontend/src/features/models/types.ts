@@ -73,8 +73,27 @@ export interface ModelVersion {
   code: CodeRef | null
   /** Where it comes from, for a version a training made: null for one somebody sent. */
   provenance: Provenance | null
+  /** The author's name for it (`1.2.0`), unique in the model; the number is the platform's. */
+  label: string | null
+  /** What it takes, gives and lets be set when calling it; null for a version that did not say. */
+  contract: Contract | null
+  /** What it was made with: a record, not a contract. */
+  hyperparameters: Record<string, unknown> | null
   createdByUsername: string
   createdAt: string
+}
+
+export interface ContractField {
+  name: string
+  kind: 'text' | 'image' | 'audio' | 'video' | 'table' | 'number' | 'series'
+  shape: (number | null)[] | null
+  columns: { name: string; type: string }[] | null
+  note: string
+}
+export interface Contract {
+  input: ContractField[]
+  output: { fields: ContractField[]; task: string | null; labels: string[] | null; value: ContractField | null }
+  params: { name: string; type: string; default: unknown; min: number | null; max: number | null; choices: string[]; description: string }[]
 }
 
 /** Where a version made by a training comes from. What the platform counted is apart from `declared`: what the trainer says. */

@@ -200,6 +200,14 @@ class ModelNotFound(ServiceError):
     message = "This model does not exist"
 
 
+class InvalidContract(ServiceError):
+    message = "The contract of this version is not valid"
+
+
+class VersionLabelTaken(ServiceError):
+    message = "Another version of this model already has this label"
+
+
 class ModelNameTaken(ServiceError):
     message = "You already have a model with this name"
 

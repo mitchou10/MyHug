@@ -8,6 +8,7 @@ from app.config import settings
 from app.models import ModelFile
 from app.repositories.models import ModelRow
 from app.schemas.dataset import Modality, Slug, Tag, UploadFileIn, Visibility, _distinct
+from app.schemas.model_contract import Hyperparameters, ModelContract
 from app.services.code_reference import tree_url
 from app.services.model_serving import EndpointView
 from app.services.model_versions import VersionView
@@ -207,6 +208,13 @@ class ModelUploadIn(BaseModel):
     remove: list[str] = Field(default_factory=list, max_length=1000)
     message: str = Field("", max_length=500)
     code: CodeIn | None = None
+    label: str | None = Field(
+        None, max_length=50, description="The author's name for the version (`1.2.0`, `rc1`), free in this model"
+    )
+    contract: ModelContract | None = Field(
+        None, description="What it takes, gives and lets be set: set now, never changed (a new contract is a version)"
+    )
+    hyperparameters: Hyperparameters | None = None
 
 
 class CodeVersionIn(BaseModel):
@@ -214,6 +222,9 @@ class CodeVersionIn(BaseModel):
 
     code: CodeIn
     message: str = Field("", max_length=500)
+    label: str | None = Field(None, max_length=50)
+    contract: ModelContract | None = None
+    hyperparameters: Hyperparameters | None = None
 
 
 class ModelFileOut(BaseModel):
@@ -240,6 +251,12 @@ class ModelVersionOut(BaseModel):
     # hyperparameters, the trainer; and, under `declared`, what the trainer says (time, hardware, energy), which the
     # platform could not see. None for a version somebody sent.
     provenance: dict[str, Any] | None = None
+    # The author's name for it, unique in the model; the number is the platform's.
+    label: str | None = None
+    # What it takes, gives and lets be set when calling it. None for a version that did not say.
+    contract: ModelContract | None = None
+    # What it was made with (a record, not a contract).
+    hyperparameters: dict[str, Any] | None = None
     created_by: str
     created_by_username: str
     created_at: datetime
@@ -273,6 +290,9 @@ class ModelVersionOut(BaseModel):
             servable=version.servable,
             code=code,
             provenance=version.provenance,
+            label=version.label,
+            contract=ModelContract.model_validate(version.contract) if version.contract else None,
+            hyperparameters=version.hyperparameters,
             created_by=version.created_by,
             created_by_username=version.created_by_username,
             created_at=version.created_at,

@@ -1,7 +1,7 @@
 import type { TaskType } from '../../datasets/annotation/store'
 import type { Modality } from '../../datasets/mockData'
-import type { CodeRef, CodeState, Hardware, Member, Model, ModelFile, ModelVersion, Provenance, VersionStatus } from '../types'
-import type { WireCode, WireFile, WireMember, WireModel, WireModelSummary, WireVersion } from './wire'
+import type { CodeRef, CodeState, Contract, ContractField, Hardware, Member, Model, ModelFile, ModelVersion, Provenance, VersionStatus } from '../types'
+import type { WireCode, WireContractField, WireFile, WireMember, WireModel, WireModelSummary, WireVersion } from './wire'
 
 export function toModel(wire: WireModelSummary | WireModel): Model {
   const full = wire as Partial<WireModel>
@@ -66,6 +66,16 @@ const toProvenance = (p: Record<string, unknown>): Provenance => {
   }
 }
 
+const toField = (f: WireContractField): ContractField => ({ name: f.name, kind: f.kind, shape: f.shape ?? null, columns: f.columns ?? null, note: f.note ?? '' })
+const toContract = (c: NonNullable<WireVersion['contract']>): Contract => {
+  const out = c.output ?? { fields: [], task: null, labels: null, value: null }
+  return {
+    input: (c.input ?? []).map(toField),
+    output: { fields: (out.fields ?? []).map(toField), task: out.task ?? null, labels: out.labels ?? null, value: out.value ? toField(out.value) : null },
+    params: (c.params ?? []).map((p) => ({ name: p.name, type: p.type, default: p.default ?? null, min: p.min ?? null, max: p.max ?? null, choices: p.choices ?? [], description: p.description ?? '' })),
+  }
+}
+
 export const toVersion = (version: WireVersion): ModelVersion => ({
   number: version.number,
   status: version.status as VersionStatus,
@@ -75,6 +85,9 @@ export const toVersion = (version: WireVersion): ModelVersion => ({
   servable: version.servable,
   code: version.code && toCode(version.code),
   provenance: version.provenance ? toProvenance(version.provenance) : null,
+  label: version.label ?? null,
+  contract: version.contract ? toContract(version.contract) : null,
+  hyperparameters: version.hyperparameters ?? null,
   createdByUsername: version.created_by_username,
   createdAt: version.created_at,
 })

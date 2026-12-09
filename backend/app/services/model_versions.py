@@ -3,6 +3,8 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from sqlalchemy.exc import IntegrityError
+
 from app.jobs import Jobs, NoJobs
 from app.models import Model, ModelFile, ModelVersion
 from app.models.model_version import FAILED, PENDING, READY, UNRESOLVED
@@ -17,8 +19,10 @@ from app.services.errors import (
     ModelVersionNotFound,
     TooManyFiles,
     VersionFailed,
+    VersionLabelTaken,
 )
 from app.services.model_access import ModelAccess
+from app.services.model_contract import check_contract, check_hyperparameters, check_label
 from app.services.paths import clean_path
 from app.storage import ObjectStore
 
@@ -65,6 +69,20 @@ class ModelVersionService:
         self._code_hosts = code_hosts
         self._jobs: Jobs = jobs or NoJobs()
 
+    async def check_identity(
+        self,
+        model: Model,
+        contract: dict | None,
+        label: str | None,
+        hyperparameters: dict | None,
+    ) -> tuple[dict | None, str | None, dict | None]:
+        """What a version says of itself, checked before anything is made: the contract (its task is one the model says
+        it does), the label (free in this model) and the hyperparameters."""
+        checked = check_label(label)
+        if checked is not None and await self._versions.label_taken(model.id, checked):
+            raise VersionLabelTaken
+        return check_contract(contract, model.tasks), checked, check_hyperparameters(hyperparameters)
+
     def check_code(self, code: dict | None) -> CodeReference | None:
         """The code reference of a request, checked. Raises InvalidCodeReference."""
         if not code:
@@ -81,7 +99,16 @@ class ModelVersionService:
     # ---- making a version
 
     async def create_code_version(
-        self, actor: Actor, owner: str, name: str, *, code: dict | None, message: str
+        self,
+        actor: Actor,
+        owner: str,
+        name: str,
+        *,
+        code: dict | None,
+        message: str,
+        contract: dict | None = None,
+        label: str | None = None,
+        hyperparameters: dict | None = None,
     ) -> ModelVersion:
         """A version that is only a link to the code (the files of the previous version are kept). It is made by a plain
         request: there is nothing to upload. Raises InvalidCodeReference, EmptyVersion if there is no code."""
@@ -89,7 +116,8 @@ class ModelVersionService:
         checked = self.check_code(code)
         if checked is None:
             raise EmptyVersion
-        return await self.record(actor, model, [], [], message, checked)
+        identity = await self.check_identity(model, contract, label, hyperparameters)
+        return await self.record(actor, model, [], [], message, checked, identity=identity)
 
     async def plan(
         self, model: Model, paths: list[str], remove: list[str]
@@ -122,6 +150,7 @@ class ModelVersionService:
         message: str,
         code: CodeReference | None,
         provenance: dict | None = None,
+        identity: tuple[dict | None, str | None, dict | None] = (None, None, None),
     ) -> ModelVersion:
         """Makes the version from files that are already in the storage (the kept ones of the previous version and
         `added`), and commits. The caller takes the new objects back if this raises.
@@ -141,6 +170,9 @@ class ModelVersionService:
             status=PENDING if any(file.sha256 is None for file in files) else READY,
             message=message,
             provenance=provenance,
+            contract=identity[0],
+            label=identity[1],
+            hyperparameters=identity[2],
             size_bytes=sum(file.size_bytes for file in files),
             created_by=actor.user_id,
             created_by_username=actor.username,
@@ -167,6 +199,11 @@ class ModelVersionService:
                 self._versions.add_file(row)
             model.version, model.size_bytes, model.updated_at = number, version.size_bytes, datetime.now(UTC)
             await self._versions.commit()
+        except IntegrityError as error:
+            await self._versions.rollback()
+            if identity[1] is not None and "uq_model_versions_label" in str(error):
+                raise VersionLabelTaken from error  # somebody took it a moment ago
+            raise
         except Exception:
             await self._versions.rollback()
             raise
