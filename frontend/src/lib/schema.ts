@@ -1669,6 +1669,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trainers/{owner}/{name}/jobs/{job_id}/result/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Announce the files of the model that was trained
+         * @description They go to the model of the job as a new version, sent the way any version is: the answer says how each file is cut in parts and `parts` gives the signed addresses to send them to. The model is made here if this is the first result for its name; it is the model of the person who launched the training, who must still be able to change it. Asking again gives up the first announcement.
+         */
+        post: operations["result_files_api_trainers__owner___name__jobs__job_id__result_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trainers/{owner}/{name}/jobs/{job_id}/result/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed addresses to send parts of a file of the model to */
+        post: operations["result_parts_api_trainers__owner___name__jobs__job_id__result_parts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trainers/{owner}/{name}/jobs/{job_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the job: the model is complete, here are the predictions on the held-out rows
+         * @description Puts the files together into the version, with where it comes from (the job, the dataset and its version, the rows, the seed, the hyperparameters, the trainer). `predictions` has one entry for each row of the held-out file (`key`, and the label or the number): the platform compares them to the answers those rows had when the job started and computes the score itself; the trainer sends no score. `seconds`, `hardware` and `energy_kwh` are kept as declared. For a kind of task the platform does not score yet, send no predictions. Nothing is made when the predictions are wrong (422): correct and send again. Sent again after it worked, it gives the same answer.
+         */
+        post: operations["result_api_trainers__owner___name__jobs__job_id__result_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}/trainings/plan": {
         parameters: {
             query?: never;
@@ -3229,6 +3286,8 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at: string | null;
+            /** Training Job */
+            training_job?: string | null;
             /** Can Edit */
             can_edit: boolean;
         };
@@ -4363,6 +4422,10 @@ export interface components {
             /** Servable */
             servable: boolean;
             code: components["schemas"]["CodeOut"] | null;
+            /** Provenance */
+            provenance?: {
+                [key: string]: unknown;
+            } | null;
             /** Created By */
             created_by: string;
             /** Created By Username */
@@ -4390,6 +4453,10 @@ export interface components {
             /** Servable */
             servable: boolean;
             code: components["schemas"]["CodeOut"] | null;
+            /** Provenance */
+            provenance?: {
+                [key: string]: unknown;
+            } | null;
             /** Created By */
             created_by: string;
             /** Created By Username */
@@ -4750,6 +4817,17 @@ export interface components {
             /** Took Ms */
             took_ms: number;
         };
+        /**
+         * PredictionIn
+         * @description What the trainer predicts for one of the rows held out: its `key` (as the held-out file gives it) and the label
+         *     (a name of the task) or the number.
+         */
+        PredictionIn: {
+            /** Key */
+            key: string;
+            /** Prediction */
+            prediction: string | number;
+        };
         /** ProfileOut */
         ProfileOut: {
             /** Avatar Version */
@@ -4958,6 +5036,51 @@ export interface components {
             index: number;
             /** Message */
             message: string;
+        };
+        /**
+         * ResultFilesIn
+         * @description The files of the model the training made, announced before they are sent (the same as for any version).
+         */
+        ResultFilesIn: {
+            /**
+             * Lease
+             * Format: uuid
+             */
+            lease: string;
+            /** Files */
+            files: components["schemas"]["UploadFileIn"][];
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** ResultOut */
+        ResultOut: {
+            /** Model */
+            model: string;
+            /** Version */
+            version: number;
+            /** Evaluation */
+            evaluation: string | null;
+        };
+        /** ResultPartsIn */
+        ResultPartsIn: {
+            /**
+             * Lease
+             * Format: uuid
+             */
+            lease: string;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /**
+             * Numbers
+             * @description The numbers of the parts, from 1
+             */
+            numbers: number[];
         };
         /** ResultsIn */
         ResultsIn: {
@@ -5746,6 +5869,11 @@ export interface components {
                 [key: string]: unknown;
             };
             holdout?: components["schemas"]["HoldoutIn"];
+            /**
+             * Model
+             * @description The name of the model that gets the result, in your own namespace: it is made by the first training and a later one adds a version. Empty: the name of the dataset and of the task
+             */
+            model?: string | null;
         };
         /** TrainingOut */
         TrainingOut: {
@@ -5793,6 +5921,16 @@ export interface components {
             logs: string[];
             /** Error */
             error: string | null;
+            /** Model */
+            model: string;
+            /** Version */
+            version: number | null;
+            /** Evaluation */
+            evaluation: string | null;
+            /** Declared */
+            declared: {
+                [key: string]: unknown;
+            };
             /** Started By */
             started_by: string;
             /**
@@ -6129,6 +6267,32 @@ export interface components {
              * @description Why this row could not be done
              */
             message: string;
+        };
+        /**
+         * ResultIn
+         * @description The end of the job: the predictions on the rows held out (the platform scores them, the trainer sends no score)
+         *     and what it says of its run. The files must all have been sent.
+         */
+        app__schemas__training__ResultIn: {
+            /**
+             * Lease
+             * Format: uuid
+             */
+            lease: string;
+            /** Predictions */
+            predictions?: components["schemas"]["PredictionIn"][];
+            /**
+             * Seconds
+             * @description How long it trained
+             */
+            seconds?: number | null;
+            /** @description What it ran on: what it says, not checked */
+            hardware?: components["schemas"]["HardwareIn"] | null;
+            /**
+             * Energy Kwh
+             * @description What it measured (CodeCarbon...): declared too
+             */
+            energy_kwh?: number | null;
         };
     };
     responses: never;
@@ -10190,6 +10354,117 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    result_files_api_trainers__owner___name__jobs__job_id__result_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultFilesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    result_parts_api_trainers__owner___name__jobs__job_id__result_parts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultPartsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    result_api_trainers__owner___name__jobs__job_id__result_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__training__ResultIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultOut"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -85,6 +85,24 @@ class EvaluationProcessing:
             return None
 
     async def _to_compute(self, evaluation: ModelEvaluation) -> ToCompute:
+        if evaluation.truth_key and evaluation.predictions_key:
+            # An evaluation made for a training: the truth is the one file of the answers the platform kept.
+            return ToCompute(
+                id=evaluation.id,
+                task=evaluation.task,
+                split=evaluation.split or "",
+                target_column=evaluation.target_column or "",
+                key_column=evaluation.key_column,
+                prediction_column=evaluation.prediction_column,
+                predictions=FileToRead(
+                    path=evaluation.predictions_key,
+                    url=await self._sign(evaluation.predictions_key),
+                    size_bytes=evaluation.predictions_size or 0,
+                ),
+                predictions_format=evaluation.predictions_format or "jsonl",
+                truth=[FileToRead(path=evaluation.truth_key, url=await self._sign(evaluation.truth_key), size_bytes=0)],
+                metrics=computed_for(evaluation.task),
+            )
         if evaluation.dataset_id is None or evaluation.dataset_version is None or not evaluation.predictions_key:
             raise InvalidEvaluation("The dataset of this evaluation was deleted")
         version = await self._dataset_versions.get(evaluation.dataset_id, evaluation.dataset_version)

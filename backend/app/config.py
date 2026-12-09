@@ -89,6 +89,8 @@ class Settings(BaseSettings):
     TRAINING_MAX_LOG_LINES: int = 200
     TRAINING_MAX_LOG_LINE: int = 500
     TRAINING_MAX_PROGRESS_BYTES: int = 20_000
+    # The predictions of a trainer on the held-out rows, as they are sent in one request.
+    TRAINING_MAX_PREDICTIONS_BYTES: int = 20 * 1024**2
     # A run given to a preannotator: the most rows it holds, how long a batch is held before it is given to another
     # try, how many tries a row has, and how long a preannotator may be gone before its runs are given up.
     PREANNOTATION_MAX_ITEMS: int = 200_000

@@ -33,6 +33,11 @@ class ModelEvaluationRepository(Repository):
         )
         return list(result.scalars())
 
+    async def of_job(self, job_id: uuid.UUID) -> ModelEvaluation | None:
+        """The evaluation made for a training job."""
+        result = await self._db.execute(select(ModelEvaluation).where(ModelEvaluation.training_job_id == job_id))
+        return result.scalars().first()
+
     async def count_open(self, model_id: uuid.UUID) -> int:
         """How many are going to the storage, waiting for a worker, or being computed."""
         result = await self._db.execute(

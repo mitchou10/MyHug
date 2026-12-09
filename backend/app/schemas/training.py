@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.config import settings
 from app.schemas.annotation import LabelOut
+from app.schemas.dataset import UploadFileIn
+from app.schemas.evaluation import HardwareIn
 from app.schemas.trainer import TrainerOut
 from app.services.trainings import Beat, Claim, Holdout, Plan
 
@@ -64,6 +66,13 @@ class TrainingIn(BaseModel):
     trainer: str = Field(max_length=300, pattern=r"^[^/]+/[^/]+$", description="`owner/name`")
     params: dict[str, Any] = Field(default_factory=dict, description="The hyperparameters, checked against its schema")
     holdout: HoldoutIn = Field(default_factory=HoldoutIn)
+    model: str | None = Field(
+        None,
+        max_length=100,
+        pattern=r"^[a-z0-9][a-z0-9._-]*$",
+        description="The name of the model that gets the result, in your own namespace: it is made by the first "
+        "training and a later one adds a version. Empty: the name of the dataset and of the task",
+    )
 
 
 class TrainingOut(BaseModel):
@@ -84,13 +93,20 @@ class TrainingOut(BaseModel):
     declared_metrics: dict[str, float]
     logs: list[str]
     error: str | None
+    # The model (`owner/name`) that gets the result. Once the job is `done`: the number of the version it made and the
+    # id of the evaluation that scores it (the platform computes it: none for a kind of task it cannot score yet).
+    model: str
+    version: int | None
+    evaluation: uuid.UUID | None
+    # What the trainer says of its run (`seconds`, `hardware`, `energy_kwh`): declared, the platform could not see it.
+    declared: dict[str, Any]
     started_by: str
     created_at: datetime
     started_at: datetime | None
     updated_at: datetime
 
     @classmethod
-    def of(cls, job: Any) -> "TrainingOut":
+    def of(cls, job: Any, outcome: tuple[int | None, uuid.UUID | None] = (None, None)) -> "TrainingOut":
         plan = job.plan
         return cls(
             id=job.id,
@@ -108,6 +124,10 @@ class TrainingOut(BaseModel):
             declared_metrics=job.metrics,
             logs=job.logs,
             error=job.error,
+            model=job.model,
+            version=outcome[0],
+            evaluation=outcome[1],
+            declared=job.result,
             started_by=job.started_by_username,
             created_at=job.created_at,
             started_at=job.started_at,
@@ -208,3 +228,54 @@ class TrainingFailIn(BaseModel):
 
     lease: uuid.UUID
     reason: str = Field(max_length=500)
+
+
+class ResultFilesIn(BaseModel):
+    """The files of the model the training made, announced before they are sent (the same as for any version)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lease: uuid.UUID
+    files: list[UploadFileIn] = Field(min_length=1)
+    message: str = Field("", max_length=500)
+
+
+class ResultPartsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lease: uuid.UUID
+    file_id: uuid.UUID
+    numbers: list[int] = Field(min_length=1, max_length=100, description="The numbers of the parts, from 1")
+
+
+class PredictionIn(BaseModel):
+    """What the trainer predicts for one of the rows held out: its `key` (as the held-out file gives it) and the label
+    (a name of the task) or the number."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    key: str = Field(max_length=200)
+    prediction: str | Annotated[float, Field(strict=True, allow_inf_nan=False)]
+
+
+class ResultIn(BaseModel):
+    """The end of the job: the predictions on the rows held out (the platform scores them, the trainer sends no score)
+    and what it says of its run. The files must all have been sent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lease: uuid.UUID
+    predictions: list[PredictionIn] = Field(default_factory=list)
+    seconds: float | None = Field(None, ge=0, le=10_000_000, allow_inf_nan=False, description="How long it trained")
+    hardware: HardwareIn | None = Field(None, description="What it ran on: what it says, not checked")
+    energy_kwh: float | None = Field(
+        None, ge=0, le=1e9, allow_inf_nan=False, description="What it measured (CodeCarbon...): declared too"
+    )
+
+
+class ResultOut(BaseModel):
+    model: str
+    version: int
+    # The evaluation that scores the version: the platform computes it from the predictions. None when it does not
+    # score this kind of task yet.
+    evaluation: uuid.UUID | None

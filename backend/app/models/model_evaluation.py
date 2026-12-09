@@ -75,6 +75,10 @@ class ModelEvaluation(Base):
     predictions_size: Mapped[int | None] = mapped_column(BigInteger)
     key_column: Mapped[str | None] = mapped_column(String(255))
     prediction_column: Mapped[str] = mapped_column(String(255), default="prediction", server_default="prediction")
+    # An evaluation made for a training compares to the answers the held-out rows had when the job started (a file of
+    # the platform: `key` and `answer`), not to a column of a dataset; `training_job_id` says which job.
+    truth_key: Mapped[str | None] = mapped_column(String(512))
+    training_job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("training_jobs.id", ondelete="SET NULL"))
     # While it goes to the storage: its identifier, the size of its parts, and the time it has.
     multipart_id: Mapped[str | None] = mapped_column(String(512))
     part_size: Mapped[int | None] = mapped_column(Integer)

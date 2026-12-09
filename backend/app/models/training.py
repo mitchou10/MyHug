@@ -96,6 +96,15 @@ class TrainingJob(Base):
     # The files made for the trainer (in the storage), until the job ends.
     data_keys: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     error: Mapped[str | None] = mapped_column(String(500))
+    # Where the model goes (`owner/name`, chosen when it is launched), the upload of its files, the version it made,
+    # and what the trainer said of its run (`seconds`, `hardware`, `energy_kwh`: declared). The score is an evaluation
+    # of the model that points back to the job.
+    model: Mapped[str] = mapped_column(String(201), default="", server_default="")
+    upload_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("model_uploads.id", ondelete="SET NULL"))
+    version_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("model_versions.id", ondelete="SET NULL"))
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    # The answers of the held-out rows as they were when the job started: kept until the platform has scored.
+    truth_key: Mapped[str | None] = mapped_column(String(512))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

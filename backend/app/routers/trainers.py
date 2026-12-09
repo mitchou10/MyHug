@@ -4,9 +4,22 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.config import settings
-from app.routers.deps import ActorDep, TrainerServiceDep, TrainingServiceDep
+from app.routers.deps import ActorDep, TrainerServiceDep, TrainingResultServiceDep, TrainingServiceDep
+from app.schemas.dataset import PartsOut, SignedPartOut, UploadOut
 from app.schemas.trainer import TrainerIn, TrainerOut
-from app.schemas.training import HeartbeatOut, TrainingClaimOut, TrainingFailIn, TrainingProgressIn, TrainingProgressOut
+from app.schemas.training import (
+    HeartbeatOut,
+    ResultFilesIn,
+    ResultIn,
+    ResultOut,
+    ResultPartsIn,
+    TrainingClaimOut,
+    TrainingFailIn,
+    TrainingProgressIn,
+    TrainingProgressOut,
+)
+from app.services.dataset_uploads import PlannedFile
+from app.services.training_results import Declared, Prediction
 
 router = APIRouter(prefix="/api/trainers", tags=["training"])
 
@@ -108,3 +121,65 @@ async def fail(
 ) -> Response:
     await queue.fail(actor, owner, name, job_id, data.lease, data.reason)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{owner}/{name}/jobs/{job_id}/result/files",
+    status_code=status.HTTP_201_CREATED,
+    summary="Announce the files of the model that was trained",
+    description="They go to the model of the job as a new version, sent the way any version is: the answer says how "
+    "each file is cut in parts and `parts` gives the signed addresses to send them to. The model is made here if this "
+    "is the first result for its name; it is the model of the person who launched the training, who must still be "
+    "able to change it. Asking again gives up the first announcement.",
+)
+async def result_files(
+    owner: str, name: str, job_id: uuid.UUID, data: ResultFilesIn, actor: ActorDep, service: TrainingResultServiceDep
+) -> UploadOut:
+    files = [PlannedFile(path=f.path, size=f.size, content_type=f.content_type, sha256=f.sha256) for f in data.files]
+    view = await service.start(actor, owner, name, job_id, data.lease, files=files, message=data.message)
+    return UploadOut.from_view(view)
+
+
+@router.post(
+    "/{owner}/{name}/jobs/{job_id}/result/parts",
+    summary="Signed addresses to send parts of a file of the model to",
+)
+async def result_parts(
+    owner: str, name: str, job_id: uuid.UUID, data: ResultPartsIn, actor: ActorDep, service: TrainingResultServiceDep
+) -> PartsOut:
+    signed = await service.part_urls(actor, owner, name, job_id, data.lease, data.file_id, data.numbers)
+    return PartsOut(
+        parts=[SignedPartOut(number=n, url=url) for n, url in signed], expires_in=settings.SIGNED_ADDRESS_SECONDS
+    )
+
+
+@router.post(
+    "/{owner}/{name}/jobs/{job_id}/result",
+    summary="End the job: the model is complete, here are the predictions on the held-out rows",
+    description="Puts the files together into the version, with where it comes from (the job, the dataset and its "
+    "version, the rows, the seed, the hyperparameters, the trainer). `predictions` has one entry for each row of the "
+    "held-out file (`key`, and the label or the number): the platform compares them to the answers those rows had "
+    "when the job started and computes the score itself; the trainer sends no score. `seconds`, `hardware` and "
+    "`energy_kwh` are kept as declared. For a kind of task the platform does not score yet, send no predictions. "
+    "Nothing is made when the predictions are wrong (422): correct and send again. Sent again after it worked, it "
+    "gives the same answer.",
+)
+async def result(
+    owner: str, name: str, job_id: uuid.UUID, data: ResultIn, actor: ActorDep, service: TrainingResultServiceDep
+) -> ResultOut:
+    if len(data.model_dump_json()) > settings.TRAINING_MAX_PREDICTIONS_BYTES:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "The predictions are too big")
+    done = await service.complete(
+        actor,
+        owner,
+        name,
+        job_id,
+        data.lease,
+        predictions=[Prediction(p.key, p.prediction) for p in data.predictions],
+        declared=Declared(
+            data.seconds, data.hardware.model_dump(exclude_none=True) if data.hardware else None, data.energy_kwh
+        ),
+    )
+    return ResultOut(
+        model=done.model, version=done.version.number, evaluation=done.evaluation.id if done.evaluation else None
+    )

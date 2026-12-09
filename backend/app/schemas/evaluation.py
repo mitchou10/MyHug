@@ -199,6 +199,9 @@ class EvaluationOut(BaseModel):
     created_by_username: str
     created_at: datetime
     finished_at: datetime | None
+    # The training whose model this scores: the truth is then the answers of the people to the rows that were held
+    # out, as they were when it started.
+    training_job: uuid.UUID | None = None
     # Whether this person may change or delete it.
     can_edit: bool
 
@@ -230,5 +233,6 @@ class EvaluationOut(BaseModel):
             created_by_username=e.created_by_username,
             created_at=e.created_at,
             finished_at=e.finished_at,
+            training_job=e.training_job_id,
             can_edit=view.can_edit,
         )

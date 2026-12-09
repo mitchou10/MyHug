@@ -34,6 +34,7 @@ STATUS_CODES: dict[type[errors.ServiceError], int] = {
     errors.TooManyTrainers: status.HTTP_409_CONFLICT,
     errors.TrainerOffline: status.HTTP_409_CONFLICT,
     errors.InvalidTraining: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    errors.InvalidTrainingResult: status.HTTP_422_UNPROCESSABLE_CONTENT,
     errors.TrainingNotFound: status.HTTP_404_NOT_FOUND,
     errors.TrainingInProgress: status.HTTP_409_CONFLICT,
     errors.TrainingLimitReached: status.HTTP_429_TOO_MANY_REQUESTS,

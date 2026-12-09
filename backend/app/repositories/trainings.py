@@ -1,10 +1,12 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, exists, func, or_, select
 
-from app.models import Annotation, Trainer, TrainingJob
-from app.models.training import OPEN_JOB_STATUSES, QUEUED, RUNNING, STOPPED
+from app.models import Annotation, ModelEvaluation, ModelVersion, Trainer, TrainingJob
+from app.models.model_evaluation import PENDING, UPLOADING
+from app.models.model_evaluation import RUNNING as EVALUATING
+from app.models.training import DONE, OPEN_JOB_STATUSES, QUEUED, RUNNING, STOPPED
 from app.repositories.base import Repository
 
 
@@ -78,11 +80,27 @@ class TrainingRepository(Repository):
         return list(result.scalars())
 
     async def ended_with_data(self) -> list[TrainingJob]:
-        """The jobs that are over and still hold files in the storage."""
+        """The jobs that are over and still hold files in the storage. A job that is done keeps its truth, for the
+        score, until `scored_with_truth` finds it."""
         result = await self._db.execute(
             select(TrainingJob).where(
-                TrainingJob.status.notin_(OPEN_JOB_STATUSES), func.jsonb_array_length(TrainingJob.data_keys) > 0
+                TrainingJob.status.notin_(OPEN_JOB_STATUSES),
+                or_(
+                    func.jsonb_array_length(TrainingJob.data_keys) > 0,
+                    and_(TrainingJob.truth_key.is_not(None), TrainingJob.status != DONE),
+                ),
             )
+        )
+        return list(result.scalars())
+
+    async def scored_with_truth(self) -> list[TrainingJob]:
+        """The jobs that are done, whose score is not being computed any more, and that still hold their truth."""
+        waiting = exists().where(
+            ModelEvaluation.training_job_id == TrainingJob.id,
+            ModelEvaluation.status.in_((UPLOADING, PENDING, EVALUATING)),
+        )
+        result = await self._db.execute(
+            select(TrainingJob).where(TrainingJob.status == DONE, TrainingJob.truth_key.is_not(None), ~waiting)
         )
         return list(result.scalars())
 
@@ -104,6 +122,25 @@ class TrainingRepository(Repository):
             .order_by(Annotation.created_at, Annotation.id)
         )
         return list(result.scalars())
+
+    async def outcomes(self, jobs: list[TrainingJob]) -> dict[uuid.UUID, tuple[int | None, uuid.UUID | None]]:
+        """For each job, the number of the version it made and the id of the evaluation that scores it."""
+        ids = [j.id for j in jobs]
+        if not ids:
+            return {}
+        versions = {
+            row.id: row.number
+            for row in await self._db.execute(
+                select(ModelVersion.id, ModelVersion.number).where(
+                    ModelVersion.id.in_([j.version_id for j in jobs if j.version_id])
+                )
+            )
+        }
+        found = await self._db.execute(
+            select(ModelEvaluation.training_job_id, ModelEvaluation.id).where(ModelEvaluation.training_job_id.in_(ids))
+        )
+        scores = {job_id: evaluation_id for job_id, evaluation_id in found}
+        return {j.id: (versions.get(j.version_id) if j.version_id else None, scores.get(j.id)) for j in jobs}
 
     async def trainer_of(self, job: TrainingJob) -> Trainer | None:
         return await self._db.get(Trainer, job.trainer_id) if job.trainer_id else None
