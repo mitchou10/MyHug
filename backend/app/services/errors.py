@@ -510,3 +510,19 @@ class AliasNotFound(ServiceError):
 
 class VersionHasAlias(ServiceError):
     message = "An alias points to this version"
+
+
+class RuntimeNotFound(ServiceError):
+    message = "This runtime does not exist"
+
+
+class InvalidRuntime(ServiceError):
+    message = "This runtime cannot be registered"
+
+
+class RuntimeLeft(ServiceError):
+    message = "This runtime left: register it again"
+
+
+class TooManyRuntimes(ServiceError):
+    message = "This model has as many runtimes as it can have"

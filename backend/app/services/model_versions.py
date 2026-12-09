@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.jobs import Jobs, NoJobs
 from app.models import Model, ModelEvaluation, ModelFile, ModelVersion
-from app.models.model_version import FAILED, PENDING, READY, UNRESOLVED
+from app.models.model_version import CODE, ENDPOINT, FAILED, PENDING, READY, SERVED, UNRESOLVED, WEIGHTS
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.model_aliases import ModelAliasRepository
 from app.repositories.model_versions import ModelVersionRepository
@@ -18,6 +18,7 @@ from app.services.dataset_access import DatasetAccess
 from app.services.errors import (
     DatasetNotFound,
     EmptyVersion,
+    InvalidContract,
     InvalidFilePath,
     InvalidTrainedOn,
     ModelFileNotFound,
@@ -160,15 +161,29 @@ class ModelVersionService:
         label: str | None = None,
         hyperparameters: dict | None = None,
         trained_on: list[dict] | None = None,
+        stands_on: str | None = None,
     ) -> ModelVersion:
         """A version that is only a link to the code (the files of the previous version are kept). It is made by a plain
-        request: there is nothing to upload. Raises InvalidCodeReference, EmptyVersion if there is no code."""
+        request: there is nothing to upload. Raises InvalidCodeReference, EmptyVersion if there is no code.
+
+        With no code, a version may say what it stands on (`endpoint` or `served`): it then holds no file, and it needs
+        a contract, since the contract is all that says how to call it."""
         model = await self._access.get_editable(actor, owner, name)
         checked = self.check_code(code)
+        remove: list[str] = []
         if checked is None:
-            raise EmptyVersion
+            if stands_on not in (ENDPOINT, SERVED):
+                raise EmptyVersion
+            if not contract:
+                raise InvalidContract(
+                    f"A version that stands on `{stands_on}` needs a contract: it says how to call it"
+                )
+            previous = await self._versions.latest(model.id)
+            remove = [f.path for f in await self._versions.files(previous.id)] if previous else []
+        elif stands_on is not None:
+            raise InvalidContract("`stands_on` is for a version with no code and no file")
         identity = await self.check_identity(actor, model, contract, label, hyperparameters, trained_on)
-        return await self.record(actor, model, [], [], message, checked, identity=identity)
+        return await self.record(actor, model, [], remove, message, checked, identity=identity, stands_on=stands_on)
 
     async def plan(
         self, model: Model, paths: list[str], remove: list[str]
@@ -202,6 +217,7 @@ class ModelVersionService:
         code: CodeReference | None,
         provenance: dict | None = None,
         identity: Identity | None = None,
+        stands_on: str | None = None,
     ) -> ModelVersion:
         """Makes the version from files that are already in the storage (the kept ones of the previous version and
         `added`), and commits. The caller takes the new objects back if this raises.
@@ -210,7 +226,7 @@ class ModelVersionService:
         await self._models.lock(model.id)  # one version at a time per model: the numbers follow each other
         _, kept = await self.plan(model, [file.path for file in added], remove)
         files = [*kept, *added]
-        if not files and code is None:
+        if not files and code is None and stands_on not in (ENDPOINT, SERVED):
             raise EmptyVersion
         identity = identity or Identity()
         number = await self._versions.next_number(model.id)
@@ -222,6 +238,7 @@ class ModelVersionService:
             status=PENDING if any(file.sha256 is None for file in files) else READY,
             message=message,
             provenance=provenance,
+            stands_on=WEIGHTS if files else CODE if code is not None else (stands_on or WEIGHTS),
             contract=identity.contract,
             label=identity.label,
             hyperparameters=identity.hyperparameters,

@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 
 from sqlalchemy.exc import IntegrityError
 
+from app.config import settings
 from app.models import Model
 from app.repositories.models import ModelRepository, ModelRow, Sort
 from app.services.actor import Actor
@@ -33,6 +34,9 @@ class ModelView:
     serving: "ServingInfo | None" = None
     # The datasets it was trained on that the person may know of.
     trained_on: list[str] = field(default_factory=list)
+    # Whether a runtime of it is there, and which versions the runtimes that are there serve.
+    online: bool = False
+    served: list[int] = field(default_factory=list)
 
 
 def check_code_url(url: str, hosts: list[str]) -> str:
@@ -66,7 +70,16 @@ class ModelService:
         endpoint = await self._models.get_endpoint(model.id)
         serving = ServingInfo(endpoint.kind, endpoint.input_kind, endpoint.output_kind) if endpoint else None
         trained = (await self._models.trained_on([model.id], actor.user_id, actor.is_admin)).get(model.id, [])
-        return ModelView(model, await self._models.is_liked(model.id, actor.user_id), can_edit, serving, trained)
+        served = (await self._models.presence([model.id], settings.TRAINER_ONLINE_AFTER_SECONDS)).get(model.id)
+        return ModelView(
+            model,
+            await self._models.is_liked(model.id, actor.user_id),
+            can_edit,
+            serving,
+            trained,
+            served is not None,
+            served or [],
+        )
 
     async def create(self, actor: Actor, *, name: str, **fields: Any) -> ModelView:
         """Raises ModelNameTaken if the person already has a model with this name, InvalidCodeUrl for a bad link."""
@@ -109,8 +122,11 @@ class ModelService:
         sort: Sort,
         limit: int,
         offset: int,
+        online: bool | None = None,
     ) -> tuple[list[ModelRow], int]:
         return await self._models.page(
+            online=online,
+            online_seconds=settings.TRAINER_ONLINE_AFTER_SECONDS,
             user_id=actor.user_id,
             is_admin=actor.is_admin,
             query=query,

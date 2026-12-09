@@ -14,6 +14,7 @@ from app.models import (
     ModelFile,
     ModelLike,
     ModelMember,
+    ModelRuntime,
     ModelVersion,
     ModelVersionDataset,
 )
@@ -30,6 +31,18 @@ class ModelRow:
     liked: bool
     # The datasets it was trained on that the person may know of (worked out from its versions).
     trained_on: list[str] = field(default_factory=list)
+    # Whether a runtime of it is there, and the numbers of the versions the runtimes that are there serve.
+    online: bool = False
+    served: list[int] = field(default_factory=list)
+
+
+def runtime_online(seconds: int) -> ColumnElement[bool]:
+    """A runtime of the model is there: it did not leave, and gave a sign of life not longer ago than `seconds`."""
+    return exists().where(
+        ModelRuntime.model_id == Model.id,
+        ModelRuntime.left_at.is_(None),
+        ModelRuntime.last_seen_at >= func.now() - func.make_interval(0, 0, 0, 0, 0, 0, seconds),
+    )
 
 
 def _like_pattern(text: str) -> str:
@@ -65,6 +78,34 @@ class LinkRow:
 
 
 class ModelRepository(Repository):
+    async def presence(self, model_ids: list[uuid.UUID], seconds: int) -> dict[uuid.UUID, list[int]]:
+        """For each model that has a runtime that is there, the numbers of the versions those runtimes serve (`latest`
+        worked out, a version that is gone left out). A model with none is not in the answer."""
+        if not model_ids:
+            return {}
+        runtimes = await self._db.execute(
+            select(ModelRuntime.model_id, ModelRuntime.versions).where(
+                ModelRuntime.model_id.in_(model_ids),
+                ModelRuntime.left_at.is_(None),
+                ModelRuntime.last_seen_at >= func.now() - func.make_interval(0, 0, 0, 0, 0, 0, seconds),
+            )
+        )
+        found = runtimes.all()
+        if not found:
+            return {}
+        numbers: dict[uuid.UUID, set[int]] = {}
+        listed = await self._db.execute(
+            select(ModelVersion.model_id, ModelVersion.number).where(ModelVersion.model_id.in_({m for m, _ in found}))
+        )
+        for model_id, number in listed.all():
+            numbers.setdefault(model_id, set()).add(number)
+        out: dict[uuid.UUID, set[int]] = {}
+        for model_id, refs in found:
+            have = numbers.get(model_id, set())
+            serves = {max(have, default=None) if ref == "latest" else ref for ref in refs}
+            out.setdefault(model_id, set()).update(n for n in serves if isinstance(n, int) and n in have)
+        return {model_id: sorted(served) for model_id, served in out.items()}
+
     async def headlines_of(self, version_ids: list[uuid.UUID]) -> dict[uuid.UUID, ModelEvaluation]:
         """The evaluation that holds the headline of each version that has one."""
         if not version_ids:
@@ -276,6 +317,8 @@ class ModelRepository(Repository):
         sort: Sort,
         limit: int,
         offset: int,
+        online: bool | None = None,
+        online_seconds: int = 90,
     ) -> tuple[list[ModelRow], int]:
         """One page of the models the person may see, and how many there are in all.
 
@@ -295,6 +338,9 @@ class ModelRepository(Repository):
             conditions.append(func.lower(Model.license) == license.lower())
         if tags:
             conditions.append(Model.tags.contains(tags))
+        if online is not None:
+            there = runtime_online(online_seconds)
+            conditions.append(there if online else ~there)
         if query:
             pattern = _like_pattern(query.strip())
             address = Model.owner + "/" + Model.name
@@ -319,5 +365,10 @@ class ModelRepository(Repository):
         )
         total = await self._db.execute(select(func.count()).select_from(Model).where(*conditions))
         found = rows.all()
-        trained = await self.trained_on([m.id for m, _ in found], user_id, is_admin)
-        return [ModelRow(model, was_liked, trained.get(model.id, [])) for model, was_liked in found], total.scalar_one()
+        ids = [m.id for m, _ in found]
+        trained = await self.trained_on(ids, user_id, is_admin)
+        served = await self.presence(ids, online_seconds)
+        return [
+            ModelRow(model, was_liked, trained.get(model.id, []), model.id in served, served.get(model.id, []))
+            for model, was_liked in found
+        ], total.scalar_one()

@@ -2666,6 +2666,24 @@
             "description": "All of them must be on the model"
           },
           {
+            "name": "online",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the models a program serves that is there (or is not)",
+              "title": "Online"
+            },
+            "description": "Only the models a program serves that is there (or is not)"
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,
@@ -7847,6 +7865,328 @@
         }
       }
     },
+    "/api/models/{owner}/{name}/runtimes": {
+      "get": {
+        "tags": [
+          "model runtimes"
+        ],
+        "summary": "The runtimes of a model, with whether they are there",
+        "description": "With `online`, only those that are (or are not) there: one that left stays listed, as offline. What a runtime runs on and its limits are for the people who can edit the model.",
+        "operationId": "list_runtimes_api_models__owner___name__runtimes_get",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "online",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Online"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuntimeOut"
+                  },
+                  "title": "Response List Runtimes Api Models  Owner   Name  Runtimes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/models/{owner}/{name}/runtimes/{runtime}": {
+      "put": {
+        "tags": [
+          "model runtimes"
+        ],
+        "summary": "Register: say that I am here and which versions I serve",
+        "description": "Only for the people who can edit the model. The same call twice changes nothing; a call after a change replaces what it said, and brings back one that had left. A version that does not exist is refused.",
+        "operationId": "register_api_models__owner___name__runtimes__runtime__put",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "runtime",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Runtime"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuntimeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "model runtimes"
+        ],
+        "summary": "One runtime",
+        "operationId": "get_runtime_api_models__owner___name__runtimes__runtime__get",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "runtime",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Runtime"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "model runtimes"
+        ],
+        "summary": "Leave: I am gone (doing it again changes nothing)",
+        "description": "It is offline from now and stays listed.",
+        "operationId": "leave_api_models__owner___name__runtimes__runtime__delete",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "runtime",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Runtime"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/models/{owner}/{name}/runtimes/{runtime}/heartbeat": {
+      "post": {
+        "tags": [
+          "model runtimes"
+        ],
+        "summary": "Say that I am still there",
+        "description": "To send every half minute or so: after a few missed ones the runtime is offline. Only for the one that registered it. Refused (409) for one that left: register it again.",
+        "operationId": "heartbeat_api_models__owner___name__runtimes__runtime__heartbeat_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "runtime",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Runtime"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/models/{owner}/{name}/evaluations": {
       "get": {
         "tags": [
@@ -10672,7 +11012,30 @@
       "CodeVersionIn": {
         "properties": {
           "code": {
-            "$ref": "#/components/schemas/CodeIn"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CodeIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stands_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "endpoint",
+                  "served"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stands On",
+            "description": "For a version with no code and no file: what it stands on. Needs a `contract`"
           },
           "message": {
             "type": "string",
@@ -10748,11 +11111,8 @@
           }
         },
         "type": "object",
-        "required": [
-          "code"
-        ],
         "title": "CodeVersionIn",
-        "description": "A version that is only a link to the code."
+        "description": "A version that is only a link to the code, or, with no code, one that stands on an endpoint or on a program that\nserves it (`stands_on`): it then holds no file and needs a contract."
       },
       "ColumnDescriptionIn": {
         "properties": {
@@ -15399,6 +15759,18 @@
             "type": "array",
             "title": "Trained On"
           },
+          "online": {
+            "type": "boolean",
+            "title": "Online",
+            "default": false
+          },
+          "served_versions": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Served Versions"
+          },
           "downloads": {
             "type": "integer",
             "title": "Downloads"
@@ -15670,6 +16042,18 @@
             },
             "type": "array",
             "title": "Trained On"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online",
+            "default": false
+          },
+          "served_versions": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Served Versions"
           },
           "downloads": {
             "type": "integer",
@@ -15982,6 +16366,11 @@
             "type": "boolean",
             "title": "Servable"
           },
+          "stands_on": {
+            "type": "string",
+            "title": "Stands On",
+            "default": "weights"
+          },
           "code": {
             "anyOf": [
               {
@@ -16123,6 +16512,11 @@
           "servable": {
             "type": "boolean",
             "title": "Servable"
+          },
+          "stands_on": {
+            "type": "string",
+            "title": "Stands On",
+            "default": "weights"
           },
           "code": {
             "anyOf": [
@@ -18135,6 +18529,171 @@
           "status"
         ],
         "title": "RunPatch"
+      },
+      "RuntimeIn": {
+        "properties": {
+          "versions": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1.0
+                },
+                {
+                  "type": "string",
+                  "const": "latest"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Versions",
+            "description": "The versions it serves: numbers of this model, or `latest`. Each must exist"
+          },
+          "hardware": {
+            "$ref": "#/components/schemas/TrainerHardwareIn"
+          },
+          "max_calls": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Max Calls",
+            "description": "The most calls it takes at once",
+            "default": 1
+          },
+          "max_input_bytes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Input Bytes",
+            "description": "The largest input it takes"
+          },
+          "code_version": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Code Version",
+            "description": "The version of its own code (not of the model)",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RuntimeIn",
+        "description": "What a runtime says of itself when it registers: the versions it serves and what it runs on."
+      },
+      "RuntimeOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "versions": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "serves": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Serves"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online"
+          },
+          "left": {
+            "type": "boolean",
+            "title": "Left"
+          },
+          "registered_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Registered At"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Seen At"
+          },
+          "hardware": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainerHardwareOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Calls"
+          },
+          "max_input_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Input Bytes"
+          },
+          "code_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "owner",
+          "versions",
+          "serves",
+          "online",
+          "left",
+          "registered_at",
+          "last_seen_at"
+        ],
+        "title": "RuntimeOut"
       },
       "ScaleIn": {
         "properties": {

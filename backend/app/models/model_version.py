@@ -42,6 +42,11 @@ CODE_STATES = (NONE, UNRESOLVED, RESOLVING, PINNED, UNVERIFIED, CODE_FAILED)
 # What the author wrote as the reference of the code.
 COMMIT, TAG, BRANCH, UNKNOWN = "commit", "tag", "branch", "unknown"
 CODE_REF_KINDS = (COMMIT, TAG, BRANCH, UNKNOWN)
+# What a version stands on: `weights` (files in our store), `code` (a repository, pinned by its commit), or, for a
+# version with neither, what its author says: `endpoint` (somewhere the platform calls) or `served` (only by a program
+# that registered itself for it). A person sees which: can they download it, read its code, or only call it.
+WEIGHTS, CODE, ENDPOINT, SERVED = "weights", "code", "endpoint", "served"
+STANDS_ON = (WEIGHTS, CODE, ENDPOINT, SERVED)
 
 
 def _one_of(column: str, values: tuple[str, ...]) -> str:
@@ -65,6 +70,7 @@ class ModelVersion(Base):
         CheckConstraint(_one_of("status", STATUSES), name="status"),
         CheckConstraint(_one_of("code_state", CODE_STATES), name="code_state"),
         CheckConstraint(_one_of("code_ref_kind", CODE_REF_KINDS), name="code_ref_kind"),
+        CheckConstraint(_one_of("stands_on", STANDS_ON), name="stands_on"),
         # A commit is 40 characters (SHA-1) or 64 (SHA-256) of hexadecimal.
         CheckConstraint("code_sha IS NULL OR code_sha ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'", name="code_sha"),
         # There is code to follow exactly when there is a link to it.
@@ -104,6 +110,7 @@ class ModelVersion(Base):
     # The commit it was resolved to. Null until then, and never changed afterwards: a version is a snapshot.
     code_sha: Mapped[str | None] = mapped_column(String(64))
     code_state: Mapped[str] = mapped_column(String(12), default=NONE, server_default=NONE)
+    stands_on: Mapped[str] = mapped_column(String(10), default=WEIGHTS, server_default=WEIGHTS)
     code_error: Mapped[str | None] = mapped_column(Text)
     # How many times a worker took the code in hand, and since when it is resolved (a dead worker leaves it
     # `resolving`).

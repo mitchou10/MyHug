@@ -446,6 +446,34 @@ Un alias est un nom qui pointe vers une version: `latest`, `production`, ou ce q
   `set_alias`, `delete_alias`, `alias_moves`. Front: les alias et leur historique en haut de l'onglet Versions.
 - Reste pour le chantier (#270, #272): « la version utilisée est écrite sur l'appel » quand la file d'appels existera.
 
+## La présence d'un modèle (issue #269)
+
+Un modèle dit **qu'il est là** et quelles versions il sert. C'est le registre des entraîneurs (#156) et des
+pré-annotateurs (#144) pour un troisième genre de programme: un **runtime** d'un modèle. La plateforme n'exécute rien:
+un programme se déclare, envoie un signe de vie, et sera celui qui prend les appels (#270).
+
+- `PUT /api/models/{owner}/{name}/runtimes/{runtime}` déclare un runtime: `versions` (des numéros de ce modèle, ou
+  `latest`; chacune doit exister), `hardware` (le même que celui d'un entraîneur), `max_calls`, `max_input_bytes`,
+  `code_version`. Le même appel deux fois ne change rien; un appel après un changement remplace ce qui était dit et
+  ramène un runtime parti. Réservé à ceux qui peuvent éditer le modèle; un runtime est à celui qui l'a déclaré (un autre
+  éditeur reçoit 403 pour le nom, 404 pour le signe de vie et le départ).
+- `POST …/{runtime}/heartbeat` dit qu'il est toujours là (409 s'il est parti), `DELETE` dit qu'il part (sans effet la
+  deuxième fois). Après quelques signes manqués il est hors ligne (`TRAINER_ONLINE_AFTER_SECONDS`, le même délai que les
+  autres registres); un runtime parti reste listé, hors ligne. `GET …/runtimes?online=` les liste; ce qu'il fait tourner et
+  ses limites ne sont montrés qu'à ceux qui éditent. `MODEL_RUNTIMES_MAX` (20) par modèle.
+- **Le modèle** dit `online` (au moins un runtime est là) et `served_versions` (les numéros que les runtimes qui sont là
+  servent: `latest` est résolu à chaque lecture, une version supprimée n'est plus servie). `GET /api/models?online=`
+  filtre la liste.
+- **Une version sans fichier**: `POST …/versions` avec `stands_on: "endpoint" | "served"`, sans `code`, et un `contract`
+  (qui dit comment l'appeler). Elle ne garde aucun fichier de la version d'avant. Chaque version dit sur quoi elle repose:
+  `weights` (des fichiers chez nous), `code` (un dépôt), `endpoint` ou `served`. Un runtime peut servir une version de
+  n'importe lequel de ces genres.
+- Ne change pas l'endpoint de #18. La préférence « un runtime en ligne d'abord, sinon l'endpoint » viendra avec la file
+  d'appels (#270). Le lien avec un entraînement (`training_job_id`) est dans la table, il sera rempli par le SDK (#272).
+- Table `model_runtimes`; `model_versions.stands_on` (la migration met `code` aux versions qui n'ont qu'un dépôt).
+- Front: un badge En ligne / Hors ligne sur la page du modèle (les versions servies en info-bulle), « servie » et le
+  genre sans fichier sur les versions.
+
 ## Les évaluations (issues #49 et #74)
 
 Une **évaluation** dit comment une version d'un modèle se comporte sur une partie d'un dataset, pour une de ses tâches.

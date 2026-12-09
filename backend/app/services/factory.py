@@ -14,6 +14,7 @@ from app.repositories.datasets import DatasetRepository
 from app.repositories.interactive import InteractiveRepository
 from app.repositories.model_aliases import ModelAliasRepository
 from app.repositories.model_evaluations import ModelEvaluationRepository
+from app.repositories.model_runtimes import ModelRuntimeRepository
 from app.repositories.model_uploads import ModelUploadRepository
 from app.repositories.model_versions import ModelVersionRepository
 from app.repositories.models import ModelRepository
@@ -43,6 +44,7 @@ from app.services.model_code import ModelCodeResolution
 from app.services.model_evaluations import ModelEvaluationService
 from app.services.model_members import ModelMemberService
 from app.services.model_processing import ModelProcessing
+from app.services.model_runtimes import ModelRuntimeService
 from app.services.model_serving import ModelServingService
 from app.services.model_uploads import ModelUploadService
 from app.services.model_versions import ModelVersionService
@@ -244,6 +246,11 @@ def build_model_versions(db: AsyncSession, store: ObjectStore, jobs: Jobs | None
 def build_model_aliases(db: AsyncSession) -> ModelAliasService:
     models = ModelRepository(db)
     return ModelAliasService(ModelAccess(models), ModelAliasRepository(db), ModelVersionRepository(db))
+
+
+def build_model_runtimes(db: AsyncSession) -> ModelRuntimeService:
+    models = ModelRepository(db)
+    return ModelRuntimeService(ModelAccess(models), ModelRuntimeRepository(db), ModelVersionRepository(db))
 
 
 def build_model_uploads(db: AsyncSession, store: ObjectStore, jobs: Jobs | None = None) -> ModelUploadService:

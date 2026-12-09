@@ -1900,6 +1900,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/{owner}/{name}/runtimes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The runtimes of a model, with whether they are there
+         * @description With `online`, only those that are (or are not) there: one that left stays listed, as offline. What a runtime runs on and its limits are for the people who can edit the model.
+         */
+        get: operations["list_runtimes_api_models__owner___name__runtimes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{owner}/{name}/runtimes/{runtime}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One runtime */
+        get: operations["get_runtime_api_models__owner___name__runtimes__runtime__get"];
+        /**
+         * Register: say that I am here and which versions I serve
+         * @description Only for the people who can edit the model. The same call twice changes nothing; a call after a change replaces what it said, and brings back one that had left. A version that does not exist is refused.
+         */
+        put: operations["register_api_models__owner___name__runtimes__runtime__put"];
+        post?: never;
+        /**
+         * Leave: I am gone (doing it again changes nothing)
+         * @description It is offline from now and stays listed.
+         */
+        delete: operations["leave_api_models__owner___name__runtimes__runtime__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{owner}/{name}/runtimes/{runtime}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that I am still there
+         * @description To send every half minute or so: after a few missed ones the runtime is offline. Only for the one that registered it. Refused (409) for one that left: register it again.
+         */
+        post: operations["heartbeat_api_models__owner___name__runtimes__runtime__heartbeat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models/{owner}/{name}/evaluations": {
         parameters: {
             query?: never;
@@ -2854,10 +2919,16 @@ export interface components {
         };
         /**
          * CodeVersionIn
-         * @description A version that is only a link to the code.
+         * @description A version that is only a link to the code, or, with no code, one that stands on an endpoint or on a program that
+         *     serves it (`stands_on`): it then holds no file and needs a contract.
          */
         CodeVersionIn: {
-            code: components["schemas"]["CodeIn"];
+            code?: components["schemas"]["CodeIn"] | null;
+            /**
+             * Stands On
+             * @description For a version with no code and no file: what it stands on. Needs a `contract`
+             */
+            stands_on?: ("endpoint" | "served") | null;
             /**
              * Message
              * @default
@@ -4599,6 +4670,13 @@ export interface components {
             parameters: number | null;
             /** Trained On */
             trained_on?: string[];
+            /**
+             * Online
+             * @default false
+             */
+            online: boolean;
+            /** Served Versions */
+            served_versions?: number[];
             /** Downloads */
             downloads: number;
             /** Likes */
@@ -4718,6 +4796,13 @@ export interface components {
             parameters: number | null;
             /** Trained On */
             trained_on?: string[];
+            /**
+             * Online
+             * @default false
+             */
+            online: boolean;
+            /** Served Versions */
+            served_versions?: number[];
             /** Downloads */
             downloads: number;
             /** Likes */
@@ -4826,6 +4911,11 @@ export interface components {
             message: string;
             /** Servable */
             servable: boolean;
+            /**
+             * Stands On
+             * @default weights
+             */
+            stands_on: string;
             code: components["schemas"]["CodeOut"] | null;
             /** Provenance */
             provenance?: {
@@ -4867,6 +4957,11 @@ export interface components {
             message: string;
             /** Servable */
             servable: boolean;
+            /**
+             * Stands On
+             * @default weights
+             */
+            stands_on: string;
             code: components["schemas"]["CodeOut"] | null;
             /** Provenance */
             provenance?: {
@@ -5636,6 +5731,67 @@ export interface components {
              * @enum {string}
              */
             status: "running" | "stopped" | "done";
+        };
+        /**
+         * RuntimeIn
+         * @description What a runtime says of itself when it registers: the versions it serves and what it runs on.
+         */
+        RuntimeIn: {
+            /**
+             * Versions
+             * @description The versions it serves: numbers of this model, or `latest`. Each must exist
+             */
+            versions?: (number | "latest")[];
+            hardware?: components["schemas"]["TrainerHardwareIn"];
+            /**
+             * Max Calls
+             * @description The most calls it takes at once
+             * @default 1
+             */
+            max_calls: number;
+            /**
+             * Max Input Bytes
+             * @description The largest input it takes
+             */
+            max_input_bytes?: number | null;
+            /**
+             * Code Version
+             * @description The version of its own code (not of the model)
+             * @default
+             */
+            code_version: string;
+        };
+        /** RuntimeOut */
+        RuntimeOut: {
+            /** Name */
+            name: string;
+            /** Owner */
+            owner: string;
+            /** Versions */
+            versions: (number | string)[];
+            /** Serves */
+            serves: number[];
+            /** Online */
+            online: boolean;
+            /** Left */
+            left: boolean;
+            /**
+             * Registered At
+             * Format: date-time
+             */
+            registered_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            hardware?: components["schemas"]["TrainerHardwareOut"] | null;
+            /** Max Calls */
+            max_calls?: number | null;
+            /** Max Input Bytes */
+            max_input_bytes?: number | null;
+            /** Code Version */
+            code_version?: string | null;
         };
         /**
          * ScaleIn
@@ -8390,6 +8546,8 @@ export interface operations {
                 license?: string | null;
                 /** @description All of them must be on the model */
                 tags?: string[] | null;
+                /** @description Only the models a program serves that is there (or is not) */
+                online?: boolean | null;
                 sort?: "downloads" | "likes" | "updated";
                 limit?: number;
                 offset?: number;
@@ -11388,6 +11546,174 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_runtimes_api_models__owner___name__runtimes_get: {
+        parameters: {
+            query?: {
+                online?: boolean | null;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_runtime_api_models__owner___name__runtimes__runtime__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                runtime: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_api_models__owner___name__runtimes__runtime__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                runtime: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuntimeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_api_models__owner___name__runtimes__runtime__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                runtime: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heartbeat_api_models__owner___name__runtimes__runtime__heartbeat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                runtime: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeOut"];
+                };
             };
             /** @description Validation Error */
             422: {

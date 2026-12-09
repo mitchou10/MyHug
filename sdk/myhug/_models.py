@@ -643,6 +643,11 @@ class CodeOut(BaseModel):
     tree_url: Annotated[str | None, Field(title="Tree Url")] = None
 
 
+class StandsOn(StrEnum):
+    endpoint = "endpoint"
+    served = "served"
+
+
 class Label(RootModel[str]):
     root: Annotated[str, Field(max_length=50, title="Label")]
 
@@ -2039,6 +2044,8 @@ class ModelSummaryOut(BaseModel):
     code_url: Annotated[str | None, Field(title="Code Url")]
     parameters: Annotated[int | None, Field(title="Parameters")]
     trained_on: Annotated[list[str] | None, Field(title="Trained On")] = None
+    online: Annotated[bool | None, Field(title="Online")] = False
+    served_versions: Annotated[list[int] | None, Field(title="Served Versions")] = None
     downloads: Annotated[int, Field(title="Downloads")]
     likes: Annotated[int, Field(title="Likes")]
     liked: Annotated[bool | None, Field(title="Liked")] = False
@@ -2626,6 +2633,22 @@ class RunPatch(BaseModel):
         extra="forbid",
     )
     status: Annotated[Status3, Field(title="Status")]
+
+
+class Versions(RootModel[int]):
+    root: Annotated[int, Field(ge=1)]
+
+
+class MaxInputBytes(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="The largest input it takes",
+            ge=1,
+            le=2147483647,
+            title="Max Input Bytes",
+        ),
+    ]
 
 
 class Unit2(RootModel[str]):
@@ -4157,6 +4180,8 @@ class ModelOut(BaseModel):
     code_url: Annotated[str | None, Field(title="Code Url")]
     parameters: Annotated[int | None, Field(title="Parameters")]
     trained_on: Annotated[list[str] | None, Field(title="Trained On")] = None
+    online: Annotated[bool | None, Field(title="Online")] = False
+    served_versions: Annotated[list[int] | None, Field(title="Served Versions")] = None
     downloads: Annotated[int, Field(title="Downloads")]
     likes: Annotated[int, Field(title="Likes")]
     liked: Annotated[bool | None, Field(title="Liked")] = False
@@ -4214,6 +4239,7 @@ class ModelVersionDetailOut(BaseModel):
     size_bytes: Annotated[int, Field(title="Size Bytes")]
     message: Annotated[str, Field(title="Message")]
     servable: Annotated[bool, Field(title="Servable")]
+    stands_on: Annotated[str | None, Field(title="Stands On")] = "weights"
     code: CodeOut | None
     provenance: Annotated[dict[str, Any] | None, Field(title="Provenance")] = None
     label: Annotated[str | None, Field(title="Label")] = None
@@ -4236,6 +4262,7 @@ class ModelVersionOut(BaseModel):
     size_bytes: Annotated[int, Field(title="Size Bytes")]
     message: Annotated[str, Field(title="Message")]
     servable: Annotated[bool, Field(title="Servable")]
+    stands_on: Annotated[str | None, Field(title="Stands On")] = "weights"
     code: CodeOut | None
     provenance: Annotated[dict[str, Any] | None, Field(title="Provenance")] = None
     label: Annotated[str | None, Field(title="Label")] = None
@@ -4421,6 +4448,58 @@ class RunIn(BaseModel):
     ] = None
 
 
+class RuntimeIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    versions: Annotated[
+        list[Versions | Literal["latest"]] | None,
+        Field(
+            description="The versions it serves: numbers of this model, or `latest`. Each must exist",
+            max_length=50,
+            min_length=1,
+            title="Versions",
+        ),
+    ] = None
+    hardware: TrainerHardwareIn | None = None
+    max_calls: Annotated[
+        int | None,
+        Field(
+            description="The most calls it takes at once",
+            ge=1,
+            le=1000,
+            title="Max Calls",
+        ),
+    ] = 1
+    max_input_bytes: Annotated[
+        MaxInputBytes | None,
+        Field(description="The largest input it takes", title="Max Input Bytes"),
+    ] = None
+    code_version: Annotated[
+        str | None,
+        Field(
+            description="The version of its own code (not of the model)",
+            max_length=100,
+            title="Code Version",
+        ),
+    ] = ""
+
+
+class RuntimeOut(BaseModel):
+    name: Annotated[str, Field(title="Name")]
+    owner: Annotated[str, Field(title="Owner")]
+    versions: Annotated[list[int | str], Field(title="Versions")]
+    serves: Annotated[list[int], Field(title="Serves")]
+    online: Annotated[bool, Field(title="Online")]
+    left: Annotated[bool, Field(title="Left")]
+    registered_at: Annotated[AwareDatetime, Field(title="Registered At")]
+    last_seen_at: Annotated[AwareDatetime, Field(title="Last Seen At")]
+    hardware: TrainerHardwareOut | None = None
+    max_calls: Annotated[int | None, Field(title="Max Calls")] = None
+    max_input_bytes: Annotated[int | None, Field(title="Max Input Bytes")] = None
+    code_version: Annotated[str | None, Field(title="Code Version")] = None
+
+
 class TrainingClaimOut(BaseModel):
     lease: Annotated[UUID | None, Field(title="Lease")] = None
     expires_at: Annotated[AwareDatetime | None, Field(title="Expires At")] = None
@@ -4556,7 +4635,14 @@ class AnswerOut(BaseModel):
 
 
 class CodeVersionIn(BaseModel):
-    code: CodeIn
+    code: CodeIn | None = None
+    stands_on: Annotated[
+        StandsOn | None,
+        Field(
+            description="For a version with no code and no file: what it stands on. Needs a `contract`",
+            title="Stands On",
+        ),
+    ] = None
     message: Annotated[str | None, Field(max_length=500, title="Message")] = ""
     label: Annotated[Label | None, Field(title="Label")] = None
     contract: ModelContract | None = None

@@ -52,6 +52,7 @@ from app.services.factory import (
     build_model_evaluations,
     build_model_members,
     build_model_processing,
+    build_model_runtimes,
     build_model_serving,
     build_model_uploads,
     build_model_versions,
@@ -74,6 +75,7 @@ from app.services.model_code import ModelCodeResolution
 from app.services.model_evaluations import ModelEvaluationService
 from app.services.model_members import ModelMemberService
 from app.services.model_processing import ModelProcessing
+from app.services.model_runtimes import ModelRuntimeService
 from app.services.model_serving import ModelServingService
 from app.services.model_uploads import ModelUploadService
 from app.services.model_versions import ModelVersionService
@@ -345,6 +347,11 @@ def get_model_alias_service(db: DB) -> ModelAliasService:
     return build_model_aliases(db)
 
 
+def get_model_runtime_service(db: DB) -> ModelRuntimeService:
+    return build_model_runtimes(db)
+
+
+ModelRuntimeServiceDep = Annotated[ModelRuntimeService, Depends(get_model_runtime_service)]
 ModelAliasServiceDep = Annotated[ModelAliasService, Depends(get_model_alias_service)]
 ModelVersionServiceDep = Annotated[ModelVersionService, Depends(get_model_version_service)]
 ModelUploadServiceDep = Annotated[ModelUploadService, Depends(get_model_upload_service)]

@@ -45,6 +45,8 @@ export function VersionsTab({ model }: { model: Model }) {
               {v.label && <Badge variant="outline" title={t('models.versions.label')}>{v.label}</Badge>}
               {v.number === model.version && <Badge>{t('models.versions.current')}</Badge>}
               <StatusBadge version={v} />
+              {(v.standsOn === 'endpoint' || v.standsOn === 'served') && <Badge variant="outline" title={t('models.presence.standsOnHint')}>{t(`models.presence.standsOn.${v.standsOn}`)}</Badge>}
+              {model.servedVersions.includes(v.number) && <Badge variant="secondary">{t('models.presence.served')}</Badge>}
               <span className="flex-1 text-muted-foreground">{v.message}</span>
               <span className="text-xs text-muted-foreground">{v.sizeBytes ? `${formatBytes(v.sizeBytes)} · ` : ''}{new Date(v.createdAt).toLocaleDateString(i18n.language)} · {v.createdByUsername}</span>
               {model.canEdit && (confirming === v.number
