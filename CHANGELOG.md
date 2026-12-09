@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.66.0](https://github.com/mitchou10/MyHug/compare/v0.65.0...v0.66.0) (2026-12-09)
+
+
+### Features
+
+* **models:** a version says its input, its output and its parameters ([fc8e668](https://github.com/mitchou10/MyHug/commit/fc8e668595998c84e274ad0aa04b4938911353a3))
+* **models:** a version says which datasets it was trained on ([f3d839a](https://github.com/mitchou10/MyHug/commit/f3d839acb5d5e6ad7b6ed1af4542944e5ab435d9)), closes [#198](https://github.com/mitchou10/MyHug/issues/198)
+* **models:** register the metrics of a version and give it a headline ([9171896](https://github.com/mitchou10/MyHug/commit/9171896c097b2b77115dea79bd0b7da710c49167)), closes [#199](https://github.com/mitchou10/MyHug/issues/199)
+* **sdk:** publish a model with its contract, its metrics and its datasets in one call ([a5bcfc1](https://github.com/mitchou10/MyHug/commit/a5bcfc122b4f9ea51e62553f5b2d73e6d9d16871)), closes [#200](https://github.com/mitchou10/MyHug/issues/200)
+
 ## [0.65.0](https://github.com/mitchou10/MyHug/compare/v0.64.0...v0.65.0) (2026-12-09)
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.47.0](https://github.com/mitchou10/MyHug/compare/backend-v0.46.0...backend-v0.47.0) (2026-12-09)
+
+
+### Features
+
+* **models:** a version says its input, its output and its parameters ([fc8e668](https://github.com/mitchou10/MyHug/commit/fc8e668595998c84e274ad0aa04b4938911353a3))
+* **models:** a version says which datasets it was trained on ([f3d839a](https://github.com/mitchou10/MyHug/commit/f3d839acb5d5e6ad7b6ed1af4542944e5ab435d9)), closes [#198](https://github.com/mitchou10/MyHug/issues/198)
+* **models:** register the metrics of a version and give it a headline ([9171896](https://github.com/mitchou10/MyHug/commit/9171896c097b2b77115dea79bd0b7da710c49167)), closes [#199](https://github.com/mitchou10/MyHug/issues/199)
+
 ## [0.46.0](https://github.com/mitchou10/MyHug/compare/backend-v0.45.0...backend-v0.46.0) (2026-12-09)
 
 
