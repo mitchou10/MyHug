@@ -12,6 +12,7 @@ from app.repositories.dataset_uploads import DatasetUploadRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.datasets import DatasetRepository
 from app.repositories.interactive import InteractiveRepository
+from app.repositories.model_aliases import ModelAliasRepository
 from app.repositories.model_evaluations import ModelEvaluationRepository
 from app.repositories.model_uploads import ModelUploadRepository
 from app.repositories.model_versions import ModelVersionRepository
@@ -37,6 +38,7 @@ from app.services.evaluation_processing import EvaluationProcessing
 from app.services.image_files import ImageFiles
 from app.services.interactive import InteractiveService
 from app.services.model_access import ModelAccess
+from app.services.model_aliases import ModelAliasService
 from app.services.model_code import ModelCodeResolution
 from app.services.model_evaluations import ModelEvaluationService
 from app.services.model_members import ModelMemberService
@@ -234,8 +236,14 @@ def build_model_versions(db: AsyncSession, store: ObjectStore, jobs: Jobs | None
         code_hosts=settings.MODEL_CODE_HOSTS,
         datasets=DatasetAccess(DatasetRepository(db)),
         dataset_versions=DatasetVersionRepository(db),
+        aliases=ModelAliasRepository(db),
         jobs=jobs,
     )
+
+
+def build_model_aliases(db: AsyncSession) -> ModelAliasService:
+    models = ModelRepository(db)
+    return ModelAliasService(ModelAccess(models), ModelAliasRepository(db), ModelVersionRepository(db))
 
 
 def build_model_uploads(db: AsyncSession, store: ObjectStore, jobs: Jobs | None = None) -> ModelUploadService:

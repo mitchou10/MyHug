@@ -241,3 +241,22 @@ export interface Headline {
   task: string
   source: Evaluation['source']
 }
+
+/** A name that points to a version of a model (`production`); `latest` is kept by the platform and nobody moves it. */
+export interface Alias {
+  name: string
+  version: number
+  automatic: boolean
+  setBy: string | null
+  setAt: string | null
+}
+
+/** One move of an alias: who, when, from which version to which. */
+export interface AliasMove {
+  alias: string
+  action: 'set' | 'removed'
+  from: number | null
+  to: number | null
+  by: string
+  at: string
+}

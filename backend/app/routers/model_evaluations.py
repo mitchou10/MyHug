@@ -27,7 +27,9 @@ async def list_evaluations(
     actor: ActorDep,
     service: ModelEvaluationServiceDep,
     task: Annotated[str | None, Query(max_length=40)] = None,
-    version: Annotated[int | None, Query(ge=1, description="The number of a version of the model")] = None,
+    version: Annotated[
+        str | None, Query(max_length=50, description="A version of the model: a number, an alias or `latest`")
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=settings.PAGE_SIZE_MAX)] = settings.PAGE_SIZE_MAX,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[EvaluationOut]:
@@ -60,7 +62,7 @@ async def start_evaluation(
     "has the source `declared` and is shown as such. It never replaces an evaluation the platform computed.",
 )
 async def declare_evaluation(
-    owner: str, name: str, number: int, data: DeclaredIn, actor: ActorDep, service: ModelEvaluationServiceDep
+    owner: str, name: str, number: str, data: DeclaredIn, actor: ActorDep, service: ModelEvaluationServiceDep
 ) -> EvaluationOut:
     fields = data.model_dump(exclude={"inference"})
     inference = data.inference.model_dump(exclude_none=True) if data.inference else None
@@ -70,7 +72,7 @@ async def declare_evaluation(
 
 @version_router.put("/headline", summary="Choose the metric that stands as the summary of the version")
 async def set_headline(
-    owner: str, name: str, number: int, data: HeadlineIn, actor: ActorDep, service: ModelEvaluationServiceDep
+    owner: str, name: str, number: str, data: HeadlineIn, actor: ActorDep, service: ModelEvaluationServiceDep
 ) -> EvaluationOut:
     return EvaluationOut.from_view(await service.set_headline(actor, owner, name, number, data.evaluation, data.metric))
 
@@ -79,7 +81,7 @@ async def set_headline(
     "/headline", status_code=status.HTTP_204_NO_CONTENT, summary="The version has no summary metric any more"
 )
 async def clear_headline(
-    owner: str, name: str, number: int, actor: ActorDep, service: ModelEvaluationServiceDep
+    owner: str, name: str, number: str, actor: ActorDep, service: ModelEvaluationServiceDep
 ) -> Response:
     await service.clear_headline(actor, owner, name, number)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

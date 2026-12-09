@@ -10,6 +10,8 @@ from uuid import UUID
 from myhug import _plan, _predictions, _publish
 from myhug._download import download
 from myhug._models import (
+    AliasMoveOut,
+    AliasOut,
     CodeIn,
     EndpointOut,
     EvaluationOut,
@@ -196,19 +198,19 @@ class Model:
             raise ValueError(f"{self.address} has no version yet")
         return self.info.version
 
-    def version(self, number: int | None = None) -> ModelVersionDetailOut:
+    def version(self, number: int | str | None = None) -> ModelVersionDetailOut:
         """One version with its files (the latest by default)."""
         found = self._client.json("GET", f"{self._base}/versions/{number or self._latest()}")
         return ModelVersionDetailOut.model_validate(found)
 
-    def files(self, version: int | None = None) -> list[ModelFileOut]:
+    def files(self, version: int | str | None = None) -> list[ModelFileOut]:
         return self.version(version).files
 
     def download(
         self,
         to: str | Path | None = None,
         *,
-        version: int | None = None,
+        version: int | str | None = None,
         path: str | None = None,
         progress: ProgressCallback | None = None,
         parallel: int = PARALLEL,
@@ -390,7 +392,7 @@ class Model:
     def _finish(self, version: ModelVersionOut, wait: bool) -> ModelVersionOut:
         return self.wait(version.number) if wait else version
 
-    def delete_version(self, number: int) -> None:
+    def delete_version(self, number: int | str) -> None:
         self._client.json("DELETE", f"{self._base}/versions/{number}")
         self.refresh()
 
@@ -410,9 +412,29 @@ class Model:
             self._client._sleep(POLL_SECONDS)
             waited += POLL_SECONDS
 
+    # ---- aliases
+
+    def aliases(self) -> list[AliasOut]:
+        """The aliases (`latest`, kept by the platform, and the ones set by hand) with the version each points to."""
+        return [AliasOut.model_validate(a) for a in self._client.json("GET", f"{self._base}/aliases")]
+
+    def set_alias(self, alias: str, version: int | str) -> AliasOut:
+        """Points `alias` (`production`) to a version, by its number or by another alias, or moves it there. Anything
+        that names a version by the alias goes to the new one: `model.version("production")` and the like."""
+        done = self._client.json("PUT", f"{self._base}/aliases/{alias}", json={"version": version})
+        return AliasOut.model_validate(done)
+
+    def delete_alias(self, alias: str) -> None:
+        self._client.json("DELETE", f"{self._base}/aliases/{alias}")
+
+    def alias_moves(self, alias: str | None = None, *, limit: int = 50) -> list[AliasMoveOut]:
+        """Who moved which alias, from which version to which, the newest first."""
+        found = self._client.json("GET", f"{self._base}/aliases/moves", params={"alias": alias, "limit": limit})
+        return [AliasMoveOut.model_validate(m) for m in found]
+
     # ---- evaluations
 
-    def evaluations(self, *, task: str | None = None, version: int | None = None) -> list[EvaluationOut]:
+    def evaluations(self, *, task: str | None = None, version: int | str | None = None) -> list[EvaluationOut]:
         """The evaluations of the model, the newest first (of a task, of a version of the model). What each one holds
         depends on who asks: all the metrics for the people who can edit the model, the chosen ones for the others."""
         found: list[EvaluationOut] = []
@@ -434,7 +456,7 @@ class Model:
         dataset: str,
         split: str,
         target_column: str,
-        version: int | None = None,
+        version: int | str | None = None,
         dataset_version: int | None = None,
         key_column: str | None = None,
         input_column: str | None = None,

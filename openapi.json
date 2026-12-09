@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "app",
-    "version": "0.46.0"
+    "version": "0.47.0"
   },
   "paths": {
     "/api/auth/login": {
@@ -3396,9 +3396,13 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "integer",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "A number, an alias (`production`), or `latest`",
               "title": "Number"
-            }
+            },
+            "description": "A number, an alias (`production`), or `latest`"
           }
         ],
         "responses": {
@@ -3454,9 +3458,13 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "integer",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "A number, an alias (`production`), or `latest`",
               "title": "Number"
-            }
+            },
+            "description": "A number, an alias (`production`), or `latest`"
           }
         ],
         "responses": {
@@ -3509,15 +3517,17 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer",
-                  "minimum": 1
+                  "type": "string",
+                  "maxLength": 50
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "A number, an alias (`production`), or `latest`",
               "title": "Version"
-            }
+            },
+            "description": "A number, an alias (`production`), or `latest`"
           }
         ],
         "responses": {
@@ -3590,15 +3600,17 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer",
-                  "minimum": 1
+                  "type": "string",
+                  "maxLength": 50
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "A number, an alias (`production`), or `latest`",
               "title": "Version"
-            }
+            },
+            "description": "A number, an alias (`production`), or `latest`"
           }
         ],
         "responses": {
@@ -7570,6 +7582,271 @@
         }
       }
     },
+    "/api/models/{owner}/{name}/aliases": {
+      "get": {
+        "tags": [
+          "model aliases"
+        ],
+        "summary": "The aliases of a model, `latest` first",
+        "operationId": "list_aliases_api_models__owner___name__aliases_get",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AliasOut"
+                  },
+                  "title": "Response List Aliases Api Models  Owner   Name  Aliases Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/models/{owner}/{name}/aliases/moves": {
+      "get": {
+        "tags": [
+          "model aliases"
+        ],
+        "summary": "Who moved which alias, when, from which version to which: the newest first",
+        "operationId": "list_moves_api_models__owner___name__aliases_moves_get",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "alias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Alias"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AliasMoveOut"
+                  },
+                  "title": "Response List Moves Api Models  Owner   Name  Aliases Moves Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/models/{owner}/{name}/aliases/{alias}": {
+      "put": {
+        "tags": [
+          "model aliases"
+        ],
+        "summary": "Point an alias to a version, or move it there",
+        "description": "Only the people who can edit the model. A version that is not ready cannot be pointed to; `latest` is kept by the platform. The move is written in the history.",
+        "operationId": "set_alias_api_models__owner___name__aliases__alias__put",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "alias",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "title": "Alias"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AliasSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AliasOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "model aliases"
+        ],
+        "summary": "Remove an alias",
+        "operationId": "delete_alias_api_models__owner___name__aliases__alias__delete",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "alias",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "title": "Alias"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/models/{owner}/{name}/evaluations": {
       "get": {
         "tags": [
@@ -7620,17 +7897,17 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer",
-                  "minimum": 1
+                  "type": "string",
+                  "maxLength": 50
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "The number of a version of the model",
+              "description": "A version of the model: a number, an alias or `latest`",
               "title": "Version"
             },
-            "description": "The number of a version of the model"
+            "description": "A version of the model: a number, an alias or `latest`"
           },
           {
             "name": "limit",
@@ -8165,7 +8442,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "integer",
+              "type": "string",
               "title": "Number"
             }
           }
@@ -8235,7 +8512,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "integer",
+              "type": "string",
               "title": "Number"
             }
           }
@@ -8303,7 +8580,7 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "integer",
+              "type": "string",
               "title": "Number"
             }
           }
@@ -8562,6 +8839,133 @@
         ],
         "title": "AgreementOut",
         "description": "How much the annotators of a task agree, counted over the rows more than one of them answered."
+      },
+      "AliasMoveOut": {
+        "properties": {
+          "alias": {
+            "type": "string",
+            "title": "Alias"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "description": "`set` (made or moved) or `removed`"
+          },
+          "from_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Version"
+          },
+          "to_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Version"
+          },
+          "moved_by_username": {
+            "type": "string",
+            "title": "Moved By Username"
+          },
+          "moved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Moved At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alias",
+          "action",
+          "from_version",
+          "to_version",
+          "moved_by_username",
+          "moved_at"
+        ],
+        "title": "AliasMoveOut"
+      },
+      "AliasOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "automatic": {
+            "type": "boolean",
+            "title": "Automatic"
+          },
+          "set_by_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set By Username"
+          },
+          "set_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "automatic",
+          "set_by_username",
+          "set_at"
+        ],
+        "title": "AliasOut"
+      },
+      "AliasSet": {
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              }
+            ],
+            "title": "Version",
+            "description": "A number, or the name of an alias: the version it points to"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "AliasSet",
+        "description": "Where an alias points: a version, by its number or by another alias."
       },
       "AnswerIn": {
         "properties": {
@@ -12210,10 +12614,19 @@
       "EvaluationStartIn": {
         "properties": {
           "version": {
-            "type": "integer",
-            "minimum": 1.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              }
+            ],
             "title": "Version",
-            "description": "The number of the version of the model that was evaluated"
+            "description": "The version of the model that was evaluated: its number, an alias or `latest`"
           },
           "task": {
             "type": "string",
@@ -16745,7 +17158,7 @@
           "backend_version": {
             "type": "string",
             "title": "Backend Version",
-            "default": "0.46.0"
+            "default": "0.47.0"
           }
         },
         "type": "object",

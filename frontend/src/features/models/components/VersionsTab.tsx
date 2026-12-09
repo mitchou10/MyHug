@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useDeleteVersion, useVersions } from '../api/versions'
 import { formatBytes } from '../format'
 import type { Model, ModelVersion } from '../types'
+import { AliasesPanel } from './AliasesPanel'
 import { CodeReference } from './CodeReference'
 import { ContractPanel } from './ContractPanel'
 import { ProvenancePanel } from './ProvenancePanel'
@@ -34,6 +35,7 @@ export function VersionsTab({ model }: { model: Model }) {
 
   return (
     <div className="space-y-2">
+      <AliasesPanel model={model} versions={versions.data.filter((v) => v.status === 'ready').map((v) => v.number)} />
       <ErrorNotice error={remove.error} />
       <ul className="divide-y rounded-lg border">
         {versions.data.map((v) => (

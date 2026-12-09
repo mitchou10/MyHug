@@ -421,6 +421,31 @@ hyperparameters=…, trained_on=[Trained(…)], metrics=[Declared(…)])` (voir 
 - Même corps en bloquant (`Model.publish`) et en asyncio (`AsyncModel.publish`). `Models.get_or_create` complète.
 - Non fait ici: le trainer (#159) remet encore son résultat par son propre chemin.
 
+## Les alias d'une version (issue #271)
+
+Un alias est un nom qui pointe vers une version: `latest`, `production`, ou ce que choisit l'auteur. Un client appelle
+`ada/mood@production`; déplacer l'alias ne déplace aucun client.
+
+- `GET /api/models/{owner}/{name}/aliases` liste les alias (`latest` d'abord, `automatic: true`), `PUT …/aliases/{alias}`
+  `{version}` fait pointer (la version se dit par son numéro ou par un autre alias), `DELETE` retire.
+  `GET …/aliases/moves?alias=` donne l'historique: qui, quand, de quelle version à laquelle (`set` ou `removed`).
+  Écriture réservée à ceux qui peuvent éditer le modèle; lecture à ceux qui peuvent le lire.
+- **Règles**: un nom fait 1 à 50 caractères (minuscules, chiffres, `.` `_` `-`), ne commence pas par un séparateur et
+  n'est pas un nombre. `latest` est la version au plus haut numéro, tenue par la plateforme: on ne la déplace ni ne la retire.
+  Une version qui n'est pas `ready` ne peut pas être visée (409). Une version visée par un alias ne peut pas être supprimée:
+  l'erreur (409) dit quels alias la visent. 50 alias au plus par modèle. Pointer un alias là où il est déjà ne change rien
+  et n'écrit rien dans l'historique.
+- **Où un alias est accepté, à la place d'un numéro**: `GET`/`DELETE` `…/versions/{ref}`, `…/files?version=`,
+  `…/files/{path}?version=`, `…/evaluations?version=`, le champ `version` de la création d'une évaluation, et
+  `…/versions/{ref}/evaluations` et `…/headline`. Un alias inconnu est un 404, comme un numéro inconnu.
+  Pas encore: `predict` (qui prend toujours la dernière version), et la pré-annotation d'un run (`trained`).
+- Un entraînement (#158) ne déplace jamais `production`: c'est une personne, après avoir lu le score.
+- Tables `model_aliases` (un alias par nom et par modèle; supprimé avec sa version ou son modèle) et `model_alias_moves`
+  (l'historique garde les numéros: il survit à la version).
+- SDK: `model.version("production")`, `model.download(version="production")`, `model.aliases()`,
+  `set_alias`, `delete_alias`, `alias_moves`. Front: les alias et leur historique en haut de l'onglet Versions.
+- Reste pour le chantier (#270, #272): « la version utilisée est écrite sur l'appel » quand la file d'appels existera.
+
 ## Les évaluations (issues #49 et #74)
 
 Une **évaluation** dit comment une version d'un modèle se comporte sur une partie d'un dataset, pour une de ses tâches.

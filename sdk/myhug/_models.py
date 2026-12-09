@@ -82,6 +82,50 @@ class AgreementOut(BaseModel):
     threshold: Annotated[float | None, Field(title="Threshold")]
 
 
+class AliasMoveOut(BaseModel):
+    alias: Annotated[str, Field(title="Alias")]
+    action: Annotated[
+        str, Field(description="`set` (made or moved) or `removed`", title="Action")
+    ]
+    from_version: Annotated[int | None, Field(title="From Version")]
+    to_version: Annotated[int | None, Field(title="To Version")]
+    moved_by_username: Annotated[str, Field(title="Moved By Username")]
+    moved_at: Annotated[AwareDatetime, Field(title="Moved At")]
+
+
+class AliasOut(BaseModel):
+    name: Annotated[str, Field(title="Name")]
+    version: Annotated[int, Field(title="Version")]
+    automatic: Annotated[bool, Field(title="Automatic")]
+    set_by_username: Annotated[str | None, Field(title="Set By Username")]
+    set_at: Annotated[AwareDatetime | None, Field(title="Set At")]
+
+
+class Version(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="A number, or the name of an alias: the version it points to",
+            max_length=50,
+            min_length=1,
+            title="Version",
+        ),
+    ]
+
+
+class AliasSet(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[
+        int | Version,
+        Field(
+            description="A number, or the name of an alias: the version it points to",
+            title="Version",
+        ),
+    ]
+
+
 class Reason(RootModel[str]):
     root: Annotated[str, Field(max_length=2000, title="Reason")]
 
@@ -1153,6 +1197,29 @@ class Status1(StrEnum):
     done = "done"
     failed = "failed"
     stopped = "stopped"
+
+
+class Version1(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="The version of the model that was evaluated: its number, an alias or `latest`",
+            ge=1,
+            title="Version",
+        ),
+    ]
+
+
+class Version2(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The version of the model that was evaluated: its number, an alias or `latest`",
+            max_length=50,
+            min_length=1,
+            title="Version",
+        ),
+    ]
 
 
 class KeyColumn(RootModel[str]):
@@ -2261,7 +2328,7 @@ class PredictOut(BaseModel):
 
 class ProfileOut(BaseModel):
     avatar_version: Annotated[int | None, Field(title="Avatar Version")]
-    backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.46.0"
+    backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.47.0"
 
 
 class ProgressOut(BaseModel):
@@ -3064,7 +3131,7 @@ class TrackOut(BaseModel):
     reason: Annotated[str | None, Field(title="Reason")]
 
 
-class Version(RootModel[int]):
+class Version3(RootModel[int]):
     root: Annotated[
         int,
         Field(
@@ -3115,7 +3182,7 @@ class TrainedOnIn(BaseModel):
         ),
     ]
     version: Annotated[
-        Version | None,
+        Version3 | None,
         Field(description="The version of the dataset: it must exist", title="Version"),
     ] = None
     split: Annotated[Split2 | None, Field(title="Split")] = None
@@ -3952,10 +4019,9 @@ class EvaluationOut(BaseModel):
 
 class EvaluationStartIn(BaseModel):
     version: Annotated[
-        int,
+        Version1 | Version2,
         Field(
-            description="The number of the version of the model that was evaluated",
-            ge=1,
+            description="The version of the model that was evaluated: its number, an alias or `latest`",
             title="Version",
         ),
     ]

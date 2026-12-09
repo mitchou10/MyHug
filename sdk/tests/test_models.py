@@ -231,3 +231,26 @@ async def test_wait_says_why_a_version_failed_and_gives_up_after_its_timeout(dri
     with pytest.raises(errors.WaitTimeout):
         await run(driver, model.wait, timeout=4)
     assert sleeps == [2.0, 2.0]
+
+
+# ---- aliases
+
+
+async def test_an_alias_is_set_moved_read_and_used_in_place_of_a_number(driver, platform, tmp_path) -> None:
+    entity = platform.catalog.add("models", "ada/sentiment", {"w.bin": b"v1"})
+    platform.catalog.new_version(entity, {"w.bin": b"version2"})
+    model = await get(driver, "models", "ada/sentiment")
+    assert [(a.name, a.version, a.automatic) for a in await run(driver, model.aliases)] == [("latest", 2, True)]
+    assert (await run(driver, model.set_alias, "production", 1)).version == 1
+    assert (await run(driver, model.version, "production")).number == 1
+    assert (await run(driver, model.version, "latest")).number == 2
+    paths = await run(driver, model.download, tmp_path, version="production")
+    assert paths[0].read_bytes() == b"v1"  # the alias, not the latest
+    await run(driver, model.set_alias, "production", 2)
+    assert (await run(driver, model.version, "production")).number == 2
+    moves = await run(driver, model.alias_moves, "production")
+    assert [(m.from_version, m.to_version) for m in moves] == [(1, 2), (None, 1)]
+    await run(driver, model.delete_alias, "production")
+    assert [a.name for a in await run(driver, model.aliases)] == ["latest"]
+    with pytest.raises(errors.NotFound):
+        await run(driver, model.delete_alias, "production")

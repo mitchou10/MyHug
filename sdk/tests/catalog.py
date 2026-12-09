@@ -55,6 +55,8 @@ class Entity:
         self.liked = False
         self.endpoint: dict[str, Any] | None = None
         self.fields: dict[str, Any] = {}
+        self.aliases: dict[str, int] = {}
+        self.moves: list[dict[str, Any]] = []
 
     @property
     def address(self) -> str:
@@ -225,9 +227,12 @@ class Catalog:
                 **{k: body[k] for k in IDENTITY if k in body},
             )
             return httpx2.Response(201, json=entity.version_view(version))
-        numbered = re.match(r"^/versions/(\d+)$", rest)
+        alias = re.match(r"^/aliases(?:/([^/]+))?$", rest)
+        if alias and kind == "models":
+            return self.aliases_route(entity, alias.group(1), method, params, body)
+        numbered = re.match(r"^/versions/([^/]+)$", rest)
         if numbered:
-            version = next((v for v in entity.versions if v["number"] == int(numbered.group(1))), None)
+            version = self.pick(entity, numbered.group(1))
             if version is None:
                 return httpx2.Response(404, json={"detail": "This version does not exist"})
             if method == "DELETE":
@@ -421,9 +426,51 @@ class Catalog:
 
     @staticmethod
     def pick(entity: Entity, number: str | None) -> dict[str, Any] | None:
-        if number is None:
+        if number is None or number == "latest":
             return entity.latest()
-        return next((v for v in entity.versions if v["number"] == int(number)), None)
+        if str(number).isdigit():
+            return next((v for v in entity.versions if v["number"] == int(number)), None)
+        target = entity.aliases.get(str(number))
+        return next((v for v in entity.versions if v["number"] == target), None)
+
+    def aliases_route(self, entity: Entity, name: str | None, method: str, params: dict, body: Any) -> httpx2.Response:
+        if name is None and method == "GET":
+            latest = entity.latest()
+            shown = [{"name": "latest", "version": latest["number"], "automatic": True}] if latest else []
+            shown += [{"name": n, "version": v, "automatic": False} for n, v in sorted(entity.aliases.items())]
+            return httpx2.Response(200, json=[{"set_by_username": None, "set_at": None, **a} for a in shown])
+        if name == "moves" and method == "GET":
+            wanted = params.get("alias")
+            found = [m for m in reversed(entity.moves) if wanted in (None, m["alias"])]
+            return httpx2.Response(200, json=found[: int(params.get("limit", 50))])
+        if name is not None and method == "PUT":
+            target = self.pick(entity, str(body["version"]))
+            if target is None:
+                return httpx2.Response(404, json={"detail": "This version does not exist"})
+            entity.moves.append(
+                {"alias": name, "action": "set", "from_version": entity.aliases.get(name),
+                 "to_version": target["number"], "moved_by_username": "ada", "moved_at": NOW}
+            )  # fmt: skip
+            entity.aliases[name] = target["number"]
+            return httpx2.Response(
+                200,
+                json={
+                    "name": name,
+                    "version": target["number"],
+                    "automatic": False,
+                    "set_by_username": "ada",
+                    "set_at": NOW,
+                },
+            )
+        if name is not None and method == "DELETE":
+            if name not in entity.aliases:
+                return httpx2.Response(404, json={"detail": "This alias does not exist"})
+            entity.moves.append(
+                {"alias": name, "action": "removed", "from_version": entity.aliases.pop(name), "to_version": None,
+                 "moved_by_username": "ada", "moved_at": NOW}
+            )  # fmt: skip
+            return httpx2.Response(204)
+        return httpx2.Response(404, json={"detail": "No such route"})
 
     def announced(self, kind: str, address: str, body: dict[str, Any]) -> Entity | None:
         return self.entities.get((kind, address))

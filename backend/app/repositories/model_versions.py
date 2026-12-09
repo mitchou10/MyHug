@@ -3,7 +3,8 @@ from datetime import datetime
 
 from sqlalchemy import and_, delete, func, or_, select, update
 
-from app.models import Model, ModelFile, ModelVersion
+from app.models import Model, ModelAlias, ModelFile, ModelVersion
+from app.models.model_alias import LATEST
 from app.models.model_version import FAILED, PENDING, PROCESSING, RESOLVING, UNRESOLVED
 from app.repositories.base import Repository
 
@@ -32,6 +33,20 @@ class ModelVersionRepository(Repository):
     async def get(self, model_id: uuid.UUID, number: int) -> ModelVersion | None:
         result = await self._db.execute(
             select(ModelVersion).where(ModelVersion.model_id == model_id, ModelVersion.number == number)
+        )
+        return result.scalar_one_or_none()
+
+    async def resolve(self, model_id: uuid.UUID, ref: int | str | None) -> ModelVersion | None:
+        """A version by what a person calls it: its number (`3`, or `"3"`), an alias (`production`), `latest` or nothing
+        (the highest number)."""
+        if ref is None or ref == LATEST:
+            return await self.latest(model_id)
+        if isinstance(ref, int) or ref.isdigit():
+            return await self.get(model_id, int(ref))
+        result = await self._db.execute(
+            select(ModelVersion)
+            .join(ModelAlias, ModelAlias.version_id == ModelVersion.id)
+            .where(ModelAlias.model_id == model_id, ModelAlias.name == ref)
         )
         return result.scalar_one_or_none()
 
