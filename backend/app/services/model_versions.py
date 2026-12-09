@@ -9,6 +9,7 @@ from app.jobs import Jobs, NoJobs
 from app.models import Model, ModelEvaluation, ModelFile, ModelVersion
 from app.models.model_version import FAILED, PENDING, READY, UNRESOLVED
 from app.repositories.dataset_versions import DatasetVersionRepository
+from app.repositories.model_aliases import ModelAliasRepository
 from app.repositories.model_versions import ModelVersionRepository
 from app.repositories.models import LinkRow, ModelRepository
 from app.services.actor import Actor
@@ -23,6 +24,7 @@ from app.services.errors import (
     ModelVersionNotFound,
     TooManyFiles,
     VersionFailed,
+    VersionHasAlias,
     VersionLabelTaken,
 )
 from app.services.model_access import ModelAccess
@@ -68,8 +70,10 @@ class ModelVersionService:
         code_hosts: list[str],
         datasets: DatasetAccess,
         dataset_versions: DatasetVersionRepository,
+        aliases: ModelAliasRepository,
         jobs: Jobs | None = None,
     ) -> None:
+        self._aliases = aliases
         self._datasets = datasets
         self._dataset_versions = dataset_versions
         self._models = models
@@ -277,8 +281,9 @@ class ModelVersionService:
         headlines = await self._models.headlines_of([v.id for v in versions])
         return [VersionView(v, links.get(v.id, []), headlines.get(v.id)) for v in versions]
 
-    async def _version_of(self, model: Model, number: int | None) -> ModelVersion:
-        version = await (self._versions.latest(model.id) if number is None else self._versions.get(model.id, number))
+    async def _version_of(self, model: Model, number: int | str | None) -> ModelVersion:
+        """A version by its number, an alias, `latest` or nothing (the latest)."""
+        version = await self._versions.resolve(model.id, number)
         if version is None:
             raise ModelVersionNotFound
         return version
@@ -294,13 +299,15 @@ class ModelVersionService:
         model, _ = await self._access.get_readable(actor, owner, name)
         return await self._views(actor, await self._versions.history(model.id))
 
-    async def get(self, actor: Actor, owner: str, name: str, number: int | None) -> tuple[VersionView, list[ModelFile]]:
+    async def get(
+        self, actor: Actor, owner: str, name: str, number: int | str | None
+    ) -> tuple[VersionView, list[ModelFile]]:
         """A version (the latest by default) and its files."""
         model, _ = await self._access.get_readable(actor, owner, name)
         version = await self._version_of(model, number)
         return (await self._views(actor, [version]))[0], await self._versions.files(version.id)
 
-    async def download(self, actor: Actor, owner: str, name: str, path: str, number: int | None) -> str:
+    async def download(self, actor: Actor, owner: str, name: str, path: str, number: int | str | None) -> str:
         """The signed address from which to download a file: it goes from the storage to the browser, not through the
         API. Counts a download. A version whose files did not pass the checks is not given."""
         model, _ = await self._access.get_readable(actor, owner, name)
@@ -320,10 +327,13 @@ class ModelVersionService:
 
     # ---- deleting
 
-    async def delete(self, actor: Actor, owner: str, name: str, number: int) -> None:
-        """Deletes a version. The files that another version still holds are kept."""
+    async def delete(self, actor: Actor, owner: str, name: str, number: int | str) -> None:
+        """Deletes a version. The files that another version still holds are kept. A version that an alias points to
+        stays: the alias has to be moved first (the error says which one)."""
         model = await self._access.get_editable(actor, owner, name)
         version = await self._version_of(model, number)
+        if pointed := await self._aliases.pointing_to(version.id):
+            raise VersionHasAlias(f"Version {version.number} is pointed to by: {', '.join(pointed)}. Move them first")
         keys = await self._versions.keys_of(version.id)
         kept = await self._versions.keys_kept_by_others(model.id, version.id, keys)
         await self._versions.delete(version.id)

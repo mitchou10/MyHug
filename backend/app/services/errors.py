@@ -498,3 +498,15 @@ class ProposalNotFound(ServiceError):
 
 class ProposalDecided(ServiceError):
     message = "You already decided on this proposal: a decision does not change"
+
+
+class InvalidAlias(ServiceError):
+    message = "This name cannot be an alias"
+
+
+class AliasNotFound(ServiceError):
+    message = "This alias does not exist"
+
+
+class VersionHasAlias(ServiceError):
+    message = "An alias points to this version"

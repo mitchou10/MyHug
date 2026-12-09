@@ -23,6 +23,7 @@ from app.routers import (
     health,
     internal,
     metrics,
+    model_aliases,
     model_evaluations,
     model_serving,
     model_uploads,
@@ -82,6 +83,7 @@ app.include_router(preannotators.router)
 app.include_router(trainers.router)
 app.include_router(trainings.router)
 app.include_router(dataset_schema.router)
+app.include_router(model_aliases.router)
 app.include_router(model_evaluations.router)
 app.include_router(model_evaluations.version_router)
 app.include_router(metrics.router)

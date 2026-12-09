@@ -4,7 +4,7 @@
  * the upload in parts (announce, sign, send to the storage, complete, resume, give up). The screens are tested against
  * it, the real backend against its own tests.
  */
-import type { WireEvaluation, WireFile, WireMember, WireModel, WirePage, WireTaskMetrics, WireUpload, WireVersion } from '@/features/models/api/wire'
+import type { WireAliasMove, WireEvaluation, WireFile, WireMember, WireModel, WirePage, WireTaskMetrics, WireUpload, WireVersion } from '@/features/models/api/wire'
 import { Reply, type FakeUser } from './fakeFeedbackApi'
 
 const T = '2026-11-01T09:00:00Z'
@@ -20,6 +20,8 @@ interface Stored {
   versions: (WireVersion & { files: WireFile[] })[]
   members: WireMember[]
   evaluations: WireEvaluation[]
+  aliases?: Record<string, number>
+  moves?: WireAliasMove[]
 }
 
 /** The metrics of a few tasks, as `GET /api/metrics` lists them (the platform defines them all, in one place). */
@@ -262,6 +264,30 @@ export function createFakeModelsApi(user: FakeUser | null, seed: SeedModel[] = [
       stored.versions.push(version)
       refresh(stored)
       return new Reply(201, withoutFiles(version))
+    }
+    if (rest === '/aliases' && method === 'GET') {
+      const latest = stored.versions.at(-1)
+      const own = Object.entries(stored.aliases ?? {}).map(([name, version]) => ({ name, version, automatic: false, set_by_username: 'ada', set_at: '2026-11-01T09:00:00Z' }))
+      return new Reply(200, [...(latest ? [{ name: 'latest', version: latest.number, automatic: true, set_by_username: null, set_at: null }] : []), ...own])
+    }
+    if (rest === '/aliases/moves' && method === 'GET') return new Reply(200, [...(stored.moves ?? [])].reverse())
+    const alias = rest.match(/^\/aliases\/([^/]+)$/)
+    if (alias) {
+      if (!canEdit(stored)) return fail(403, 'You cannot change this model')
+      const name = decodeURIComponent(alias[1])
+      stored.aliases ??= {}
+      stored.moves ??= []
+      if (method === 'PUT') {
+        const target = Number(body().version)
+        if (!stored.versions.some((v) => v.number === target)) return fail(404, 'This version does not exist')
+        stored.moves.push({ alias: name, action: 'set', from_version: stored.aliases[name] ?? null, to_version: target, moved_by_username: 'ada', moved_at: '2026-11-01T09:00:00Z' })
+        stored.aliases[name] = target
+        return new Reply(200, { name, version: target, automatic: false, set_by_username: 'ada', set_at: '2026-11-01T09:00:00Z' })
+      }
+      if (!(name in stored.aliases)) return fail(404, 'This alias does not exist')
+      stored.moves.push({ alias: name, action: 'removed', from_version: stored.aliases[name], to_version: null, moved_by_username: 'ada', moved_at: '2026-11-01T09:00:00Z' })
+      delete stored.aliases[name]
+      return new Reply(204)
     }
     const numbered = rest.match(/^\/versions\/(\d+)$/)
     if (numbered) {

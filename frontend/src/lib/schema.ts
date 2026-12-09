@@ -1845,6 +1845,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/{owner}/{name}/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The aliases of a model, `latest` first */
+        get: operations["list_aliases_api_models__owner___name__aliases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{owner}/{name}/aliases/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who moved which alias, when, from which version to which: the newest first */
+        get: operations["list_moves_api_models__owner___name__aliases_moves_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{owner}/{name}/aliases/{alias}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Point an alias to a version, or move it there
+         * @description Only the people who can edit the model. A version that is not ready cannot be pointed to; `latest` is kept by the platform. The move is written in the history.
+         */
+        put: operations["set_alias_api_models__owner___name__aliases__alias__put"];
+        post?: never;
+        /** Remove an alias */
+        delete: operations["delete_alias_api_models__owner___name__aliases__alias__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models/{owner}/{name}/evaluations": {
         parameters: {
             query?: never;
@@ -2091,6 +2146,51 @@ export interface components {
             wer: number | null;
             /** Threshold */
             threshold: number | null;
+        };
+        /** AliasMoveOut */
+        AliasMoveOut: {
+            /** Alias */
+            alias: string;
+            /**
+             * Action
+             * @description `set` (made or moved) or `removed`
+             */
+            action: string;
+            /** From Version */
+            from_version: number | null;
+            /** To Version */
+            to_version: number | null;
+            /** Moved By Username */
+            moved_by_username: string;
+            /**
+             * Moved At
+             * Format: date-time
+             */
+            moved_at: string;
+        };
+        /** AliasOut */
+        AliasOut: {
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+            /** Automatic */
+            automatic: boolean;
+            /** Set By Username */
+            set_by_username: string | null;
+            /** Set At */
+            set_at: string | null;
+        };
+        /**
+         * AliasSet
+         * @description Where an alias points: a version, by its number or by another alias.
+         */
+        AliasSet: {
+            /**
+             * Version
+             * @description A number, or the name of an alias: the version it points to
+             */
+            version: number | string;
         };
         /**
          * AnswerIn
@@ -3487,9 +3587,9 @@ export interface components {
         EvaluationStartIn: {
             /**
              * Version
-             * @description The number of the version of the model that was evaluated
+             * @description The version of the model that was evaluated: its number, an alias or `latest`
              */
-            version: number;
+            version: number | string;
             /** Task */
             task: string;
             /**
@@ -5148,7 +5248,7 @@ export interface components {
             avatar_version: number | null;
             /**
              * Backend Version
-             * @default 0.46.0
+             * @default 0.47.0
              */
             backend_version: string;
         };
@@ -8722,7 +8822,8 @@ export interface operations {
             path: {
                 owner: string;
                 name: string;
-                number: number;
+                /** @description A number, an alias (`production`), or `latest` */
+                number: string;
             };
             cookie?: never;
         };
@@ -8755,7 +8856,8 @@ export interface operations {
             path: {
                 owner: string;
                 name: string;
-                number: number;
+                /** @description A number, an alias (`production`), or `latest` */
+                number: string;
             };
             cookie?: never;
         };
@@ -8782,7 +8884,8 @@ export interface operations {
     list_files_api_models__owner___name__files_get: {
         parameters: {
             query?: {
-                version?: number | null;
+                /** @description A number, an alias (`production`), or `latest` */
+                version?: string | null;
             };
             header?: never;
             path: {
@@ -8816,7 +8919,8 @@ export interface operations {
     download_file_api_models__owner___name__files__path__get: {
         parameters: {
             query?: {
-                version?: number | null;
+                /** @description A number, an alias (`production`), or `latest` */
+                version?: string | null;
             };
             header?: never;
             path: {
@@ -11161,12 +11265,147 @@ export interface operations {
             };
         };
     };
+    list_aliases_api_models__owner___name__aliases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AliasOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_moves_api_models__owner___name__aliases_moves_get: {
+        parameters: {
+            query?: {
+                alias?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AliasMoveOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_alias_api_models__owner___name__aliases__alias__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                alias: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AliasSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AliasOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_alias_api_models__owner___name__aliases__alias__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                alias: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_evaluations_api_models__owner___name__evaluations_get: {
         parameters: {
             query?: {
                 task?: string | null;
-                /** @description The number of a version of the model */
-                version?: number | null;
+                /** @description A version of the model: a number, an alias or `latest` */
+                version?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -11449,7 +11688,7 @@ export interface operations {
             path: {
                 owner: string;
                 name: string;
-                number: number;
+                number: string;
             };
             cookie?: never;
         };
@@ -11486,7 +11725,7 @@ export interface operations {
             path: {
                 owner: string;
                 name: string;
-                number: number;
+                number: string;
             };
             cookie?: never;
         };
@@ -11523,7 +11762,7 @@ export interface operations {
             path: {
                 owner: string;
                 name: string;
-                number: number;
+                number: string;
             };
             cookie?: never;
         };

@@ -1,12 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Path, Query, Response, status
 from fastapi.responses import RedirectResponse
 
 from app.routers.deps import ActorDep, ModelVersionServiceDep
 from app.schemas import CodeVersionIn, ModelFileOut, ModelVersionDetailOut, ModelVersionOut
 
 router = APIRouter(prefix="/api/models/{owner}/{name}", tags=["model versions"])
+
+REF_HELP = "A number, an alias (`production`), or `latest`"
+VersionRef = Annotated[str, Path(min_length=1, max_length=50, description=REF_HELP)]
 
 
 @router.post(
@@ -41,7 +44,7 @@ async def list_versions(
 
 @router.get("/versions/{number}", summary="One version, with its files")
 async def get_version(
-    owner: str, name: str, number: int, actor: ActorDep, service: ModelVersionServiceDep
+    owner: str, name: str, number: VersionRef, actor: ActorDep, service: ModelVersionServiceDep
 ) -> ModelVersionDetailOut:
     view, files = await service.get(actor, owner, name, number)
     return ModelVersionDetailOut.from_files(view, files)
@@ -53,7 +56,7 @@ async def get_version(
     summary="Delete a version (the files that another version holds are kept)",
 )
 async def delete_version(
-    owner: str, name: str, number: int, actor: ActorDep, service: ModelVersionServiceDep
+    owner: str, name: str, number: VersionRef, actor: ActorDep, service: ModelVersionServiceDep
 ) -> Response:
     await service.delete(actor, owner, name, number)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -65,7 +68,7 @@ async def list_files(
     name: str,
     actor: ActorDep,
     service: ModelVersionServiceDep,
-    version: Annotated[int | None, Query(ge=1)] = None,
+    version: Annotated[str | None, Query(max_length=50, description=REF_HELP)] = None,
 ) -> list[ModelFileOut]:
     _, files = await service.get(actor, owner, name, version)
     return [ModelFileOut.model_validate(file) for file in files]
@@ -83,7 +86,7 @@ async def download_file(
     path: str,
     actor: ActorDep,
     service: ModelVersionServiceDep,
-    version: Annotated[int | None, Query(ge=1)] = None,
+    version: Annotated[str | None, Query(max_length=50, description=REF_HELP)] = None,
 ) -> RedirectResponse:
     return RedirectResponse(
         await service.download(actor, owner, name, path, version), status_code=status.HTTP_302_FOUND

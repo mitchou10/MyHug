@@ -9,6 +9,8 @@ from uuid import UUID
 from myhug import _plan, _predictions, _publish
 from myhug._download import adownload
 from myhug._models import (
+    AliasMoveOut,
+    AliasOut,
     EndpointOut,
     EvaluationOut,
     MemberOut,
@@ -140,18 +142,18 @@ class AsyncModel:
             raise ValueError(f"{self.address} has no version yet")
         return self.info.version
 
-    async def version(self, number: int | None = None) -> ModelVersionDetailOut:
+    async def version(self, number: int | str | None = None) -> ModelVersionDetailOut:
         found = await self._client.json("GET", f"{self._base}/versions/{number or await self._latest()}")
         return ModelVersionDetailOut.model_validate(found)
 
-    async def files(self, version: int | None = None) -> list[ModelFileOut]:
+    async def files(self, version: int | str | None = None) -> list[ModelFileOut]:
         return (await self.version(version)).files
 
     async def download(
         self,
         to: str | Path | None = None,
         *,
-        version: int | None = None,
+        version: int | str | None = None,
         path: str | None = None,
         progress: ProgressCallback | None = None,
         parallel: int = PARALLEL,
@@ -308,7 +310,7 @@ class AsyncModel:
     async def _finish(self, version: ModelVersionOut, wait: bool) -> ModelVersionOut:
         return await self.wait(version.number) if wait else version
 
-    async def delete_version(self, number: int) -> None:
+    async def delete_version(self, number: int | str) -> None:
         await self._client.json("DELETE", f"{self._base}/versions/{number}")
         await self.refresh()
 
@@ -326,9 +328,25 @@ class AsyncModel:
             await self._client._sleep(POLL_SECONDS)
             waited += POLL_SECONDS
 
+    # ---- aliases
+
+    async def aliases(self) -> list[AliasOut]:
+        return [AliasOut.model_validate(a) for a in await self._client.json("GET", f"{self._base}/aliases")]
+
+    async def set_alias(self, alias: str, version: int | str) -> AliasOut:
+        done = await self._client.json("PUT", f"{self._base}/aliases/{alias}", json={"version": version})
+        return AliasOut.model_validate(done)
+
+    async def delete_alias(self, alias: str) -> None:
+        await self._client.json("DELETE", f"{self._base}/aliases/{alias}")
+
+    async def alias_moves(self, alias: str | None = None, *, limit: int = 50) -> list[AliasMoveOut]:
+        found = await self._client.json("GET", f"{self._base}/aliases/moves", params={"alias": alias, "limit": limit})
+        return [AliasMoveOut.model_validate(m) for m in found]
+
     # ---- evaluations
 
-    async def evaluations(self, *, task: str | None = None, version: int | None = None) -> list[EvaluationOut]:
+    async def evaluations(self, *, task: str | None = None, version: int | str | None = None) -> list[EvaluationOut]:
         """The evaluations of the model, the newest first (of a task, of a version of the model). What each one holds
         depends on who asks: all the metrics for the people who can edit the model, the chosen ones for the others."""
         found: list[EvaluationOut] = []
@@ -350,7 +368,7 @@ class AsyncModel:
         dataset: str,
         split: str,
         target_column: str,
-        version: int | None = None,
+        version: int | str | None = None,
         dataset_version: int | None = None,
         key_column: str | None = None,
         input_column: str | None = None,

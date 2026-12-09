@@ -98,7 +98,9 @@ class EvaluationStartIn(BaseModel):
     """An evaluation to start: which model version, on which part of which dataset, and the predictions that will be
     sent to compare with it. The platform computes the metrics; a person never sends one."""
 
-    version: int = Field(ge=1, description="The number of the version of the model that was evaluated")
+    version: Annotated[int, Field(ge=1)] | Annotated[str, StringConstraints(min_length=1, max_length=50)] = Field(
+        description="The version of the model that was evaluated: its number, an alias or `latest`"
+    )
     task: str = Field(max_length=40)
     dataset: Address = Field(description="`owner/name` of a dataset you can read: what the predictions are compared to")
     dataset_version: int | None = Field(None, ge=1, description="Empty: the latest version")

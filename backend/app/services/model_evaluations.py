@@ -114,10 +114,24 @@ class ModelEvaluationService:
         return views
 
     async def page(
-        self, actor: Actor, owner: str, name: str, *, task: str | None, version: int | None, limit: int, offset: int
+        self,
+        actor: Actor,
+        owner: str,
+        name: str,
+        *,
+        task: str | None,
+        version: int | str | None,
+        limit: int,
+        offset: int,
     ) -> list[EvaluationView]:
         model, role = await self._access.get_readable(actor, owner, name)
-        found = await self._evaluations.page(model.id, task=task, version=version, limit=limit, offset=offset)
+        number = None
+        if version is not None:
+            wanted = await self._versions.resolve(model.id, version)
+            if wanted is None:
+                return []
+            number = wanted.number
+        found = await self._evaluations.page(model.id, task=task, version=number, limit=limit, offset=offset)
         return await self._views(actor, role, found)
 
     async def get(self, actor: Actor, owner: str, name: str, evaluation_id: uuid.UUID) -> EvaluationView:
@@ -135,7 +149,7 @@ class ModelEvaluationService:
         owner: str,
         name: str,
         *,
-        version: int,
+        version: int | str,
         task: str,
         dataset: str,
         dataset_version: int | None,
@@ -152,7 +166,7 @@ class ModelEvaluationService:
         """Starts an evaluation and opens the way for its predictions. Everything that can be known to be wrong is
         said here, before anything is stored: the version, the task, the dataset, its split and its columns."""
         model = await self._access.get_editable(actor, owner, name)
-        found = await self._versions.get(model.id, version)
+        found = await self._versions.resolve(model.id, version)
         if found is None:
             raise ModelVersionNotFound
         if task not in model.tasks:
@@ -241,7 +255,7 @@ class ModelEvaluationService:
         actor: Actor,
         owner: str,
         name: str,
-        number: int,
+        number: int | str,
         *,
         task: str,
         dataset: str | None,
@@ -256,7 +270,7 @@ class ModelEvaluationService:
         """Registers an evaluation made elsewhere. The platform did not compute it: its `source` is `declared`, and
         it is shown as such everywhere. The metrics must be ones of the task (or free ones, starting with `x_`)."""
         model = await self._access.get_editable(actor, owner, name)
-        version = await self._versions.get(model.id, number)
+        version = await self._versions.resolve(model.id, number)
         if version is None:
             raise ModelVersionNotFound
         if task not in model.tasks:
@@ -329,11 +343,11 @@ class ModelEvaluationService:
     # ---- the headline of a version
 
     async def set_headline(
-        self, actor: Actor, owner: str, name: str, number: int, evaluation_id: uuid.UUID, metric: str
+        self, actor: Actor, owner: str, name: str, number: int | str, evaluation_id: uuid.UUID, metric: str
     ) -> EvaluationView:
         """Makes one metric of one evaluation of the version its summary: the card and the lists show it."""
         model = await self._access.get_editable(actor, owner, name)
-        version = await self._versions.get(model.id, number)
+        version = await self._versions.resolve(model.id, number)
         if version is None:
             raise ModelVersionNotFound
         evaluation = await self._evaluations.get(model.id, evaluation_id)
@@ -348,9 +362,9 @@ class ModelEvaluationService:
         await self._evaluations.commit()
         return (await self._views(actor, "owner", [evaluation]))[0]
 
-    async def clear_headline(self, actor: Actor, owner: str, name: str, number: int) -> None:
+    async def clear_headline(self, actor: Actor, owner: str, name: str, number: int | str) -> None:
         model = await self._access.get_editable(actor, owner, name)
-        version = await self._versions.get(model.id, number)
+        version = await self._versions.resolve(model.id, number)
         if version is None:
             raise ModelVersionNotFound
         await self._evaluations.clear_headline(version.id)

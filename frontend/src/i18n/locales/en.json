@@ -1319,6 +1319,17 @@
         "pretrain": "pre-training",
         "fine-tune": "fine-tuning"
       }
+    },
+    "aliases": {
+      "title": "Aliases",
+      "automatic": "automatic",
+      "remove": "Remove {{name}}",
+      "name": "alias (production…)",
+      "version": "Version",
+      "point": "Point",
+      "history": "History of the moves",
+      "moved": "from v{{from}} to v{{to}}",
+      "removed": "removed (was v{{from}})"
     }
   },
   "collections": {
