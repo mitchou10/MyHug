@@ -25,6 +25,8 @@ export interface Dataset {
   visibility?: 'public' | 'private'
   /** May the rows go to a preannotator that somebody else runs? Off unless the dataset says so. */
   allowExternalPreannotators?: boolean
+  /** The same for a trainer, which takes the answers too: its own switch. */
+  allowExternalTrainers?: boolean
   /** Tabular only: what each column is supposed to contain. */
   schema?: { name: string; valueType: 'text' | 'date' | 'number' | 'identifier' | 'amount'; formats?: string[]; unit?: string }[]
   /** Time series only: the series to annotate (the sample above is a table, not a list of series). */

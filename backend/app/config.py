@@ -81,7 +81,9 @@ class Settings(BaseSettings):
     TRAINING_ABANDON_AFTER_SECONDS: int = 3600  # a queued job whose trainer has been gone for that long fails
     TRAINING_MAX_ROWS: int = 100_000  # the files are made when the training is launched
     TRAINING_DATA_URL_GRACE_SECONDS: int = 300  # an address of the data works this long after its lease ends
-    TRAINING_MAX_JOBS_PER_DAY: int = 10
+    TRAINING_MAX_JOBS_PER_DAY: int = 10  # per task
+    TRAINING_MAX_JOBS_PER_PERSON_PER_DAY: int = 20  # launched by one person, on all their tasks
+    TRAINING_MAX_BYTES: int = 500 * 1024**2  # the files of the rows given to a trainer, for one job
     TRAINING_MIN_TRAIN_ROWS: int = 10
     TRAINING_MIN_HELD_OUT_ROWS: int = 5
     TRAINING_MIN_LABEL_EXAMPLES: int = 3

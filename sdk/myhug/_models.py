@@ -21,6 +21,7 @@ class Scope(StrEnum):
     read = "read"
     write = "write"
     preannotator = "preannotator"
+    trainer = "trainer"
 
 
 class ExpiresInDays(RootModel[int]):
@@ -757,6 +758,13 @@ class DatasetChange(BaseModel):
             title="Allow External Preannotators",
         ),
     ] = None
+    allow_external_trainers: Annotated[
+        bool | None,
+        Field(
+            description="Let the rows and their answers go to a trainer that its owner does not run (a person who is not the owner of this dataset). Off by default, apart from the switch for preannotators: a trainer takes more",
+            title="Allow External Trainers",
+        ),
+    ] = None
     card: Annotated[Card | None, Field(title="Card")] = None
 
 
@@ -816,6 +824,9 @@ class DatasetSummaryOut(BaseModel):
     visibility: Annotated[Visibility, Field(title="Visibility")]
     allow_external_preannotators: Annotated[
         bool | None, Field(title="Allow External Preannotators")
+    ] = False
+    allow_external_trainers: Annotated[
+        bool | None, Field(title="Allow External Trainers")
     ] = False
     downloads: Annotated[int, Field(title="Downloads")]
     likes: Annotated[int, Field(title="Likes")]
@@ -1638,6 +1649,13 @@ class ModelChange(BaseModel):
     code_url: Annotated[CodeUrl | None, Field(title="Code Url")] = None
     parameters: Annotated[Parameters | None, Field(title="Parameters")] = None
     trained_on: Annotated[TrainedOn | None, Field(title="Trained On")] = None
+    confirm_private_training: Annotated[
+        bool | None,
+        Field(
+            description="Say yes to make public a model that was trained on a private dataset (it is refused otherwise)",
+            title="Confirm Private Training",
+        ),
+    ] = None
 
 
 class ModelFileOut(BaseModel):
@@ -3543,6 +3561,9 @@ class DatasetOut(BaseModel):
     visibility: Annotated[Visibility, Field(title="Visibility")]
     allow_external_preannotators: Annotated[
         bool | None, Field(title="Allow External Preannotators")
+    ] = False
+    allow_external_trainers: Annotated[
+        bool | None, Field(title="Allow External Trainers")
     ] = False
     downloads: Annotated[int, Field(title="Downloads")]
     likes: Annotated[int, Field(title="Likes")]

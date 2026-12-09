@@ -18,6 +18,8 @@ LOGIN_ONLY = ("/api/tokens", "/api/me", "/api/auth")
 READS_BY_POST = ("/predict",)
 # All a `preannotator` token reaches: the routes of the preannotators (and those check that they are its owner's).
 PREANNOTATOR_ROUTES = "/api/preannotators"
+# All a `trainer` token reaches: the routes of the trainers (and those check that they are its owner's).
+TRAINER_ROUTES = "/api/trainers"
 
 
 def generate() -> str:
@@ -39,5 +41,10 @@ def check_use(request: Request, scope: str) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This needs a login: an access token cannot do it")
     if scope == "preannotator" and not (path == PREANNOTATOR_ROUTES or path.startswith(PREANNOTATOR_ROUTES + "/")):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This token is only for preannotators")
+    if scope == "trainer":
+        if not (path == TRAINER_ROUTES or path.startswith(TRAINER_ROUTES + "/")):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This token is only for trainers")
+        if "dataset" in request.query_params:  # listing what others share on a dataset reads that dataset
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This token cannot look at a dataset")
     if scope == "read" and request.method not in SAFE_METHODS and not path.endswith(READS_BY_POST):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This token is read only")

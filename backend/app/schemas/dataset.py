@@ -51,6 +51,11 @@ class DatasetChange(BaseModel):
         description="Let the rows go to a preannotator that its owner does not run (a person who is not the owner of "
         "this dataset). Off by default",
     )
+    allow_external_trainers: bool | None = Field(
+        None,
+        description="Let the rows and their answers go to a trainer that its owner does not run (a person who is not "
+        "the owner of this dataset). Off by default, apart from the switch for preannotators: a trainer takes more",
+    )
     card: str | None = Field(None, max_length=100_000)
 
     _distinct_tags = field_validator("tags")(lambda tags: None if tags is None else _distinct(tags))
@@ -79,6 +84,7 @@ class DatasetSummaryOut(BaseModel):
     tags: list[str]
     visibility: Visibility
     allow_external_preannotators: bool = False
+    allow_external_trainers: bool = False
     downloads: int
     likes: int = Field(validation_alias="likes_count")
     liked: bool = False

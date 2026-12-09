@@ -13,6 +13,7 @@ from typing import Any
 
 from app.config import settings
 from app.models import Annotation, AnnotationLabel, AnnotationTask, TrainingJob
+from app.models.dataset import PRIVATE
 from app.models.training import DONE, FAILED, OPEN_JOB_STATUSES, QUEUED, RUNNING, STOPPED
 from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
@@ -33,7 +34,9 @@ from app.services.errors import (
     TrainingInProgress,
     TrainingLeaseLost,
     TrainingLimitReached,
+    TrainingNotAllowedForData,
     TrainingNotFound,
+    TrainingTooLarge,
 )
 from app.services.model_access import EDITORS as MODEL_EDITORS
 from app.services.model_access import ModelAccess
@@ -256,6 +259,24 @@ class TrainingService:
 
     # ---- launching
 
+    @staticmethod
+    def _may_read(trainer: Any, dataset: Any, launcher_id: str) -> None:
+        """May the rows and the answers of this dataset go to this trainer? Always to a trainer run by the owner of
+        the dataset. To anybody else's only when the owner says so, with its own switch (a trainer takes the answers
+        too, a preannotator does not); and a private dataset only to one that the person who launches runs: it is
+        never given to a trainer that nobody who can edit the dataset uses."""
+        if trainer.owner == dataset.owner.lower():
+            return
+        if not dataset.allow_external_trainers:
+            raise TrainingNotAllowedForData(
+                "The rows and the answers of this dataset do not go to a trainer run by somebody else: its owner may "
+                "allow it in its settings"
+            )
+        if dataset.visibility == PRIVATE and trainer.owner_id != launcher_id:
+            raise TrainingNotAllowedForData(
+                "This dataset is private: its rows only go to a trainer that you run, or its owner runs"
+            )
+
     async def _plan(self, task: AnnotationTask, dataset: Any, holdout: Holdout, max_rows: int | None = None) -> Plan:
         latest = await self._versions.latest(dataset.id)
         if latest is None:
@@ -311,12 +332,14 @@ class TrainingService:
             raise InvalidTraining(f"This trainer does not read {dataset.modality}")
         if found.left_at is not None or not is_online(found):
             raise TrainerOffline
-        if found.owner != dataset.owner.lower() and not dataset.allow_external_preannotators:
-            raise InvalidTraining(
-                "The rows of this dataset do not go to a trainer run by somebody else: its owner may allow it in its "
-                "settings"
-            )
-        if await self._trainings.given_since(task.id, _now() - timedelta(days=1)) >= settings.TRAINING_MAX_JOBS_PER_DAY:
+        self._may_read(found, dataset, actor.user_id)
+        day_ago = _now() - timedelta(days=1)
+        if await self._trainings.given_since(task.id, day_ago) >= settings.TRAINING_MAX_JOBS_PER_DAY:
+            raise TrainingLimitReached
+        if (
+            await self._trainings.given_by_since(actor.user_id, day_ago)
+            >= settings.TRAINING_MAX_JOBS_PER_PERSON_PER_DAY
+        ):
             raise TrainingLimitReached
         if await self._trainings.busy(task.id) is not None:
             raise TrainingInProgress
@@ -388,9 +411,18 @@ class TrainingService:
             await self._store.put(truth_key, training_data.lines(truth), training_data.CONTENT_TYPE)
             job.truth_key = truth_key
         keys: list[str] = []
-        for part, records in ((training_data.TRAIN, train), (training_data.HELD_OUT, held)):
+        files = [
+            (part, training_data.lines(records))
+            for part, records in ((training_data.TRAIN, train), (training_data.HELD_OUT, held))
+        ]
+        if sum(len(body) for _, body in files) > settings.TRAINING_MAX_BYTES:
+            raise TrainingTooLarge(
+                f"The rows of this training are larger than {settings.TRAINING_MAX_BYTES // 1024**2} MB: "
+                "train on fewer rows"
+            )
+        for part, body in files:
             key = training_data.key_of(job.id, part)
-            await self._store.put(key, training_data.lines(records), training_data.CONTENT_TYPE)
+            await self._store.put(key, body, training_data.CONTENT_TYPE)
             keys.append(key)
         job.data_keys = keys
         job.plan = {**job.plan, "train_rows": len(train), "held_out_rows": len(held)}
@@ -502,8 +534,10 @@ class TrainingService:
             await self.release(job)
             await self._trainings.commit()
             return None
-        if found.owner != dataset.owner.lower() and not dataset.allow_external_preannotators:
-            job.status, job.error = FAILED, "The owner of the dataset no longer lets this trainer read its rows"
+        try:
+            self._may_read(found, dataset, job.started_by)
+        except TrainingNotAllowedForData as error:
+            job.status, job.error = FAILED, str(error)
             await self.release(job)
             await self._trainings.commit()
             return None

@@ -278,8 +278,10 @@ async def test_a_trainer_run_by_somebody_else_gets_the_rows_only_if_the_dataset_
     task = await make(client)
     await answer_all(client, task)
     refused = await client.post(f"/api/tasks/{task['id']}/trainings", json={"trainer": "bob/tfidf"})
-    assert refused.status_code == 422 and "somebody else" in refused.json()["detail"]
-    await db.execute(__import__("sqlalchemy").text("UPDATE datasets SET allow_external_preannotators = true"))
+    assert refused.status_code == 403 and "somebody else" in refused.json()["detail"]
+    await db.execute(
+        __import__("sqlalchemy").text("UPDATE datasets SET allow_external_trainers = true, visibility = 'public'")
+    )
     await db.commit()
     assert (await client.post(f"/api/tasks/{task['id']}/trainings", json={"trainer": "bob/tfidf"})).status_code == 201
 

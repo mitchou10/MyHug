@@ -192,7 +192,7 @@ const build = (seed: SeedDataset): StoredDataset => {
     schema: {},
     wire: {
       id: uuid(), owner: seed.owner, name: seed.name, description: seed.description ?? '', modality: seed.modality ?? 'text', language: 'fr', license: 'mit',
-      tags: seed.tags ?? [], visibility: seed.visibility ?? 'public', allow_external_preannotators: false, downloads: seed.downloads ?? 0, likes: seed.likes ?? 0, liked: false, version: 1, rows,
+      tags: seed.tags ?? [], visibility: seed.visibility ?? 'public', allow_external_preannotators: false, allow_external_trainers: false, downloads: seed.downloads ?? 0, likes: seed.likes ?? 0, liked: false, version: 1, rows,
       size_bytes: 3 * 1024 ** 2, created_by: 'u-0', created_by_username: seed.owner, created_at: T, updated_at: T, card: '# Card', can_edit: false,
       processing: null, splits: Object.entries(splits).map(([name, r]) => ({ name, rows: r.length, files: 1 })), columns: columns.map((name) => ({ name, dtype: 'string' })),
     },
@@ -301,6 +301,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         const given = body()
         const trainer = api.trainers.find((p) => `${p.owner}/${p.name}` === given.trainer)
         if (!trainer) return fail(404, 'This trainer does not exist')
+        if (given.trainer.split('/')[0] !== datasetOf(stored.find((x) => x.wire.id === taskId)!).wire.owner && !datasetOf(stored.find((x) => x.wire.id === taskId)!).wire.allow_external_trainers) return fail(403, 'The rows and the answers of this dataset do not go to a trainer run by somebody else: its owner may allow it in its settings')
         if (api.trainings.some((j) => j.task_id === taskId && (j.status === 'queued' || j.status === 'running'))) return fail(409, 'A training of this task is already going on')
         const job = api.addTraining(taskId, { trainer: given.trainer, trainer_version: trainer.version, status: 'queued', params: given.params ?? {}, holdout: given.holdout ?? {}, model: given.model ? `ada/${given.model}` : 'ada/reviews-sentiment', started_at: null })
         return new Reply(201, job)

@@ -1969,7 +1969,7 @@ export interface components {
              * @default read
              * @enum {string}
              */
-            scope: "read" | "write" | "preannotator";
+            scope: "read" | "write" | "preannotator" | "trainer";
             /**
              * Expires In Days
              * @description Empty: it does not expire
@@ -1992,7 +1992,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "read" | "write" | "preannotator";
+            scope: "read" | "write" | "preannotator" | "trainer";
             /** Prefix */
             prefix: string;
             /**
@@ -2849,7 +2849,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "read" | "write" | "preannotator";
+            scope: "read" | "write" | "preannotator" | "trainer";
             /** Prefix */
             prefix: string;
             /**
@@ -2898,6 +2898,11 @@ export interface components {
              * @description Let the rows go to a preannotator that its owner does not run (a person who is not the owner of this dataset). Off by default
              */
             allow_external_preannotators?: boolean | null;
+            /**
+             * Allow External Trainers
+             * @description Let the rows and their answers go to a trainer that its owner does not run (a person who is not the owner of this dataset). Off by default, apart from the switch for preannotators: a trainer takes more
+             */
+            allow_external_trainers?: boolean | null;
             /** Card */
             card?: string | null;
         };
@@ -3004,6 +3009,11 @@ export interface components {
              * @default false
              */
             allow_external_preannotators: boolean;
+            /**
+             * Allow External Trainers
+             * @default false
+             */
+            allow_external_trainers: boolean;
             /** Downloads */
             downloads: number;
             /** Likes */
@@ -3084,6 +3094,11 @@ export interface components {
              * @default false
              */
             allow_external_preannotators: boolean;
+            /**
+             * Allow External Trainers
+             * @default false
+             */
+            allow_external_trainers: boolean;
             /** Downloads */
             downloads: number;
             /** Likes */
@@ -4159,6 +4174,11 @@ export interface components {
             parameters?: number | null;
             /** Trained On */
             trained_on?: string[] | null;
+            /**
+             * Confirm Private Training
+             * @description Say yes to make public a model that was trained on a private dataset (it is refused otherwise)
+             */
+            confirm_private_training?: boolean | null;
         };
         /** ModelFileOut */
         ModelFileOut: {

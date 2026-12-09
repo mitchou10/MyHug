@@ -126,6 +126,16 @@ export function useStartTraining(taskId: string) {
   })
 }
 
+/** Lets the rows and the answers of the dataset go to trainers that somebody else runs (or stops it). Those who can edit it. */
+export function useAllowExternalTrainers(dataset: string) {
+  const client = useQueryClient()
+  const [owner, name] = dataset.split('/')
+  return useMutation({
+    mutationFn: (allow: boolean) => api<unknown>(`/api/datasets/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`, { method: 'PATCH', json: { allow_external_trainers: allow } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['datasets'] }),
+  })
+}
+
 export function useStopTraining(taskId: string) {
   const client = useQueryClient()
   return useMutation({

@@ -328,6 +328,11 @@ serve_trainer(Mood())  # `await aserve_trainer(Mood())` with asyncio
   sent as declared. `Artifact(path, code={"url": "https://github.com/...", "ref": "..."})` adds a link to the code.
 - A job that raises fails with the reason; a job a person stopped ends cleanly (`job.stopped`, or `Stopped` from `report`);
   a crash leaves nothing stuck: the lease ends and the job goes back to the queue.
+- **Trust**: run it with a token of the **Trainer only** scope (made in your tokens page): it registers your trainers,
+  takes their jobs and sends their progress and results, and reads nothing else. The rows **and the answers** of a
+  dataset go to a trainer that somebody else runs only when the dataset's owner allows it, with a switch of its own
+  (off by default, apart from the one of the preannotators), and a private dataset only goes to one you run. The
+  answers of the held-out rows never leave the platform. The addresses of the files work for the lease only.
 - `trainer.dry_run(trainer.task("classification", ["pos", "neg"]), [("great film", "pos"), ...])` trains on a few rows in
   memory, with no server, and checks that what comes out is of the right shape.
 
