@@ -48,6 +48,7 @@ from app.services.factory import (
     build_evaluation_processing,
     build_interactive,
     build_model_aliases,
+    build_model_calls,
     build_model_code,
     build_model_evaluations,
     build_model_members,
@@ -71,6 +72,7 @@ from app.services.feedback_types import FeedbackTypeService
 from app.services.interactive import InteractiveService
 from app.services.messages import MessageService
 from app.services.model_aliases import ModelAliasService
+from app.services.model_calls import ModelCallService
 from app.services.model_code import ModelCodeResolution
 from app.services.model_evaluations import ModelEvaluationService
 from app.services.model_members import ModelMemberService
@@ -351,6 +353,11 @@ def get_model_runtime_service(db: DB) -> ModelRuntimeService:
     return build_model_runtimes(db)
 
 
+def get_model_call_service(db: DB) -> ModelCallService:
+    return build_model_calls(db)
+
+
+ModelCallServiceDep = Annotated[ModelCallService, Depends(get_model_call_service)]
 ModelRuntimeServiceDep = Annotated[ModelRuntimeService, Depends(get_model_runtime_service)]
 ModelAliasServiceDep = Annotated[ModelAliasService, Depends(get_model_alias_service)]
 ModelVersionServiceDep = Annotated[ModelVersionService, Depends(get_model_version_service)]

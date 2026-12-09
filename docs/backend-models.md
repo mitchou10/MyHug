@@ -474,6 +474,33 @@ un programme se déclare, envoie un signe de vie, et sera celui qui prend les ap
 - Front: un badge En ligne / Hors ligne sur la page du modèle (les versions servies en info-bulle), « servie » et le
   genre sans fichier sur les versions.
 
+## Les appels à un modèle (issue #270)
+
+Un appel à un modèle attend dans une **file**; un runtime (#269) le prend, le fait tourner et rend la réponse. La
+plateforme n'exécute rien. Même mécanique que les pré-annotateurs: l'attente est une lecture répétée de la base.
+
+- `POST /api/models/{owner}/{name}/predict` (la route de #18) va à un runtime en ligne qui sert la version demandée
+  quand il y en a un. Le corps prend `input`, `params` (ce que la version laisse régler; les défauts complètent) et
+  `version` (un numéro, un alias, `latest`; absent = la dernière). L'entrée et les paramètres sont vérifiés contre le
+  contrat de la version (#197) **avant** la mise en file: un objet avec une valeur par champ d'entrée (un seul champ
+  accepte la valeur seule), toutes les erreurs d'un coup (422), 413 si aucun runtime ne prend cette taille.
+- `?wait=` (secondes, 0 à `MODEL_CALL_WAIT_MAX_SECONDS`; défaut `MODEL_CALL_WAIT_SECONDS`): on attend la réponse, sinon
+  **202** avec l'appel, à relire sur `GET …/calls/{id}` (celui qui a demandé, ou un éditeur). `wait=0` donne toujours
+  l'identifiant. Un appel qui a échoué donne 502 avec la raison.
+- Aucun runtime en ligne pour cette version: **409** tout de suite («ce modèle n'est pas là»); s'il a un endpoint (#18),
+  c'est lui qui répond comme avant. La file est bornée (`MODEL_CALL_QUEUE_MAX`, 429).
+- Côté runtime: `POST …/runtimes/{runtime}/calls/claim` (tenu `MODEL_CALL_CLAIM_SECONDS` si la file est vide) donne
+  jusqu'à `max_calls` appels sous un bail (`MODEL_CALL_LEASE_SECONDS`) que le signe de vie renouvelle;
+  `…/calls/{id}/result` rend la sortie, `…/calls/{id}/fail` la raison de l'échec. La sortie est vérifiée contre le contrat:
+  une sortie qui ne le suit pas fait échouer l'appel (422 pour le runtime) et n'est jamais donnée à l'appelant.
+- Un bail expiré rend l'appel au prochain `claim`; après `MODEL_CALL_MAX_TRIES` essais il échoue avec une raison lisible;
+  un appel qu'aucun runtime n'a pris en `MODEL_CALL_QUEUE_SECONDS` aussi.
+- Table `model_calls`: une ligne par appel (version, runtime, état `queued|running|done|failed`, qui a demandé, quand,
+  `took_ms` mesuré par la plateforme de l'appel à la réponse, `ran_ms` du dernier `claim` à la réponse). L'entrée et la
+  sortie ne sont gardées que `MODEL_CALL_KEEP_SECONDS` après la fin, jamais écrites dans les journaux; la ligne reste.
+  Le balayage (`/internal/expire-uploads`) fait aussi ce ménage.
+- Les appels interactifs des pré-annotateurs ne changent pas.
+
 ## Les évaluations (issues #49 et #74)
 
 Une **évaluation** dit comment une version d'un modèle se comporte sur une partie d'un dataset, pour une de ses tâches.

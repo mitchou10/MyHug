@@ -526,3 +526,19 @@ class RuntimeLeft(ServiceError):
 
 class TooManyRuntimes(ServiceError):
     message = "This model has as many runtimes as it can have"
+
+
+class ModelOffline(ServiceError):
+    message = "This model is not there: no program that serves it is online"
+
+
+class InvalidAnswer(ServiceError):
+    message = "The answer does not follow what the version gives"
+
+
+class ModelCallFailed(ServiceError):
+    message = "The call failed"
+
+
+class ModelCallNotFound(ServiceError):
+    message = "This call does not exist"

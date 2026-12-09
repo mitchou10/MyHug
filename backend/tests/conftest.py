@@ -42,7 +42,7 @@ RESET = (
     "user_profiles, notifications, dataset_likes, dataset_members, dataset_upload_files, dataset_uploads, "
     "dataset_file_derivatives, dataset_files, dataset_columns, dataset_versions, datasets, "
     "model_endpoints, model_upload_files, model_uploads, model_files, model_version_datasets, "
-    "model_aliases, model_alias_moves, model_runtimes, model_versions, "
+    "model_aliases, model_alias_moves, model_calls, model_runtimes, model_versions, "
     "model_members, model_likes, "
     "model_evaluations, models, access_tokens, qa_sources, qa_pairs, annotation_spans, annotation_cells, "
     "dataset_series, column_annotations, annotation_choices, annotation_captions, "

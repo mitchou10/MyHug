@@ -126,51 +126,6 @@ class AliasSet(BaseModel):
     ]
 
 
-class Reason(RootModel[str]):
-    root: Annotated[str, Field(max_length=2000, title="Reason")]
-
-
-class Labels(RootModel[list[UUID]]):
-    root: Annotated[
-        list[UUID],
-        Field(
-            description="A classification of images that allows several labels",
-            max_length=200,
-            title="Labels",
-        ),
-    ]
-
-
-class Caption(RootModel[str]):
-    root: Annotated[str, Field(max_length=2000)]
-
-
-class Captions(RootModel[list[Caption]]):
-    root: Annotated[
-        list[Caption],
-        Field(
-            description="The descriptions of an image", max_length=10, title="Captions"
-        ),
-    ]
-
-
-class Status(StrEnum):
-    draft = "draft"
-    submitted = "submitted"
-
-
-class DecisionMs(RootModel[int]):
-    root: Annotated[
-        int,
-        Field(
-            description="How long you took on the row",
-            ge=0,
-            le=3600000,
-            title="Decision Ms",
-        ),
-    ]
-
-
 class Origin(StrEnum):
     human = "human"
     model_accepted = "model_accepted"
@@ -343,6 +298,10 @@ class CorrectedValue(RootModel[str]):
             title="Corrected Value",
         ),
     ]
+
+
+class Reason(RootModel[str]):
+    root: Annotated[str, Field(max_length=2000, title="Reason")]
 
 
 class CellIn(BaseModel):
@@ -537,6 +496,14 @@ class ClaimTaskOut(BaseModel):
     ]
 
 
+class ClaimedCallOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    version: Annotated[int, Field(title="Version")]
+    input: Annotated[Any, Field(title="Input")]
+    params: Annotated[dict[str, Any], Field(title="Params")]
+    lease_expires_at: Annotated[AwareDatetime, Field(title="Lease Expires At")]
+
+
 class ClickIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -668,7 +635,7 @@ class Unit(RootModel[str]):
     root: Annotated[str, Field(max_length=50, title="Unit")]
 
 
-class DecisionMs1(RootModel[int]):
+class DecisionMs(RootModel[int]):
     root: Annotated[
         int,
         Field(
@@ -699,7 +666,7 @@ class ColumnDescriptionIn(BaseModel):
         ),
     ] = None
     decision_ms: Annotated[
-        DecisionMs1 | None,
+        DecisionMs | None,
         Field(description="How long you took on the column", title="Decision Ms"),
     ] = None
 
@@ -832,13 +799,13 @@ class Task(RootModel[str]):
     ]
 
 
-class Labels1Item(RootModel[str]):
+class Label1(RootModel[str]):
     root: Annotated[str, Field(max_length=200, min_length=1)]
 
 
-class Labels1(RootModel[list[Labels1Item]]):
+class Labels(RootModel[list[Label1]]):
     root: Annotated[
-        list[Labels1Item],
+        list[Label1],
         Field(
             description="The classes it can say; not for a regression",
             max_length=1000,
@@ -862,7 +829,7 @@ class ContractOutput(BaseModel):
         ),
     ] = None
     labels: Annotated[
-        Labels1 | None,
+        Labels | None,
         Field(
             description="The classes it can say; not for a regression", title="Labels"
         ),
@@ -1018,7 +985,7 @@ class DatasetSummaryOut(BaseModel):
     updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
 
 
-class DecisionMs2(RootModel[int]):
+class DecisionMs1(RootModel[int]):
     root: Annotated[
         int,
         Field(
@@ -1035,7 +1002,7 @@ class DecisionIn(BaseModel):
         extra="forbid",
     )
     decision_ms: Annotated[
-        DecisionMs2 | None,
+        DecisionMs1 | None,
         Field(description="How long you took on the row", title="Decision Ms"),
     ] = None
 
@@ -1195,7 +1162,7 @@ class Source(StrEnum):
     declared = "declared"
 
 
-class Status1(StrEnum):
+class Status(StrEnum):
     uploading = "uploading"
     pending = "pending"
     running = "running"
@@ -1253,6 +1220,21 @@ class Format2(StrEnum):
     jsonl = "jsonl"
     csv = "csv"
     parquet = "parquet"
+
+
+class FailIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    error: Annotated[
+        str,
+        Field(
+            description="Why the call could not be answered: the caller reads it",
+            max_length=500,
+            min_length=1,
+            title="Error",
+        ),
+    ]
 
 
 class FailedItemOut(BaseModel):
@@ -2071,7 +2053,7 @@ class ModelTrainedOnDatasetOut(BaseModel):
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
 
 
-class Label1(RootModel[str]):
+class Label2(RootModel[str]):
     root: Annotated[
         str,
         Field(
@@ -2331,6 +2313,8 @@ class PreannotatorOut(BaseModel):
 class PredictOut(BaseModel):
     output: Annotated[Any, Field(title="Output")]
     took_ms: Annotated[int, Field(title="Took Ms")]
+    version: Annotated[int | None, Field(title="Version")] = None
+    call: Annotated[UUID | None, Field(title="Call")] = None
 
 
 class ProfileOut(BaseModel):
@@ -2362,11 +2346,11 @@ class Confidence(RootModel[float]):
     root: Annotated[float, Field(ge=0.0, le=1.0, title="Confidence")]
 
 
-class Cells1(RootModel[list[CellIn]]):
+class Cells(RootModel[list[CellIn]]):
     root: Annotated[list[CellIn], Field(max_length=1000, title="Cells")]
 
 
-class Labels2(RootModel[list[UUID]]):
+class Labels1(RootModel[list[UUID]]):
     root: Annotated[
         list[UUID],
         Field(
@@ -2377,13 +2361,13 @@ class Labels2(RootModel[list[UUID]]):
     ]
 
 
-class Captions1Item(RootModel[str]):
+class Caption(RootModel[str]):
     root: Annotated[str, Field(max_length=2000)]
 
 
-class Captions1(RootModel[list[Captions1Item]]):
+class Captions(RootModel[list[Caption]]):
     root: Annotated[
-        list[Captions1Item],
+        list[Caption],
         Field(
             description="The descriptions of an image (`image_caption`)",
             max_length=10,
@@ -2392,7 +2376,7 @@ class Captions1(RootModel[list[Captions1Item]]):
     ]
 
 
-class Objects1(RootModel[list[ObjectIn]]):
+class Objects(RootModel[list[ObjectIn]]):
     root: Annotated[
         list[ObjectIn],
         Field(
@@ -2403,7 +2387,7 @@ class Objects1(RootModel[list[ObjectIn]]):
     ]
 
 
-class Keypoints1(RootModel[list[KeypointIn]]):
+class Keypoints(RootModel[list[KeypointIn]]):
     root: Annotated[
         list[KeypointIn],
         Field(
@@ -2565,7 +2549,7 @@ class Preannotator(RootModel[str]):
     ]
 
 
-class Status2(StrEnum):
+class Status1(StrEnum):
     queued = "queued"
     running = "running"
     stopped = "stopped"
@@ -2577,7 +2561,7 @@ class Status2(StrEnum):
 class RunOut(BaseModel):
     id: Annotated[UUID, Field(title="Id")]
     task_id: Annotated[UUID, Field(title="Task Id")]
-    status: Annotated[Status2, Field(title="Status")]
+    status: Annotated[Status1, Field(title="Status")]
     model: Annotated[str, Field(title="Model")]
     version: Annotated[str, Field(title="Version")]
     expected: Annotated[int | None, Field(title="Expected")]
@@ -2622,7 +2606,7 @@ class RunOut(BaseModel):
     ] = None
 
 
-class Status3(StrEnum):
+class Status2(StrEnum):
     running = "running"
     stopped = "stopped"
     done = "done"
@@ -2632,7 +2616,7 @@ class RunPatch(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    status: Annotated[Status3, Field(title="Status")]
+    status: Annotated[Status2, Field(title="Status")]
 
 
 class Versions(RootModel[int]):
@@ -2979,13 +2963,13 @@ class Type2(StrEnum):
     timeseries_segments = "timeseries_segments"
 
 
-class Tracks2Item(RootModel[str]):
+class Tracks1Item(RootModel[str]):
     root: Annotated[str, Field(max_length=100, min_length=1)]
 
 
-class Tracks2(RootModel[list[Tracks2Item]]):
+class Tracks1(RootModel[list[Tracks1Item]]):
     root: Annotated[
-        list[Tracks2Item],
+        list[Tracks1Item],
         Field(
             description="A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)",
             max_length=16,
@@ -3031,7 +3015,7 @@ class TaskIn(BaseModel):
         ),
     ]
     tracks: Annotated[
-        Tracks2 | None,
+        Tracks1 | None,
         Field(
             description="A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)",
             title="Tracks",
@@ -3093,18 +3077,18 @@ class TaskOut(BaseModel):
     can_annotate: Annotated[bool, Field(title="Can Annotate")]
 
 
-class Status4(StrEnum):
+class Status3(StrEnum):
     open = "open"
     closed = "closed"
 
 
-class Tracks3Item(RootModel[str]):
+class Tracks2Item(RootModel[str]):
     root: Annotated[str, Field(max_length=100, min_length=1)]
 
 
-class Tracks3(RootModel[list[Tracks3Item]]):
+class Tracks2(RootModel[list[Tracks2Item]]):
     root: Annotated[
-        list[Tracks3Item],
+        list[Tracks2Item],
         Field(
             description="Replaces the tracks of a task of regions. The regions of a removed track go to the first one.",
             max_length=16,
@@ -3118,13 +3102,13 @@ class TaskPatch(BaseModel):
         extra="forbid",
     )
     name: Annotated[Name2 | None, Field(title="Name")] = None
-    status: Annotated[Status4 | None, Field(title="Status")] = None
+    status: Annotated[Status3 | None, Field(title="Status")] = None
     scale: Annotated[
         ScaleIn | None,
         Field(description="Changes the scale of a regression: the values given stay"),
     ] = None
     tracks: Annotated[
-        Tracks3 | None,
+        Tracks2 | None,
         Field(
             description="Replaces the tracks of a task of regions. The regions of a removed track go to the first one.",
             title="Tracks",
@@ -3739,6 +3723,94 @@ class WarningOut(BaseModel):
     message: Annotated[str, Field(title="Message")]
 
 
+class Spans(RootModel[list[SpanIn]]):
+    root: Annotated[list[SpanIn], Field(max_length=500, title="Spans")]
+
+
+class Cells1(RootModel[list[CellIn]]):
+    root: Annotated[
+        list[CellIn],
+        Field(
+            description="A review of cells: the cells flagged",
+            max_length=1000,
+            title="Cells",
+        ),
+    ]
+
+
+class Labels2(RootModel[list[UUID]]):
+    root: Annotated[
+        list[UUID],
+        Field(
+            description="A classification of images that allows several labels",
+            max_length=200,
+            title="Labels",
+        ),
+    ]
+
+
+class Captions1Item(RootModel[str]):
+    root: Annotated[str, Field(max_length=2000)]
+
+
+class Captions1(RootModel[list[Captions1Item]]):
+    root: Annotated[
+        list[Captions1Item],
+        Field(
+            description="The descriptions of an image", max_length=10, title="Captions"
+        ),
+    ]
+
+
+class Objects1(RootModel[list[ObjectIn]]):
+    root: Annotated[
+        list[ObjectIn],
+        Field(
+            description="The shapes drawn on an image: detection, segmentation or lines",
+            max_length=500,
+            title="Objects",
+        ),
+    ]
+
+
+class Keypoints1(RootModel[list[KeypointIn]]):
+    root: Annotated[
+        list[KeypointIn],
+        Field(
+            description="The points of the instances of an image",
+            max_length=10000,
+            title="Keypoints",
+        ),
+    ]
+
+
+class Regions1(RootModel[list[RegionIn]]):
+    root: Annotated[
+        list[RegionIn],
+        Field(
+            description="Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before.",
+            max_length=20000,
+            title="Regions",
+        ),
+    ]
+
+
+class Tracks3(RootModel[list[TrackIn]]):
+    root: Annotated[
+        list[TrackIn],
+        Field(
+            description="Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server.",
+            max_length=500,
+            title="Tracks",
+        ),
+    ]
+
+
+class Status4(StrEnum):
+    draft = "draft"
+    submitted = "submitted"
+
+
 class AppSchemasDatasetRowsOut(BaseModel):
     split: Annotated[str, Field(title="Split")]
     splits: Annotated[list[str], Field(title="Splits")]
@@ -3761,6 +3833,50 @@ class AppSchemasEvaluationPartsRequest(BaseModel):
     ]
 
 
+class AppSchemasInteractiveCallOut(BaseModel):
+    id: Annotated[UUID | None, Field(title="Id")]
+    expires_at: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="Answer before: after it the person has stopped waiting",
+            title="Expires At",
+        ),
+    ]
+    task: CallTaskOut | None
+    labels: Annotated[list[CallLabelOut], Field(title="Labels")]
+    image: ClaimImageOut | None
+    prompt: SuggestIn | None
+
+
+class AppSchemasModelAnswerIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    output: Annotated[
+        Any,
+        Field(
+            description="What the version gives: it must follow the output of its contract",
+            title="Output",
+        ),
+    ]
+
+
+class AppSchemasModelCallOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    status: Annotated[str, Field(title="Status")]
+    version: Annotated[int, Field(title="Version")]
+    output: Annotated[Any | None, Field(title="Output")] = None
+    error: Annotated[str | None, Field(title="Error")] = None
+    took_ms: Annotated[int | None, Field(title="Took Ms")] = None
+    ran_ms: Annotated[int | None, Field(title="Ran Ms")] = None
+    created_at: Annotated[AwareDatetime, Field(title="Created At")]
+    finished_at: Annotated[AwareDatetime | None, Field(title="Finished At")] = None
+
+
+class AppSchemasModelClaimOut(BaseModel):
+    calls: Annotated[list[ClaimedCallOut], Field(title="Calls")]
+
+
 class AppSchemasPreannotationFailureIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3773,65 +3889,6 @@ class AppSchemasPreannotationFailureIn(BaseModel):
             description="Why this row could not be done",
             max_length=2000,
             title="Message",
-        ),
-    ]
-
-
-class Spans(RootModel[list[SpanIn]]):
-    root: Annotated[list[SpanIn], Field(max_length=500, title="Spans")]
-
-
-class Cells(RootModel[list[CellIn]]):
-    root: Annotated[
-        list[CellIn],
-        Field(
-            description="A review of cells: the cells flagged",
-            max_length=1000,
-            title="Cells",
-        ),
-    ]
-
-
-class Objects(RootModel[list[ObjectIn]]):
-    root: Annotated[
-        list[ObjectIn],
-        Field(
-            description="The shapes drawn on an image: detection, segmentation or lines",
-            max_length=500,
-            title="Objects",
-        ),
-    ]
-
-
-class Keypoints(RootModel[list[KeypointIn]]):
-    root: Annotated[
-        list[KeypointIn],
-        Field(
-            description="The points of the instances of an image",
-            max_length=10000,
-            title="Keypoints",
-        ),
-    ]
-
-
-class Regions(RootModel[list[RegionIn]]):
-    root: Annotated[
-        list[RegionIn],
-        Field(
-            description="Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before.",
-            max_length=20000,
-            title="Regions",
-        ),
-    ]
-
-
-class Tracks(RootModel[list[TrackIn]]):
-    root: Annotated[
-        list[TrackIn],
-        Field(
-            description="Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server.",
-            max_length=500,
-            title="Tracks",
         ),
     ]
 
@@ -3853,21 +3910,6 @@ class BatchOut(BaseModel):
         ),
     ]
     rejected: Annotated[list[RejectedItem], Field(title="Rejected")]
-
-
-class CallOut(BaseModel):
-    id: Annotated[UUID | None, Field(title="Id")]
-    expires_at: Annotated[
-        AwareDatetime | None,
-        Field(
-            description="Answer before: after it the person has stopped waiting",
-            title="Expires At",
-        ),
-    ]
-    task: CallTaskOut | None
-    labels: Annotated[list[CallLabelOut], Field(title="Labels")]
-    image: ClaimImageOut | None
-    prompt: SuggestIn | None
 
 
 class ClaimItemOut(BaseModel):
@@ -4021,7 +4063,7 @@ class EvaluationOut(BaseModel):
     target_column: Annotated[str | None, Field(title="Target Column")]
     items: Annotated[int | None, Field(title="Items")]
     source: Annotated[Source, Field(title="Source")]
-    status: Annotated[Status1, Field(title="Status")]
+    status: Annotated[Status, Field(title="Status")]
     predictions_format: Annotated[str | None, Field(title="Predictions Format")]
     predictions_size: Annotated[int | None, Field(title="Predictions Size")]
     key_column: Annotated[str | None, Field(title="Key Column")]
@@ -4202,7 +4244,7 @@ class ModelUploadIn(BaseModel):
     message: Annotated[str | None, Field(max_length=500, title="Message")] = ""
     code: CodeIn | None = None
     label: Annotated[
-        Label1 | None,
+        Label2 | None,
         Field(
             description="The author's name for the version (`1.2.0`, `rc1`), free in this model",
             title="Label",
@@ -4318,7 +4360,7 @@ class Pairs(RootModel[list[PairIn]]):
     root: Annotated[list[PairIn], Field(max_length=50, title="Pairs")]
 
 
-class Regions1(RootModel[list[RegionIn]]):
+class Regions(RootModel[list[RegionIn]]):
     root: Annotated[
         list[RegionIn],
         Field(
@@ -4329,7 +4371,7 @@ class Regions1(RootModel[list[RegionIn]]):
     ]
 
 
-class Tracks1(RootModel[list[TrackIn]]):
+class Tracks(RootModel[list[TrackIn]]):
     root: Annotated[
         list[TrackIn],
         Field(
@@ -4349,30 +4391,30 @@ class ProposalPayload(BaseModel):
     value: Annotated[float | None, Field(title="Value")] = None
     spans: Annotated[Spans | None, Field(title="Spans")] = None
     pairs: Annotated[Pairs | None, Field(title="Pairs")] = None
-    cells: Annotated[Cells1 | None, Field(title="Cells")] = None
+    cells: Annotated[Cells | None, Field(title="Cells")] = None
     labels: Annotated[
-        Labels2 | None,
+        Labels1 | None,
         Field(
             description="An image that allows several labels (`image_classification`, `multiple`)",
             title="Labels",
         ),
     ] = None
     captions: Annotated[
-        Captions1 | None,
+        Captions | None,
         Field(
             description="The descriptions of an image (`image_caption`)",
             title="Captions",
         ),
     ] = None
     objects: Annotated[
-        Objects1 | None,
+        Objects | None,
         Field(
             description="The shapes of an image (`image_detection`, `image_segmentation`, `image_polyline`): a label and the points, as fractions of the image. A box is its 4 corners",
             title="Objects",
         ),
     ] = None
     keypoints: Annotated[
-        Keypoints1 | None,
+        Keypoints | None,
         Field(
             description="The points of the instances of an image (`image_keypoints`)",
             title="Keypoints",
@@ -4385,14 +4427,14 @@ class ProposalPayload(BaseModel):
         ),
     ] = None
     regions: Annotated[
-        Regions1 | None,
+        Regions | None,
         Field(
             description="The stretches of a sound or a video, in seconds (`audio_segments`, `audio_transcription`, `video_segments`): a label for a segment, a text (and perhaps a label) for a transcription",
             title="Regions",
         ),
     ] = None
     tracks: Annotated[
-        Tracks1 | None,
+        Tracks | None,
         Field(
             description="The objects followed through a video (`video_tracking`): each with its label and the keyframes of its box, in seconds and as fractions of the frame",
             title="Tracks",
@@ -4528,6 +4570,71 @@ class TrainingResultFilesIn(BaseModel):
     ] = None
 
 
+class AppSchemasAnnotationAnswerIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    label_id: Annotated[UUID | None, Field(title="Label Id")] = None
+    reason: Annotated[Reason | None, Field(title="Reason")] = None
+    value: Annotated[
+        float | None, Field(description="The number of a regression", title="Value")
+    ] = None
+    spans: Annotated[Spans | None, Field(title="Spans")] = None
+    pairs: Annotated[Pairs | None, Field(title="Pairs")] = None
+    cells: Annotated[
+        Cells1 | None,
+        Field(description="A review of cells: the cells flagged", title="Cells"),
+    ] = None
+    labels: Annotated[
+        Labels2 | None,
+        Field(
+            description="A classification of images that allows several labels",
+            title="Labels",
+        ),
+    ] = None
+    captions: Annotated[
+        Captions1 | None,
+        Field(description="The descriptions of an image", title="Captions"),
+    ] = None
+    objects: Annotated[
+        Objects1 | None,
+        Field(
+            description="The shapes drawn on an image: detection, segmentation or lines",
+            title="Objects",
+        ),
+    ] = None
+    keypoints: Annotated[
+        Keypoints1 | None,
+        Field(description="The points of the instances of an image", title="Keypoints"),
+    ] = None
+    regions: Annotated[
+        Regions1 | None,
+        Field(
+            description="Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before.",
+            title="Regions",
+        ),
+    ] = None
+    tracks: Annotated[
+        Tracks3 | None,
+        Field(
+            description="Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server.",
+            title="Tracks",
+        ),
+    ] = None
+    status: Annotated[Status4 | None, Field(title="Status")] = Status4.submitted
+    proposal_id: Annotated[
+        UUID | None,
+        Field(
+            description="This answer is about that proposal of a model. Send it with the answer you submit: the server compares the two, says whether you kept or corrected it, and records your decision (once).",
+            title="Proposal Id",
+        ),
+    ] = None
+    decision_ms: Annotated[
+        DecisionMs1 | None,
+        Field(description="How long you took on the row", title="Decision Ms"),
+    ] = None
+
+
 class AppSchemasPreannotationClaimOut(BaseModel):
     lease: Annotated[UUID | None, Field(title="Lease")]
     run_id: Annotated[UUID | None, Field(title="Run Id")]
@@ -4542,71 +4649,6 @@ class AppSchemasPreannotationClaimOut(BaseModel):
     labels: Annotated[list[LabelOut], Field(title="Labels")]
     params: Annotated[dict[str, Any], Field(title="Params")]
     items: Annotated[list[ClaimItemOut], Field(title="Items")]
-
-
-class AnswerIn(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    label_id: Annotated[UUID | None, Field(title="Label Id")] = None
-    reason: Annotated[Reason | None, Field(title="Reason")] = None
-    value: Annotated[
-        float | None, Field(description="The number of a regression", title="Value")
-    ] = None
-    spans: Annotated[Spans | None, Field(title="Spans")] = None
-    pairs: Annotated[Pairs | None, Field(title="Pairs")] = None
-    cells: Annotated[
-        Cells | None,
-        Field(description="A review of cells: the cells flagged", title="Cells"),
-    ] = None
-    labels: Annotated[
-        Labels | None,
-        Field(
-            description="A classification of images that allows several labels",
-            title="Labels",
-        ),
-    ] = None
-    captions: Annotated[
-        Captions | None,
-        Field(description="The descriptions of an image", title="Captions"),
-    ] = None
-    objects: Annotated[
-        Objects | None,
-        Field(
-            description="The shapes drawn on an image: detection, segmentation or lines",
-            title="Objects",
-        ),
-    ] = None
-    keypoints: Annotated[
-        Keypoints | None,
-        Field(description="The points of the instances of an image", title="Keypoints"),
-    ] = None
-    regions: Annotated[
-        Regions | None,
-        Field(
-            description="Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before.",
-            title="Regions",
-        ),
-    ] = None
-    tracks: Annotated[
-        Tracks | None,
-        Field(
-            description="Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server.",
-            title="Tracks",
-        ),
-    ] = None
-    status: Annotated[Status | None, Field(title="Status")] = Status.submitted
-    proposal_id: Annotated[
-        UUID | None,
-        Field(
-            description="This answer is about that proposal of a model. Send it with the answer you submit: the server compares the two, says whether you kept or corrected it, and records your decision (once).",
-            title="Proposal Id",
-        ),
-    ] = None
-    decision_ms: Annotated[
-        DecisionMs | None,
-        Field(description="How long you took on the row", title="Decision Ms"),
-    ] = None
 
 
 class AnswerOut(BaseModel):

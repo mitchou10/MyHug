@@ -13,6 +13,7 @@ from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.datasets import DatasetRepository
 from app.repositories.interactive import InteractiveRepository
 from app.repositories.model_aliases import ModelAliasRepository
+from app.repositories.model_calls import ModelCallRepository
 from app.repositories.model_evaluations import ModelEvaluationRepository
 from app.repositories.model_runtimes import ModelRuntimeRepository
 from app.repositories.model_uploads import ModelUploadRepository
@@ -40,6 +41,7 @@ from app.services.image_files import ImageFiles
 from app.services.interactive import InteractiveService
 from app.services.model_access import ModelAccess
 from app.services.model_aliases import ModelAliasService
+from app.services.model_calls import ModelCallService
 from app.services.model_code import ModelCodeResolution
 from app.services.model_evaluations import ModelEvaluationService
 from app.services.model_members import ModelMemberService
@@ -250,7 +252,16 @@ def build_model_aliases(db: AsyncSession) -> ModelAliasService:
 
 def build_model_runtimes(db: AsyncSession) -> ModelRuntimeService:
     models = ModelRepository(db)
-    return ModelRuntimeService(ModelAccess(models), ModelRuntimeRepository(db), ModelVersionRepository(db))
+    return ModelRuntimeService(
+        ModelAccess(models), ModelRuntimeRepository(db), ModelVersionRepository(db), ModelCallRepository(db)
+    )
+
+
+def build_model_calls(db: AsyncSession) -> ModelCallService:
+    models = ModelRepository(db)
+    return ModelCallService(
+        ModelAccess(models), ModelCallRepository(db), ModelRuntimeRepository(db), ModelVersionRepository(db)
+    )
 
 
 def build_model_uploads(db: AsyncSession, store: ObjectStore, jobs: Jobs | None = None) -> ModelUploadService:
@@ -296,6 +307,7 @@ def build_model_serving(db: AsyncSession, client: ServingClient, limiter: RateLi
         ModelAccess(models),
         client,
         limiter,
+        build_model_calls(db),
         origins=settings.MODEL_SERVING_ORIGINS,
         rate_per_minute=settings.SERVING_RATE_PER_MINUTE,
     )

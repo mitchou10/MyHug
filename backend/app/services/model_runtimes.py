@@ -12,6 +12,7 @@ from typing import Any
 from app.config import settings
 from app.models import ModelRuntime
 from app.models.model_alias import LATEST
+from app.repositories.model_calls import ModelCallRepository
 from app.repositories.model_runtimes import ModelRuntimeRepository
 from app.repositories.model_versions import ModelVersionRepository
 from app.services.actor import Actor
@@ -66,7 +67,14 @@ def served_numbers(refs: list[Any], existing: set[int], latest: int | None) -> l
 
 
 class ModelRuntimeService:
-    def __init__(self, access: ModelAccess, runtimes: ModelRuntimeRepository, versions: ModelVersionRepository) -> None:
+    def __init__(
+        self,
+        access: ModelAccess,
+        runtimes: ModelRuntimeRepository,
+        versions: ModelVersionRepository,
+        calls: ModelCallRepository | None = None,
+    ) -> None:
+        self._calls = calls
         self._access = access
         self._runtimes = runtimes
         self._versions = versions
@@ -142,6 +150,8 @@ class ModelRuntimeService:
         if found.left_at is not None:
             raise RuntimeLeft
         await self._runtimes.touch(found)
+        if self._calls is not None:  # the calls it holds keep their lease: it is there
+            await self._calls.renew(found.id, settings.MODEL_CALL_LEASE_SECONDS)
         await self._runtimes.commit()
         return await self._view(model.id, found, True)
 
