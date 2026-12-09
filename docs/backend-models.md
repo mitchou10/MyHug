@@ -386,6 +386,23 @@ Une version dit sur quoi elle a été entraînée, sous forme de liens (table `m
   Rupture: `trained_on` n'est plus accepté à la création ni à la modification d'un modèle, et la colonne `models.trained_on` disparaît.
   La migration garde les anciennes valeurs comme liens sans version, sur la dernière version du modèle; un modèle sans version les perd.
 
+## Les métriques déclarées et le titre d'une version (issue #199)
+
+- `POST /api/models/{owner}/{name}/versions/{n}/evaluations` enregistre une évaluation faite ailleurs: la tâche, les
+  métriques (`{id: valeur}`), et en option le jeu (adresse, version, split), le nombre d'items, une note, le matériel.
+  Réservé à ceux qui peuvent éditer le modèle. Sa `source` est `declared`, son statut `done` d'emblée: aucun worker.
+- **Validation**: la tâche doit être une de celles du modèle; les métriques doivent être celles de la tâche
+  (`GET /api/metrics`) ou des métriques libres dont le nom commence par `x_`; sinon `422` avec la liste des bonnes.
+  Les valeurs sont de vrais nombres finis (ni booléen, ni texte), 50 métriques au plus, 100 évaluations déclarées au plus par version.
+  Un jeu qui n'est pas lisible est refusé comme un jeu qui n'existe pas. Un jeu supprimé laisse l'évaluation (l'adresse est du texte).
+- **Une évaluation déclarée ne remplace jamais une évaluation calculée**: la `source` est dite partout (badge « Déclaré »),
+  et une comparaison doit se faire sur les évaluations calculées (`predictions`, `endpoint`, `inference`).
+- **Le titre (headline)**: `PUT …/versions/{n}/headline` `{evaluation, metric}` choisit une métrique d'une évaluation de la
+  version (une seule par version; le choix précédent est remplacé), `DELETE` l'enlève. La métrique est ajoutée aux
+  métriques montrées aux autres. La version la sert dans `headline: {evaluation, metric, value, task, source}`.
+  Supprimer l'évaluation emporte le titre.
+- Migration: `model_evaluations.headline`, index unique partiel par version, contrainte `source` élargie à `declared`.
+
 ## Les évaluations (issues #49 et #74)
 
 Une **évaluation** dit comment une version d'un modèle se comporte sur une partie d'un dataset, pour une de ses tâches.

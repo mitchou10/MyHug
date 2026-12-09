@@ -4,7 +4,7 @@ from datetime import datetime
 from sqlalchemy import and_, func, or_, select, update
 
 from app.models import Dataset, ModelEvaluation
-from app.models.model_evaluation import PENDING, RUNNING, UPLOADING
+from app.models.model_evaluation import DECLARED, PENDING, RUNNING, UPLOADING
 from app.repositories.base import Repository
 from app.repositories.datasets import visible_to
 
@@ -120,3 +120,18 @@ class ModelEvaluationRepository(Repository):
             .limit(limit)
         )
         return list(result.scalars())
+
+    async def count_declared(self, version_id: uuid.UUID) -> int:
+        result = await self._db.execute(
+            select(func.count())
+            .select_from(ModelEvaluation)
+            .where(ModelEvaluation.version_id == version_id, ModelEvaluation.source == DECLARED)
+        )
+        return result.scalar_one()
+
+    async def clear_headline(self, version_id: uuid.UUID) -> None:
+        await self._db.execute(
+            update(ModelEvaluation)
+            .where(ModelEvaluation.version_id == version_id, ModelEvaluation.headline.is_not(None))
+            .values(headline=None)
+        )

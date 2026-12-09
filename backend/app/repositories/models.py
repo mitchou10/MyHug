@@ -10,6 +10,7 @@ from app.models import (
     DatasetMember,
     Model,
     ModelEndpoint,
+    ModelEvaluation,
     ModelFile,
     ModelLike,
     ModelMember,
@@ -64,6 +65,17 @@ class LinkRow:
 
 
 class ModelRepository(Repository):
+    async def headlines_of(self, version_ids: list[uuid.UUID]) -> dict[uuid.UUID, ModelEvaluation]:
+        """The evaluation that holds the headline of each version that has one."""
+        if not version_ids:
+            return {}
+        result = await self._db.execute(
+            select(ModelEvaluation).where(
+                ModelEvaluation.version_id.in_(version_ids), ModelEvaluation.headline.is_not(None)
+            )
+        )
+        return {e.version_id: e for e in result.scalars()}
+
     async def links_of(
         self, version_ids: list[uuid.UUID], user_id: str, is_admin: bool
     ) -> dict[uuid.UUID, list[LinkRow]]:

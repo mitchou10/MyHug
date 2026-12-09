@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import IntegrityError
 
 from app.jobs import Jobs, NoJobs
-from app.models import Model, ModelFile, ModelVersion
+from app.models import Model, ModelEvaluation, ModelFile, ModelVersion
 from app.models.model_version import FAILED, PENDING, READY, UNRESOLVED
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.model_versions import ModelVersionRepository
@@ -40,6 +40,8 @@ class VersionView:
     version: ModelVersion
     # The datasets it was trained on, each with whether the person may know which one it is.
     datasets: "list[LinkRow]" = field(default_factory=list)
+    # The evaluation that holds the headline of the version, if it has one.
+    headline: "ModelEvaluation | None" = None
 
 
 def new_file(model_id: uuid.UUID, file_id: uuid.UUID) -> str:
@@ -272,7 +274,8 @@ class ModelVersionService:
         """The versions as the person sees them: the datasets they were trained on, with a private one that the person
         cannot read told only as "a private dataset"."""
         links = await self._models.links_of([v.id for v in versions], actor.user_id, actor.is_admin)
-        return [VersionView(v, links.get(v.id, [])) for v in versions]
+        headlines = await self._models.headlines_of([v.id for v in versions])
+        return [VersionView(v, links.get(v.id, []), headlines.get(v.id)) for v in versions]
 
     async def _version_of(self, model: Model, number: int | None) -> ModelVersion:
         version = await (self._versions.latest(model.id) if number is None else self._versions.get(model.id, number))

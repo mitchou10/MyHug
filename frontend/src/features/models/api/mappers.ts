@@ -87,6 +87,7 @@ export const toVersion = (version: WireVersion): ModelVersion => ({
   provenance: version.provenance ? toProvenance(version.provenance) : null,
   label: version.label ?? null,
   contract: version.contract ? toContract(version.contract) : null,
+  headline: version.headline ? { ...version.headline } : null,
   trainedOn: (version.trained_on ?? []).map(toTrainedOn),
   hyperparameters: version.hyperparameters ?? null,
   createdByUsername: version.created_by_username,

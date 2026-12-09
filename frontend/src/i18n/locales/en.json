@@ -1115,7 +1115,8 @@
         "measured": "Measured",
         "predictions": "Predictions sent",
         "endpoint": "Called the model",
-        "inference": "Ran the model"
+        "inference": "Ran the model",
+        "declared": "Declared"
       },
       "origin": "Origin",
       "noDatasetHint": "No dataset, or one you may not read",
@@ -1136,7 +1137,8 @@
       "hint": {
         "predictions": "Metrics computed by the platform from the predictions that {{user}} sent: it did not run the model.",
         "endpoint": "Metrics computed by the platform from the answers of the model, which it called.",
-        "inference": "Metrics computed by the platform from the answers of the model, which it ran itself."
+        "inference": "Metrics computed by the platform from the answers of the model, which it ran itself.",
+        "declared": "Metrics said by their author: the platform did not compute them."
       },
       "inference": {
         "title": "How the predictions were made",

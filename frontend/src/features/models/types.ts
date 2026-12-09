@@ -77,6 +77,8 @@ export interface ModelVersion {
   label: string | null
   /** What it takes, gives and lets be set when calling it; null for a version that did not say. */
   contract: Contract | null
+  /** The metric that stands as its summary: computed by the platform, or declared by the author (`source` says). */
+  headline: Headline | null
   /** The datasets it was trained on, as the reader may see them. */
   trainedOn: TrainedOn[]
   /** What it was made with: a record, not a contract. */
@@ -185,7 +187,7 @@ export interface Evaluation {
   targetColumn: string | null
   items: number | null
   /** Where the predictions come from. The platform computes the metrics in every case. */
-  source: 'predictions' | 'endpoint' | 'inference'
+  source: 'predictions' | 'endpoint' | 'inference' | 'declared'
   status: EvaluationStatus
   error: string | null
   /** The metrics this person sees: all of them for the people who can edit the model, the chosen ones for the others. */
@@ -200,6 +202,8 @@ export interface Evaluation {
   finishedAt: string | null
   /** The training whose model this scores: its truth is the answers of the people to the rows held out. */
   trainingJob: string | null
+  /** The metric that stands as the summary of the version, if this evaluation holds it. */
+  headline: string | null
   canEdit: boolean
 }
 
@@ -228,4 +232,12 @@ export interface TrainedOnDataset {
   rows: number | null
   role: string
   createdAt: string
+}
+
+export interface Headline {
+  evaluation: string
+  metric: string
+  value: number
+  task: string
+  source: Evaluation['source']
 }

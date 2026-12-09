@@ -1952,6 +1952,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/{owner}/{name}/versions/{number}/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register an evaluation made elsewhere, with its metrics
+         * @description Only the people who can edit the model. The platform did not compute these numbers: the evaluation has the source `declared` and is shown as such. It never replaces an evaluation the platform computed.
+         */
+        post: operations["declare_evaluation_api_models__owner___name__versions__number__evaluations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{owner}/{name}/versions/{number}/headline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the metric that stands as the summary of the version */
+        put: operations["set_headline_api_models__owner___name__versions__number__headline_put"];
+        post?: never;
+        /** The version has no summary metric any more */
+        delete: operations["clear_headline_api_models__owner___name__versions__number__headline_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metrics": {
         parameters: {
             query?: never;
@@ -3226,6 +3264,50 @@ export interface components {
              */
             decision_ms?: number | null;
         };
+        /**
+         * DeclaredIn
+         * @description An evaluation made elsewhere, registered with its numbers. The platform did not compute it and says so.
+         */
+        DeclaredIn: {
+            /** Task */
+            task: string;
+            /**
+             * Metrics
+             * @description The metrics of the task (`GET /api/metrics`), or free ones whose name starts with `x_`
+             */
+            metrics: {
+                [key: string]: number;
+            };
+            /**
+             * Dataset
+             * @description `owner/name` of a dataset you can read
+             */
+            dataset?: string | null;
+            /**
+             * Dataset Version
+             * @description Empty: the latest version
+             */
+            dataset_version?: number | null;
+            /** Split */
+            split?: string | null;
+            /**
+             * Items
+             * @description How many items it was measured on
+             */
+            items?: number | null;
+            /**
+             * Shown
+             * @description The metrics the others see. Empty: all
+             */
+            shown?: string[] | null;
+            /**
+             * Note
+             * @description How the numbers were obtained
+             * @default
+             */
+            note: string;
+            inference?: components["schemas"]["InferenceIn"] | null;
+        };
         /** DisagreementOut */
         DisagreementOut: {
             /** Split */
@@ -3354,7 +3436,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "predictions" | "endpoint" | "inference";
+            source: "predictions" | "endpoint" | "inference" | "declared";
             /**
              * Status
              * @enum {string}
@@ -3392,6 +3474,8 @@ export interface components {
             finished_at: string | null;
             /** Training Job */
             training_job?: string | null;
+            /** Headline */
+            headline?: string | null;
             /** Can Edit */
             can_edit: boolean;
         };
@@ -3804,6 +3888,38 @@ export interface components {
             os: string | null;
             /** Runtime */
             runtime: string | null;
+        };
+        /** HeadlineIn */
+        HeadlineIn: {
+            /**
+             * Evaluation
+             * Format: uuid
+             */
+            evaluation: string;
+            /** Metric */
+            metric: string;
+        };
+        /**
+         * HeadlineOut
+         * @description The metric that stands as the summary of a version.
+         */
+        HeadlineOut: {
+            /**
+             * Evaluation
+             * Format: uuid
+             */
+            evaluation: string;
+            /** Metric */
+            metric: string;
+            /** Value */
+            value: number;
+            /** Task */
+            task: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "predictions" | "endpoint" | "inference" | "declared";
         };
         /** HealthOut */
         HealthOut: {
@@ -4624,6 +4740,7 @@ export interface components {
             } | null;
             /** Trained On */
             trained_on?: components["schemas"]["TrainedOnOut"][];
+            headline?: components["schemas"]["HeadlineOut"] | null;
             /** Created By */
             created_by: string;
             /** Created By Username */
@@ -4664,6 +4781,7 @@ export interface components {
             } | null;
             /** Trained On */
             trained_on?: components["schemas"]["TrainedOnOut"][];
+            headline?: components["schemas"]["HeadlineOut"] | null;
             /** Created By */
             created_by: string;
             /** Created By Username */
@@ -11312,6 +11430,111 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EvaluationOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    declare_evaluation_api_models__owner___name__versions__number__evaluations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclaredIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_headline_api_models__owner___name__versions__number__headline_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeadlineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_headline_api_models__owner___name__versions__number__headline_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

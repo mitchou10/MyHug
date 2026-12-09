@@ -120,6 +120,44 @@ class EvaluationStartIn(BaseModel):
     inference: InferenceIn | None = Field(None, description="How long it took and on what: what you say, not checked")
 
 
+class DeclaredIn(BaseModel):
+    """An evaluation made elsewhere, registered with its numbers. The platform did not compute it and says so."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task: str = Field(max_length=40)
+    metrics: dict[MetricId, Value] = Field(
+        min_length=1,
+        max_length=50,
+        description="The metrics of the task (`GET /api/metrics`), or free ones whose name starts with `x_`",
+    )
+    dataset: Address | None = Field(None, description="`owner/name` of a dataset you can read")
+    dataset_version: int | None = Field(None, ge=1, description="Empty: the latest version")
+    split: str | None = Field(None, max_length=50)
+    items: int | None = Field(None, ge=0, le=10**12, description="How many items it was measured on")
+    shown: list[MetricId] | None = Field(None, max_length=50, description="The metrics the others see. Empty: all")
+    note: str = Field("", max_length=1000, description="How the numbers were obtained")
+    inference: InferenceIn | None = None
+
+
+class HeadlineIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    evaluation: uuid.UUID
+    metric: MetricId
+
+
+class HeadlineOut(BaseModel):
+    """The metric that stands as the summary of a version."""
+
+    evaluation: uuid.UUID
+    metric: str
+    value: float
+    task: str
+    # `declared`: said by the author, not computed by the platform.
+    source: Literal["predictions", "endpoint", "inference", "declared"]
+
+
 class UploadStateOut(BaseModel):
     """Where the predictions are going."""
 
@@ -181,8 +219,9 @@ class EvaluationOut(BaseModel):
     items: int | None
     # `measured`: the platform computed it. `submitted`: a person sent it and nothing says how it was obtained.
     # Where the predictions come from: `predictions` (a person sent them), `endpoint` (the platform called the model
-    # that is served), `inference` (the platform ran it). The platform computes the metrics in every case.
-    source: Literal["predictions", "endpoint", "inference"]
+    # that is served), `inference` (the platform ran it): the platform computes the metrics in these cases.
+    # `declared`: somebody computed them elsewhere and said them; the platform did not.
+    source: Literal["predictions", "endpoint", "inference", "declared"]
     status: Literal["uploading", "pending", "running", "done", "failed", "stopped"]
     predictions_format: str | None
     predictions_size: int | None
@@ -202,6 +241,8 @@ class EvaluationOut(BaseModel):
     # The training whose model this scores: the truth is then the answers of the people to the rows that were held
     # out, as they were when it started.
     training_job: uuid.UUID | None = None
+    # The metric that stands as the summary of the version, if this evaluation holds it.
+    headline: str | None = None
     # Whether this person may change or delete it.
     can_edit: bool
 
@@ -234,5 +275,6 @@ class EvaluationOut(BaseModel):
             created_at=e.created_at,
             finished_at=e.finished_at,
             training_job=e.training_job_id,
+            headline=e.headline,
             can_edit=view.can_edit,
         )

@@ -6,9 +6,18 @@ from fastapi import APIRouter, Query, Response, status
 from app.config import settings
 from app.routers.deps import ActorDep, ModelEvaluationServiceDep
 from app.schemas.dataset import PartOut, PartsOut, SignedPartOut
-from app.schemas.evaluation import EvaluationOut, EvaluationStartIn, PartsRequest, ShownIn, UploadStateOut
+from app.schemas.evaluation import (
+    DeclaredIn,
+    EvaluationOut,
+    EvaluationStartIn,
+    HeadlineIn,
+    PartsRequest,
+    ShownIn,
+    UploadStateOut,
+)
 
 router = APIRouter(prefix="/api/models/{owner}/{name}/evaluations", tags=["model evaluations"])
+version_router = APIRouter(prefix="/api/models/{owner}/{name}/versions/{number}", tags=["model evaluations"])
 
 
 @router.get("", summary="The evaluations of a model, the newest first")
@@ -41,6 +50,39 @@ async def start_evaluation(
     inference = data.inference.model_dump(exclude_none=True) if data.inference else None
     started = await service.start(actor, owner, name, **fields, inference=inference or None)
     return EvaluationOut.from_view(started.view)
+
+
+@version_router.post(
+    "/evaluations",
+    status_code=status.HTTP_201_CREATED,
+    summary="Register an evaluation made elsewhere, with its metrics",
+    description="Only the people who can edit the model. The platform did not compute these numbers: the evaluation "
+    "has the source `declared` and is shown as such. It never replaces an evaluation the platform computed.",
+)
+async def declare_evaluation(
+    owner: str, name: str, number: int, data: DeclaredIn, actor: ActorDep, service: ModelEvaluationServiceDep
+) -> EvaluationOut:
+    fields = data.model_dump(exclude={"inference"})
+    inference = data.inference.model_dump(exclude_none=True) if data.inference else None
+    view = await service.declare(actor, owner, name, number, **fields, inference=inference or None)
+    return EvaluationOut.from_view(view)
+
+
+@version_router.put("/headline", summary="Choose the metric that stands as the summary of the version")
+async def set_headline(
+    owner: str, name: str, number: int, data: HeadlineIn, actor: ActorDep, service: ModelEvaluationServiceDep
+) -> EvaluationOut:
+    return EvaluationOut.from_view(await service.set_headline(actor, owner, name, number, data.evaluation, data.metric))
+
+
+@version_router.delete(
+    "/headline", status_code=status.HTTP_204_NO_CONTENT, summary="The version has no summary metric any more"
+)
+async def clear_headline(
+    owner: str, name: str, number: int, actor: ActorDep, service: ModelEvaluationServiceDep
+) -> Response:
+    await service.clear_headline(actor, owner, name, number)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{evaluation_id}", summary="One evaluation")
