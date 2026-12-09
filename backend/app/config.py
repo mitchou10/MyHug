@@ -71,6 +71,7 @@ class Settings(BaseSettings):
     # Trainers: the same, and the most jobs one may say it takes at once.
     TRAINER_ONLINE_AFTER_SECONDS: int = 90
     TRAINERS_MAX: int = 50
+    MODEL_RUNTIMES_MAX: int = 20
     TRAINER_MAX_JOBS: int = 16
     # Training jobs: how long a lease lasts without a heartbeat, how many tries a job has, how long it may run, the most
     # rows it holds, the jobs a task may have in a day, what has to be there to learn from (rows to train on, rows held

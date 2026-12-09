@@ -147,7 +147,7 @@ it('says nothing of it to a reader', async () => {
 
 type StoredVersion = WireVersion & { files: WireFile[] }
 const VERSIONS = (state: Partial<StoredVersion>[]): StoredVersion[] =>
-  state.map((v, i) => ({ number: i + 1, status: 'ready', error: null, size_bytes: 1024 ** 2, message: `change ${i + 1}`, servable: false, code: null, created_by: 'u', created_by_username: 'bob', created_at: '2026-11-01T09:00:00Z', files: [], ...v }))
+  state.map((v, i) => ({ number: i + 1, status: 'ready', error: null, size_bytes: 1024 ** 2, message: `change ${i + 1}`, servable: false, stands_on: 'weights', code: null, created_by: 'u', created_by_username: 'bob', created_at: '2026-11-01T09:00:00Z', files: [], ...v }))
 
 const code = (state: string, extra: Partial<WireCode> = {}): WireCode => ({ url: 'https://github.com/o/r', ref: 'main', ref_kind: 'branch', path: 'src', entrypoint: null, sha: null, state, error: null, tree_url: null, ...extra })
 

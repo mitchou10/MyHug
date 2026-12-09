@@ -86,7 +86,7 @@ let counter = 0
 
 const build = (seed: SeedModel): WireModel => ({
   id: `model-${++counter}`, description: '', tasks: ['classification'], inputs: ['text'], library: '', languages: [], license: 'mit',
-  tags: [], visibility: 'public', code_url: null, parameters: null, trained_on: [], downloads: 0, likes: 0, liked: false, version: 0,
+  tags: [], visibility: 'public', code_url: null, parameters: null, trained_on: [], online: false, served_versions: [], downloads: 0, likes: 0, liked: false, version: 0,
   size_bytes: 0, created_by: 'u-0', created_by_username: seed.owner, created_at: T, updated_at: T, card: '', can_edit: false, serving: null,
   ...seed,
 })
@@ -175,7 +175,7 @@ export function createFakeModelsApi(user: FakeUser | null, seed: SeedModel[] = [
         const number = (latest(stored.model)?.number ?? 0) + 1
         const size = stored.upload.files.reduce((sum, f) => sum + f.size_bytes, 0)
         const version = {
-          number, status: 'pending', error: null, size_bytes: size, message: stored.message, servable: false, code: stored.code,
+          number, status: 'pending', error: null, size_bytes: size, message: stored.message, servable: false, stands_on: 'weights', code: stored.code,
           created_by: user.user_id, created_by_username: user.username, created_at: T,
           files: stored.upload.files.map((f) => ({ path: f.path, size_bytes: f.size_bytes, sha256: null, content_type: 'application/octet-stream' })),
         }
@@ -258,7 +258,7 @@ export function createFakeModelsApi(user: FakeUser | null, seed: SeedModel[] = [
       const { code, message } = body()
       const number = (latest(stored)?.number ?? 0) + 1
       const version = {
-        number, status: 'ready', error: null, size_bytes: 0, message, servable: false, created_by: user!.user_id, created_by_username: user!.username, created_at: T, files: [],
+        number, status: 'ready', error: null, size_bytes: 0, message, servable: false, stands_on: 'code', created_by: user!.user_id, created_by_username: user!.username, created_at: T, files: [],
         code: { url: code.url, ref: code.ref ?? null, ref_kind: 'unknown', path: code.path ?? null, entrypoint: code.entrypoint ?? null, sha: null, state: 'unresolved', error: null, tree_url: null },
       }
       stored.versions.push(version)

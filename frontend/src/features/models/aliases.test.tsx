@@ -9,7 +9,7 @@ const MINE: SeedModel = { owner: 'bob', name: 'sentiment', description: 'Mine.',
 beforeEach(() => localStorage.clear())
 
 const version = (number: number) => ({
-  number, status: 'ready', error: null, size_bytes: 4, message: '', servable: false, code: null, provenance: null,
+  number, status: 'ready', error: null, size_bytes: 4, message: '', servable: false, stands_on: 'code', code: null, provenance: null,
   label: null, contract: null, hyperparameters: null, trained_on: [], headline: null, created_by: 'u-0', created_by_username: 'bob',
   created_at: '2026-11-01T09:00:00Z', files: [],
 }) as never

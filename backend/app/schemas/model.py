@@ -124,6 +124,9 @@ class ModelSummaryOut(BaseModel):
     parameters: int | None
     # The datasets its versions were trained on that you may know of (a private one you cannot read is not named).
     trained_on: list[str] = Field(default_factory=list)
+    # Whether a program that serves it is there, and which versions the ones that are there serve.
+    online: bool = False
+    served_versions: list[int] = Field(default_factory=list)
     downloads: int
     likes: int = Field(validation_alias="likes_count")
     liked: bool = False
@@ -137,7 +140,14 @@ class ModelSummaryOut(BaseModel):
 
     @classmethod
     def from_row(cls, row: ModelRow) -> "ModelSummaryOut":
-        return cls.model_validate(row.model).model_copy(update={"liked": row.liked, "trained_on": row.trained_on})
+        return cls.model_validate(row.model).model_copy(
+            update={
+                "liked": row.liked,
+                "trained_on": row.trained_on,
+                "online": row.online,
+                "served_versions": row.served,
+            }
+        )
 
 
 class ModelOut(ModelSummaryOut):
@@ -155,7 +165,14 @@ class ModelOut(ModelSummaryOut):
             else None
         )
         return cls.model_validate(view.model).model_copy(
-            update={"liked": view.liked, "can_edit": view.can_edit, "serving": serving, "trained_on": view.trained_on}
+            update={
+                "liked": view.liked,
+                "can_edit": view.can_edit,
+                "serving": serving,
+                "trained_on": view.trained_on,
+                "online": view.online,
+                "served_versions": view.served,
+            }
         )
 
 
@@ -225,9 +242,13 @@ class ModelUploadIn(BaseModel):
 
 
 class CodeVersionIn(BaseModel):
-    """A version that is only a link to the code."""
+    """A version that is only a link to the code, or, with no code, one that stands on an endpoint or on a program that
+    serves it (`stands_on`): it then holds no file and needs a contract."""
 
-    code: CodeIn
+    code: CodeIn | None = None
+    stands_on: Literal["endpoint", "served"] | None = Field(
+        None, description="For a version with no code and no file: what it stands on. Needs a `contract`"
+    )
     message: str = Field("", max_length=500)
     label: str | None = Field(None, max_length=50)
     contract: ModelContract | None = None
@@ -253,6 +274,8 @@ class ModelVersionOut(BaseModel):
     size_bytes: int
     message: str
     servable: bool
+    # What it stands on: `weights` (files in our store), `code` (a repository), `endpoint` or `served` (author said).
+    stands_on: str = "weights"
     # None for a version that has no code reference.
     code: CodeOut | None
     # Where it comes from, for a version a training made: the job, the dataset and its version, the rows, the seed, the
@@ -300,6 +323,7 @@ class ModelVersionOut(BaseModel):
             size_bytes=version.size_bytes,
             message=version.message,
             servable=version.servable,
+            stands_on=version.stands_on,
             code=code,
             provenance=version.provenance,
             label=version.label,

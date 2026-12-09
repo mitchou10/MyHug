@@ -35,6 +35,7 @@ from app.models.model_alias import ModelAlias, ModelAliasMove
 from app.models.model_endpoint import ModelEndpoint
 from app.models.model_evaluation import ModelEvaluation
 from app.models.model_member import ModelLike, ModelMember
+from app.models.model_runtime import ModelRuntime
 from app.models.model_upload import ModelUpload, ModelUploadFile
 from app.models.model_version import ModelFile, ModelVersion, ModelVersionDataset
 from app.models.notification import Notification
@@ -91,6 +92,7 @@ __all__ = [
     "ModelUploadFile",
     "ModelVersion",
     "ModelAlias",
+    "ModelRuntime",
     "ModelAliasMove",
     "ModelVersionDataset",
     "Notification",

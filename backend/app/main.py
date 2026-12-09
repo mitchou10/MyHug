@@ -25,6 +25,7 @@ from app.routers import (
     metrics,
     model_aliases,
     model_evaluations,
+    model_runtimes,
     model_serving,
     model_uploads,
     model_versions,
@@ -84,6 +85,7 @@ app.include_router(trainers.router)
 app.include_router(trainings.router)
 app.include_router(dataset_schema.router)
 app.include_router(model_aliases.router)
+app.include_router(model_runtimes.router)
 app.include_router(model_evaluations.router)
 app.include_router(model_evaluations.version_router)
 app.include_router(metrics.router)

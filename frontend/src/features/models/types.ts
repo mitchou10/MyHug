@@ -31,6 +31,9 @@ export interface Model {
   codeUrl: string | null
   parameters: number | null
   trainedOn: string[]
+  /** Whether a program that serves it is there, and which versions the ones that are there serve. */
+  online: boolean
+  servedVersions: number[]
   downloads: number
   likes: number
   liked: boolean
@@ -73,6 +76,8 @@ export interface ModelVersion {
   code: CodeRef | null
   /** Where it comes from, for a version a training made: null for one somebody sent. */
   provenance: Provenance | null
+  /** What it stands on: files in our store, a repository, or (said by its author, with no file) an endpoint or a program that serves it. */
+  standsOn: 'weights' | 'code' | 'endpoint' | 'served'
   /** The author's name for it (`1.2.0`), unique in the model; the number is the platform's. */
   label: string | null
   /** What it takes, gives and lets be set when calling it; null for a version that did not say. */

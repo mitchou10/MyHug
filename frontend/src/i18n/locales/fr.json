@@ -1330,6 +1330,17 @@
       "history": "Historique des déplacements",
       "moved": "de v{{from}} à v{{to}}",
       "removed": "retiré (était v{{from}})"
+    },
+    "presence": {
+      "online": "En ligne",
+      "offline": "Hors ligne",
+      "servesHint": "Un programme sert {{versions}}",
+      "served": "servie",
+      "standsOn": {
+        "endpoint": "endpoint seulement",
+        "served": "servie seulement"
+      },
+      "standsOnHint": "Pas de fichier : on ne fait que l'appeler, on ne peut pas la télécharger"
     }
   },
   "collections": {

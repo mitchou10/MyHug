@@ -1330,6 +1330,17 @@
       "history": "History of the moves",
       "moved": "from v{{from}} to v{{to}}",
       "removed": "removed (was v{{from}})"
+    },
+    "presence": {
+      "online": "Online",
+      "offline": "Offline",
+      "servesHint": "A program serves {{versions}}",
+      "served": "served now",
+      "standsOn": {
+        "endpoint": "endpoint only",
+        "served": "served only"
+      },
+      "standsOnHint": "No file: it is only called, it cannot be downloaded"
     }
   },
   "collections": {

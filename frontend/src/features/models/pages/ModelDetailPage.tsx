@@ -76,6 +76,7 @@ function Detail({ m }: { m: Model }) {
             {m.tasks.map((k) => <Badge key={k} variant="secondary">{t(`datasets.annotation.tasks.${k}.title`)}</Badge>)}
             {m.tags.map((tag) => <Badge key={tag} variant="outline">{tag}</Badge>)}
             {m.visibility === 'private' && <Badge variant="outline">{t('models.private')}</Badge>}
+            <Badge variant={m.online ? 'default' : 'outline'} data-testid="presence" title={m.online ? t('models.presence.servesHint', { versions: m.servedVersions.map((n) => `v${n}`).join(', ') }) : undefined}>{m.online ? t('models.presence.online') : t('models.presence.offline')}</Badge>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -26,6 +26,9 @@ async def list_models(
     language: Annotated[str | None, Query(max_length=50)] = None,
     license: Annotated[str | None, Query(max_length=100)] = None,
     tags: Annotated[list[str] | None, Query(description="All of them must be on the model")] = None,
+    online: Annotated[
+        bool | None, Query(description="Only the models a program serves that is there (or is not)")
+    ] = None,
     sort: Literal["downloads", "likes", "updated"] = "downloads",
     limit: Annotated[int, Query(ge=1, le=settings.PAGE_SIZE_MAX)] = 12,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -43,6 +46,7 @@ async def list_models(
         sort=sort,
         limit=limit,
         offset=offset,
+        online=online,
     )
     return Page(items=[ModelSummaryOut.from_row(row) for row in rows], total=total, limit=limit, offset=offset)
 
