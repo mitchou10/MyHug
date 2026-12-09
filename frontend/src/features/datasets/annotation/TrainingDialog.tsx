@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useDataset } from '@/features/datasets/api/datasets'
-import { type ApiTrainer, type ApiTraining, type Holdout, usePlan, useStartTraining, useStopTraining, useTrainers, useTrainings } from './api/trainings'
+import { type ApiTrainer, type ApiTraining, type Holdout, useAllowExternalTrainers, usePlan, useStartTraining, useStopTraining, useTrainers, useTrainings } from './api/trainings'
 import type { ApiTask } from './api/types'
 import { initial, ParamField, paramsOf, type Value } from './PreannotatorPicker'
 import { curveOf, fractionDone, polyline, trainingSecondsLeft } from './training'
@@ -116,7 +116,8 @@ function Launch({ task }: { task: ApiTask }) {
   const [seed, setSeed] = useState('0')
   const [model, setModel] = useState('')
 
-  const allowed = dataset.data?.allowExternalPreannotators ?? false
+  const allow = useAllowExternalTrainers(task.dataset)
+  const allowed = dataset.data?.allowExternalTrainers ?? false
   const refused = (p: ApiTrainer) => p.owner.toLowerCase() !== owner.toLowerCase() && !allowed
   const usable = (p: ApiTrainer) => p.online && !refused(p)
   const list = trainers.data ?? []
@@ -142,6 +143,13 @@ function Launch({ task }: { task: ApiTask }) {
           <a className="underline" href={TRAINER_DOCS} target="_blank" rel="noreferrer">{t('datasets.annotation.train.pick.docs')}</a>
         </p>
       )}
+      {dataset.isSuccess && (
+        <label className="flex items-start gap-2 text-xs">
+          <input type="checkbox" className="mt-0.5" checked={allowed} disabled={allow.isPending} onChange={(e) => allow.mutate(e.target.checked)} />
+          <span><span className="font-medium">{t('datasets.annotation.train.pick.allowExternal')}</span> <span className="text-muted-foreground">{t('datasets.annotation.train.pick.allowExternalHint')}</span></span>
+        </label>
+      )}
+      <ErrorNotice error={allow.error} className="text-xs text-destructive" />
       <ul className="space-y-1.5">
         {list.map((p) => (
           <li key={address(p)}>
@@ -160,7 +168,7 @@ function Launch({ task }: { task: ApiTask }) {
                   {' · '}{t('datasets.annotation.train.pick.jobs', { n: p.maxJobs })}
                   {p.maxRows !== null && ` · ${t('datasets.annotation.train.pick.maxRows', { n: p.maxRows })}`}
                 </span>
-                {refused(p) && <span className="block text-xs text-destructive">{t('datasets.annotation.pre.pick.external', { owner })}</span>}
+                {refused(p) && <span className="block text-xs text-destructive">{t('datasets.annotation.train.pick.external', { owner })}</span>}
               </span>
             </label>
           </li>

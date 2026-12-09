@@ -55,6 +55,8 @@ class Dataset(Base):
     visibility: Mapped[str] = mapped_column(String(10), default=PUBLIC, server_default=PUBLIC)
     # May the rows go to a preannotator that its owner does not run? No, unless the dataset says so.
     allow_external_preannotators: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # The same for a trainer, which takes more: the rows and the answers. Its own switch.
+    allow_external_trainers: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # The README, in markdown.
     card: Mapped[str] = mapped_column(Text, default="", server_default="")
     # Counted when it happens, so a list does not count them again for every line.

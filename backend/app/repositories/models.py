@@ -5,7 +5,7 @@ from typing import Literal
 from sqlalchemy import ColumnElement, String, cast, delete, exists, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.models import Model, ModelEndpoint, ModelFile, ModelLike, ModelMember, ModelVersion
+from app.models import Dataset, Model, ModelEndpoint, ModelFile, ModelLike, ModelMember, ModelVersion
 from app.repositories.base import Repository
 
 Sort = Literal["downloads", "likes", "updated"]
@@ -58,6 +58,18 @@ class ModelRepository(Repository):
             select(ModelFile.storage_key).join(ModelVersion).where(ModelVersion.model_id == model_id).distinct()
         )
         return set(result.scalars())
+
+    async def private_training_sets(self, model_id: uuid.UUID) -> list[str]:
+        """The datasets, private now, that a version of this model says it was trained on."""
+        address = func.lower(Dataset.owner) + "/" + func.lower(Dataset.name)
+        said = func.lower(ModelVersion.provenance["dataset"].astext)
+        result = await self._db.execute(
+            select(address)
+            .join(ModelVersion, said == address)
+            .where(ModelVersion.model_id == model_id, Dataset.visibility == "private")
+            .distinct()
+        )
+        return sorted(result.scalars())
 
     # ---- the endpoint where it is tried
 

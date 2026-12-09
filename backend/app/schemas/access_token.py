@@ -12,7 +12,7 @@ class AccessTokenIn(BaseModel):
     take work and send results for its owner's preannotators, and do nothing else (not even read)."""
 
     name: TokenName = Field(description="What it is for: `training job`, `my laptop`")
-    scope: Literal["read", "write", "preannotator"] = "read"
+    scope: Literal["read", "write", "preannotator", "trainer"] = "read"
     expires_in_days: int | None = Field(None, ge=1, le=365, description="Empty: it does not expire")
 
 
@@ -23,7 +23,7 @@ class AccessTokenOut(BaseModel):
 
     id: uuid.UUID
     name: str
-    scope: Literal["read", "write", "preannotator"]
+    scope: Literal["read", "write", "preannotator", "trainer"]
     # The first characters, to recognise it.
     prefix: str
     created_at: datetime

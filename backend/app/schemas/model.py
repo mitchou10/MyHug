@@ -86,6 +86,10 @@ class ModelChange(BaseModel):
     code_url: str | None = Field(None, max_length=512)
     parameters: int | None = Field(None, ge=0)
     trained_on: list[DatasetAddress] | None = Field(None, max_length=50)
+    confirm_private_training: bool | None = Field(
+        None,
+        description="Say yes to make public a model that was trained on a private dataset (it is refused otherwise)",
+    )
 
     _distinct_all = field_validator("languages", "tags", "trained_on")(lambda v: None if v is None else _distinct(v))
 

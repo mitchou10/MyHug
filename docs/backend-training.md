@@ -160,6 +160,31 @@ Les métriques, la durée, le matériel et l'énergie sont marqués « déclaré
 version et à son évaluation (calculée par la plateforme sur les lignes écartées) via `/models/{modèle}?tab=versions` et
 `?tab=eval`. La page du modèle montre la provenance de la version (job, jeu et version, hyperparamètres, matériel).
 
+## 6. Confiance, données et limites (#161)
+
+Un entraîneur reçoit les réponses des personnes et fait tourner du code que la plateforme ne contrôle pas.
+
+- **Qui peut lire.** Le jeu a un interrupteur à lui, `allow_external_trainers` (refusé par défaut; celui des préannotateurs
+  ne le remplace pas, un entraîneur prend les réponses). Les lignes vont toujours à un entraîneur de la personne qui
+  possède le jeu. À celui d'une autre personne, seulement si l'interrupteur est mis, et si le jeu est **privé** seulement
+  à un entraîneur de la personne qui lance. Le lancement refuse en disant pourquoi (403); la fenêtre de l'app le dit et
+  montre l'interrupteur. L'interrupteur est relu à la prise du job: s'il est retiré entre-temps, le job échoue avant
+  qu'on donne quoi que ce soit.
+- **Un jeton `trainer`** n'atteint que `/api/trainers` (inscription, battement, prise, avancement, résultat), pour son
+  propriétaire; pas les tâches, jeux, modèles, ni la liste des entraîneurs d'un jeu (`?dataset=`). Il ne reçoit que les
+  données du job qui lui est donné.
+- **Ce que sont les données.** Seulement les lignes avec une réponse, par des adresses signées pour la durée du bail (et
+  `TRAINING_DATA_URL_GRACE_SECONDS` après), jamais écrites dans un journal. Les lignes écartées sont remises sans réponse;
+  leur vérité reste dans la plateforme (`truth.jsonl`, jamais signé).
+- **Les limites** (réglages, avec leur valeur par défaut): lignes par job `TRAINING_MAX_ROWS` (100 000), octets des fichiers
+  `TRAINING_MAX_BYTES` (500 Mio, refus 422), durée `TRAINING_MAX_RUNNING_SECONDS` (24 h), jobs par jour par tâche
+  `TRAINING_MAX_JOBS_PER_DAY` (10) et par personne `TRAINING_MAX_JOBS_PER_PERSON_PER_DAY` (20), les deux avec un 429,
+  jobs à la fois par entraîneur (`max_jobs`, au plus `TRAINER_MAX_JOBS`), avancement `TRAINING_MAX_PROGRESS_BYTES` et
+  journal `TRAINING_MAX_LOG_LINES` lignes de `TRAINING_MAX_LOG_LINE`, et le modèle est borné comme toute version.
+- **Qui a entraîné sur quoi.** La version dit le jeu et sa version (provenance). Rendre **public** un modèle dont une
+  version vient d'un jeu aujourd'hui privé est refusé (409) tant que la requête ne porte pas
+  `confirm_private_training: true`; le message nomme le jeu.
+
 ## Limites
 
 Ce que l'épique #163 ne fait pas (encore). Chaque point dit ce qui se passe à la place.
@@ -195,12 +220,16 @@ Ce que l'épique #163 ne fait pas (encore). Chaque point dit ce qui se passe à 
 - **Le score est calculé après coup.** Le job est `done` dès que la version existe; l'évaluation passe de `pending` à `done`
   quand le worker l'a calculée (ou `failed`, avec la raison).
 
-**La confiance et les limites de débit** (#161, pas fait)
-- **Pas de jeton propre à l'entraîneur.** Il agit avec le jeton de la personne qui le fait tourner, avec ses droits.
+**La confiance** (#161)
 - **Ce que dit l'entraîneur n'est pas vérifié**: durée, matériel, énergie, métriques de suivi, version. Ils sont affichés
   comme **déclarés**, jamais comme mesurés.
-- **Un seul job par tâche à la fois**, `TRAINING_MAX_JOBS_PER_DAY` par jour et par tâche: pas encore de quota par
-  personne ni par entraîneur.
+- **Les colonnes d'un tableau**: pour un jeu de tableaux, toutes les colonnes de la ligne sont remises (la tâche ne dit
+  pas encore lesquelles elle utilise).
+- **Un jeton `trainer` n'est lié à aucun entraîneur en particulier**: il atteint les routes de tous les entraîneurs de son
+  propriétaire, pas ceux des autres.
+- **La confirmation pour rendre public** n'est que dans l'API (`confirm_private_training`): l'app n'a pas encore d'écran
+  pour changer la visibilité d'un modèle.
+- **Les limites sont des réglages du serveur**, pas par jeu ni par personne.
 
 **Le SDK**
 - **Un entraîneur fait ses jobs un par un** dans `serve_trainer`, même si `max_jobs` est plus grand: l'entraînement est

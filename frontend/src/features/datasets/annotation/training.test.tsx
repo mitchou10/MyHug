@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import { ProvenancePanel } from '@/features/models/components/ProvenancePanel'
@@ -43,6 +43,18 @@ it('lists the trainers that train the task, shows what they run on and who is th
   expect(within(d).getByText('Offline')).toBeInTheDocument()
   expect(within(d).getByRole('radio', { name: 'bob/asleep' })).toBeDisabled()
   expect(within(d).queryByRole('button', { name: 'Start training' })).not.toBeInTheDocument() // nobody chosen yet
+})
+
+it('does not give the answers to a trainer somebody else runs until the owner of the dataset allows it', async () => {
+  const user = userEvent.setup()
+  const b = await open()
+  b.datasets.addTrainer({ owner: 'carol', name: 'tfidf' })
+  const d = await dialog(user)
+  expect(await within(d).findByText(/do not go to a trainer that bob does not run/)).toBeInTheDocument()
+  expect(within(d).getByRole('radio', { name: 'carol/tfidf' })).toBeDisabled()
+  await user.click(within(d).getByLabelText(/Let trainers run by others read this dataset and its answers/))
+  await waitFor(() => expect(within(d).getByRole('radio', { name: 'carol/tfidf' })).toBeEnabled())
+  expect(within(d).queryByText(/do not go to a trainer that bob does not run/)).not.toBeInTheDocument()
 })
 
 it('says how to start a trainer when none is there', async () => {

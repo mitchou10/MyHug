@@ -8119,7 +8119,8 @@
             "enum": [
               "read",
               "write",
-              "preannotator"
+              "preannotator",
+              "trainer"
             ],
             "title": "Scope",
             "default": "read"
@@ -8162,7 +8163,8 @@
             "enum": [
               "read",
               "write",
-              "preannotator"
+              "preannotator",
+              "trainer"
             ],
             "title": "Scope"
           },
@@ -10413,7 +10415,8 @@
             "enum": [
               "read",
               "write",
-              "preannotator"
+              "preannotator",
+              "trainer"
             ],
             "title": "Scope"
           },
@@ -10587,6 +10590,18 @@
             ],
             "title": "Allow External Preannotators",
             "description": "Let the rows go to a preannotator that its owner does not run (a person who is not the owner of this dataset). Off by default"
+          },
+          "allow_external_trainers": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow External Trainers",
+            "description": "Let the rows and their answers go to a trainer that its owner does not run (a person who is not the owner of this dataset). Off by default, apart from the switch for preannotators: a trainer takes more"
           },
           "card": {
             "anyOf": [
@@ -10791,6 +10806,11 @@
             "title": "Allow External Preannotators",
             "default": false
           },
+          "allow_external_trainers": {
+            "type": "boolean",
+            "title": "Allow External Trainers",
+            "default": false
+          },
           "downloads": {
             "type": "integer",
             "title": "Downloads"
@@ -10957,6 +10977,11 @@
           "allow_external_preannotators": {
             "type": "boolean",
             "title": "Allow External Preannotators",
+            "default": false
+          },
+          "allow_external_trainers": {
+            "type": "boolean",
+            "title": "Allow External Trainers",
             "default": false
           },
           "downloads": {
@@ -13974,6 +13999,18 @@
               }
             ],
             "title": "Trained On"
+          },
+          "confirm_private_training": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Private Training",
+            "description": "Say yes to make public a model that was trained on a private dataset (it is refused otherwise)"
           }
         },
         "additionalProperties": false,

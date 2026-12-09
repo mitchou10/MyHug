@@ -10,7 +10,7 @@ from app.models import Model
 from app.repositories.models import ModelRepository, ModelRow, Sort
 from app.services.actor import Actor
 from app.services.datasets import namespace_of
-from app.services.errors import InvalidCodeUrl, ModelNameTaken
+from app.services.errors import InvalidCodeUrl, ModelNameTaken, ModelTrainedOnPrivateData
 from app.services.model_access import EDITORS, ModelAccess
 from app.storage import ObjectStore
 
@@ -128,6 +128,14 @@ class ModelService:
         model = await self._access.get_editable(actor, owner, name)
         if changes.get("code_url"):
             changes["code_url"] = check_code_url(changes["code_url"], self._code_hosts)
+        confirmed = changes.pop("confirm_private_training", None)
+        if changes.get("visibility") == "public" and model.visibility != "public" and not confirmed:
+            private = await self._models.private_training_sets(model.id)
+            if private:
+                raise ModelTrainedOnPrivateData(
+                    f"This model was trained on a private dataset ({', '.join(private)}): making it public may show "
+                    "what that dataset taught it. Confirm to do it"
+                )
         for column, value in changes.items():
             setattr(model, column, value)
         model.updated_at = datetime.now(UTC)

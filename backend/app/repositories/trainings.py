@@ -47,6 +47,17 @@ class TrainingRepository(Repository):
             or 0
         )
 
+    async def given_by_since(self, user_id: str, since: datetime) -> int:
+        """How many jobs this person launched since then, on any task."""
+        return (
+            await self._db.scalar(
+                select(func.count())
+                .select_from(TrainingJob)
+                .where(TrainingJob.started_by == user_id, TrainingJob.created_at >= since)
+            )
+            or 0
+        )
+
     async def running_of(self, trainer_id: uuid.UUID) -> list[TrainingJob]:
         result = await self._db.execute(
             select(TrainingJob).where(TrainingJob.trainer_id == trainer_id, TrainingJob.status == RUNNING)

@@ -937,7 +937,10 @@
           "gpu": "{{n}} GPU, {{gpuMemory}} Go chacun · {{memory}} Go de mémoire",
           "cpu": "CPU · {{memory}} Go de mémoire",
           "jobs": "{{n}} travail(aux) à la fois",
-          "maxRows": "jusqu'à {{n}} lignes"
+          "maxRows": "jusqu'à {{n}} lignes",
+          "external": "Les lignes et les réponses de ce jeu ne vont pas à un entraîneur que {{owner}} ne fait pas tourner.",
+          "allowExternal": "Laisser les entraîneurs d'autres personnes lire ce jeu et ses réponses.",
+          "allowExternalHint": "Leur code reçoit les lignes et les réponses qu'on lui donne, et la plateforme ne le contrôle pas. Désactivé par défaut ; un jeu privé ne va qu'à un entraîneur que vous faites tourner."
         },
         "data": {
           "title": "Les données",
@@ -1332,12 +1335,14 @@
     "scope": {
       "read": "Lecture",
       "write": "Lecture et écriture",
-      "preannotator": "Préannotateur seulement"
+      "preannotator": "Préannotateur seulement",
+      "trainer": "Entraîneur seulement"
     },
     "scopeHint": {
       "read": "Lit ce que vous pouvez lire. Rien ne peut être modifié.",
       "write": "Lit, et modifie ce que vous pouvez modifier.",
-      "preannotator": "Enregistrer vos préannotateurs, prendre le travail et envoyer les résultats. Rien d'autre : il ne lit rien."
+      "preannotator": "Enregistrer vos préannotateurs, prendre le travail et envoyer les résultats. Rien d'autre : il ne lit rien.",
+      "trainer": "Enregistrer vos entraîneurs, prendre les travaux et envoyer l'avancement et le résultat. Rien d'autre : il ne reçoit que les données des travaux qu'on leur donne."
     },
     "expiry_one": "Après {{count}} jour",
     "expiry_other": "Après {{count}} jours",

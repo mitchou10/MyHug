@@ -450,6 +450,18 @@ class TrainingLimitReached(ServiceError):
     message = "Too many trainings for this task today: wait, or stop asking"
 
 
+class TrainingTooLarge(ServiceError):
+    message = "The rows of this training are too large to be given to a trainer"
+
+
+class TrainingNotAllowedForData(ServiceError):
+    message = "The rows of this dataset do not go to this trainer"
+
+
+class ModelTrainedOnPrivateData(ServiceError):
+    message = "This model was trained on a private dataset: confirm to make it public"
+
+
 class TrainingNotRunning(ServiceError):
     message = "This training is not running"
 

@@ -937,7 +937,10 @@
           "gpu": "{{n}} GPU, {{gpuMemory}} GB each · {{memory}} GB memory",
           "cpu": "CPU · {{memory}} GB memory",
           "jobs": "{{n}} job(s) at once",
-          "maxRows": "up to {{n}} rows"
+          "maxRows": "up to {{n}} rows",
+          "external": "The rows and the answers of this dataset do not go to a trainer that {{owner}} does not run.",
+          "allowExternal": "Let trainers run by others read this dataset and its answers.",
+          "allowExternalHint": "Their code receives the rows and the answers it is given, and the platform does not control it. Off by default; a private dataset only goes to a trainer you run."
         },
         "data": {
           "title": "The data",
@@ -1332,12 +1335,14 @@
     "scope": {
       "read": "Read",
       "write": "Read and write",
-      "preannotator": "Preannotator only"
+      "preannotator": "Preannotator only",
+      "trainer": "Trainer only"
     },
     "scopeHint": {
       "read": "Read what you can read. Nothing can be changed.",
       "write": "Read, and change what you can change.",
-      "preannotator": "Register, take the work and send the results of your preannotators. Nothing else: it reads nothing."
+      "preannotator": "Register, take the work and send the results of your preannotators. Nothing else: it reads nothing.",
+      "trainer": "Register, take the jobs and send the progress and the result of your trainers. Nothing else: it only gets the data of the jobs given to them."
     },
     "expiry_one": "After {{count}} day",
     "expiry_other": "After {{count}} days",
