@@ -309,7 +309,7 @@ class Mood(Trainer):
 
     def train(self, job):
         model = fit(job.train, epochs=job.params["epochs"])  # each row has .text and .label (.value for a regression)
-        job.report(step="fitted", loss=0.12)  # says how far it is; raises Stopped if a person stopped it
+        job.report(step="fitted", progress=0.5, loss=0.12)  # says how far it is; raises Stopped if a person stopped it
         model.save("out/")  # where the model goes: a file or a folder
         job.predict_validation(lambda rows: [job.task.label(model.predict(r.text)) for r in rows])
         return "out"

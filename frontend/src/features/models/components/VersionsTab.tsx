@@ -8,6 +8,7 @@ import { useDeleteVersion, useVersions } from '../api/versions'
 import { formatBytes } from '../format'
 import type { Model, ModelVersion } from '../types'
 import { CodeReference } from './CodeReference'
+import { ProvenancePanel } from './ProvenancePanel'
 
 /** What a person reads of the state of a version: a worker reads its files before it is `ready`. */
 export function StatusBadge({ version }: { version: ModelVersion }) {
@@ -46,6 +47,7 @@ export function VersionsTab({ model }: { model: Model }) {
             </div>
             {v.status === 'failed' && v.error && <p role="alert" className="text-xs text-destructive">{v.error}</p>}
             {v.code && <CodeReference code={v.code} />}
+            {v.provenance && <ProvenancePanel provenance={v.provenance} />}
           </li>
         ))}
       </ul>

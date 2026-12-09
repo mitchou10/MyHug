@@ -142,5 +142,12 @@ class TrainingRepository(Repository):
         scores = {job_id: evaluation_id for job_id, evaluation_id in found}
         return {j.id: (versions.get(j.version_id) if j.version_id else None, scores.get(j.id)) for j in jobs}
 
+    async def trainers_of(self, jobs: list[TrainingJob]) -> dict[uuid.UUID, Trainer]:
+        ids = {j.trainer_id for j in jobs if j.trainer_id}
+        if not ids:
+            return {}
+        result = await self._db.execute(select(Trainer).where(Trainer.id.in_(ids)))
+        return {t.id: t for t in result.scalars()}
+
     async def trainer_of(self, job: TrainingJob) -> Trainer | None:
         return await self._db.get(Trainer, job.trainer_id) if job.trainer_id else None

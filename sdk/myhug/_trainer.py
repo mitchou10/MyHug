@@ -215,15 +215,18 @@ class Job:
         self,
         step: str | None = None,
         *,
+        progress: float | None = None,
         loss: float | None = None,
         metrics: dict[str, float] | None = None,
         log: str | Sequence[str] | None = None,
     ) -> None:
-        """Says how far it is: a step (`"epoch 2/5"`), the loss, other numbers, a line or two of log. Shown as what the
-        trainer says: the platform measured none of it."""
+        """Says how far it is: a step (`"epoch 2/5"`), `progress` (0 to 1: the time left is told from it), the loss,
+        other numbers, a line or two of log. Shown as what the trainer says: the platform measured none of it."""
         body: dict[str, Any] = {}
         if step is not None:
             body["step"] = step
+        if progress is not None:
+            body["progress"] = float(progress)
         numbers = dict(metrics or {})
         if loss is not None:
             numbers["loss"] = loss

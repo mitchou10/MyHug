@@ -3748,6 +3748,20 @@ export interface components {
             /** Stop */
             stop: string[];
         };
+        /** HistoryPointOut */
+        HistoryPointOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Step */
+            step: string;
+            /** Metrics */
+            metrics: {
+                [key: string]: number;
+            };
+        };
         /**
          * HoldoutIn
          * @description Which rows are kept back to be scored. Without either, the `test` split if the dataset has one, else a fifth of
@@ -5861,6 +5875,10 @@ export interface components {
             declared_metrics: {
                 [key: string]: number;
             };
+            /** Progress */
+            progress: number | null;
+            /** History */
+            history: components["schemas"]["HistoryPointOut"][];
             /** Logs */
             logs: string[];
             /** Error */
@@ -5875,6 +5893,8 @@ export interface components {
             declared: {
                 [key: string]: unknown;
             };
+            /** Trainer Online */
+            trainer_online: boolean | null;
             /** Started By */
             started_by: string;
             /**
@@ -5916,6 +5936,11 @@ export interface components {
              * @description `epoch 2/5`, `rows seen: 1200`
              */
             step?: string | null;
+            /**
+             * Progress
+             * @description How far it is, from 0 to 1: the time left is told from it
+             */
+            progress?: number | null;
             /**
              * Metrics
              * @description `loss`, a validation score…

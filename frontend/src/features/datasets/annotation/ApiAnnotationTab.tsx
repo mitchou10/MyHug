@@ -1,4 +1,4 @@
-import { Lock, Pencil, Plus, Sparkles, Users } from 'lucide-react'
+import { Dumbbell, Lock, Pencil, Plus, Sparkles, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -14,6 +14,10 @@ import { isElement, isProposableImage, isProposableTimed, type ApiTask } from '.
 import { ApiPreannotationDialog } from './ApiPreannotationDialog'
 import { EditTaskDialog } from './EditTaskDialog'
 import { NewTaskDialog } from './NewTaskDialog'
+import { TrainingDialog } from './TrainingDialog'
+
+/** The kinds of task whose answers a trainer is given (the platform scores the first three itself). */
+const TRAINABLE = ['classification', 'row_label', 'regression', 'ner', 'qa']
 
 /** The kinds of data whose text can be annotated for now (the others have their own issues). */
 const CLASSIFIABLE = ['text', 'tabular', 'image', 'audio', 'video', 'timeseries']
@@ -27,6 +31,7 @@ const EXPORTS: Partial<Record<ApiTask['type'], string[]>> = {
 function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; onEdit: () => void }) {
   const { t } = useTranslation()
   const [pre, setPre] = useState(false)
+  const [train, setTrain] = useState(false)
   const progress = useProgress(task.id)
   const total = progress.data?.total ?? 0
   const mine = progress.data?.mineSubmitted ?? 0
@@ -50,6 +55,7 @@ function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; o
           {task.canEdit && <Button size="sm" variant="outline" onClick={onEdit}><Pencil />{t('datasets.annotation.edit')}</Button>}
           {/* A model proposes an answer per row: the tasks answered row by row. */}
           {(!isElement(task.type) || isProposableImage(task.type) || isProposableTimed(task.type)) && task.canAnnotate && <Button size="sm" variant="outline" onClick={() => setPre(true)}><Sparkles />{t('datasets.annotation.pre.button')}</Button>}
+          {task.canEdit && TRAINABLE.includes(task.type) && <Button size="sm" variant="outline" onClick={() => setTrain(true)}><Dumbbell />{t('datasets.annotation.train.button')}</Button>}
         </div>
         {task.canEdit && EXPORTS[task.type] && (
           <p className="relative z-10 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -57,6 +63,7 @@ function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; o
             {EXPORTS[task.type]!.map((f) => <a key={f} href={`/api/tasks/${task.id}/export?format=${f}`} download className="font-medium text-foreground underline underline-offset-2">{f}</a>)}
           </p>
         )}
+        {train && <TrainingDialog task={task} open onOpenChange={(o) => !o && setTrain(false)} />}
         {pre && <ApiPreannotationDialog task={task} open onOpenChange={(o) => !o && setPre(false)} />}
       </CardContent>
     </Card>

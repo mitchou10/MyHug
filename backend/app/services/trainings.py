@@ -54,6 +54,15 @@ def _now() -> datetime:
 
 
 @dataclass(frozen=True)
+class Outcome:
+    """What a job led to, and whether its trainer is there (None for a job that is over)."""
+
+    version: int | None = None
+    evaluation: uuid.UUID | None = None
+    trainer_online: bool | None = None
+
+
+@dataclass(frozen=True)
 class Holdout:
     """Which rows are kept back to be scored: the rows answered of one split of the dataset, or a fraction of the
     answered rows drawn with a seed. Without either, the `test` split if the dataset has one, else a fifth."""
@@ -415,9 +424,20 @@ class TrainingService:
     async def get(self, actor: Actor, job_id: uuid.UUID) -> TrainingJob:
         return await self._job(actor, job_id)
 
-    async def outcomes(self, jobs: list[TrainingJob]) -> dict[uuid.UUID, tuple[int | None, uuid.UUID | None]]:
-        """The version each job made and the evaluation that scores it."""
-        return await self._trainings.outcomes(jobs)
+    async def outcomes(self, jobs: list[TrainingJob]) -> dict[uuid.UUID, Outcome]:
+        """What each job made (the version, the evaluation that scores it) and, for a job that waits or goes on, whether
+        its trainer is still there: a trainer that is gone is told on the job, not left unsaid."""
+        made = await self._trainings.outcomes(jobs)
+        trainers = await self._trainings.trainers_of(jobs)
+        out: dict[uuid.UUID, Outcome] = {}
+        for job in jobs:
+            version, evaluation = made[job.id]
+            online = None
+            if job.status in OPEN_JOB_STATUSES:
+                trainer = trainers.get(job.trainer_id) if job.trainer_id else None
+                online = trainer is not None and trainer.left_at is None and is_online(trainer)
+            out[job.id] = Outcome(version, evaluation, online)
+        return out
 
     async def of_task(self, actor: Actor, task_id: uuid.UUID) -> list[TrainingJob]:
         _, _, role = await self._annotations.load(actor, task_id)
@@ -520,6 +540,7 @@ class TrainingService:
         step: str | None,
         metrics: dict[str, Any],
         log: list[str],
+        progress: float | None = None,
     ) -> bool:
         """How it goes, as the trainer says it: a step, its own metrics, a few lines of log. It keeps the lease. Returns
         True when a person stopped the job: the trainer stops cleanly (it holds no lease after that)."""
@@ -533,6 +554,11 @@ class TrainingService:
         if step is not None:
             job.step = step[:200]
         job.metrics = clean_metrics(metrics, job.metrics)
+        if progress is not None:
+            job.progress = progress
+        if metrics:
+            point = {"at": _now().isoformat(), "step": job.step, "metrics": metrics}
+            job.history = [*job.history, point][-settings.TRAINING_MAX_HISTORY :]
         lines = [line[: settings.TRAINING_MAX_LOG_LINE] for line in log]
         job.logs = [*job.logs, *lines][-settings.TRAINING_MAX_LOG_LINES :]
         job.lease_until = _now() + timedelta(seconds=settings.TRAINING_LEASE_SECONDS)

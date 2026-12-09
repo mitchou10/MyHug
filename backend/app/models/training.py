@@ -2,7 +2,19 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, Uuid, func, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    Uuid,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -66,6 +78,7 @@ class TrainingJob(Base):
     __table_args__ = (
         CheckConstraint(f"status IN ({', '.join(repr(s) for s in JOB_STATUSES)})", name="status"),
         CheckConstraint("tries >= 0", name="tries"),
+        CheckConstraint("progress IS NULL OR (progress >= 0 AND progress <= 1)", name="progress"),
         Index("ix_training_jobs_task_id_created_at", "task_id", "created_at"),
         Index("ix_training_jobs_trainer_id_status", "trainer_id", "status"),
     )
@@ -92,6 +105,9 @@ class TrainingJob(Base):
     # What the trainer says of how it goes: a step, its own metrics (declared), a few lines of log.
     step: Mapped[str] = mapped_column(String(200), default="", server_default="")
     metrics: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    # How far it says it is (0 to 1), and the numbers it reported each time, to draw a curve: `{at, step, metrics}`.
+    progress: Mapped[float | None] = mapped_column(Float)
+    history: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     logs: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     # The files made for the trainer (in the storage), until the job ends.
     data_keys: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))

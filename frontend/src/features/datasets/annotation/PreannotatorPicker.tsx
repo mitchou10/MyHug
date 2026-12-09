@@ -15,10 +15,10 @@ export const SDK_DOCS = 'https://github.com/mitchou10/MyHug/blob/main/sdk/README
 
 const address = (p: ApiPreannotator) => `${p.owner}/${p.name}`
 const pct = (x: number) => `${Math.round(x * 100)} %`
-type Value = string | boolean
+export type Value = string | boolean
 
 /** The values a form starts with: the defaults the preannotator declares. */
-const initial = (params: ApiParam[]): Record<string, Value> =>
+export const initial = (params: ApiParam[]): Record<string, Value> =>
   Object.fromEntries(params.map((p) => [p.name, p.type === 'boolean' ? p.default === true : p.default === null || p.default === undefined ? '' : String(p.default)]))
 
 /** The parameters to send: what was left empty is left out (the server fills in the defaults). */
@@ -33,7 +33,7 @@ export function paramsOf(params: ApiParam[], values: Record<string, Value>): Rec
   return out
 }
 
-function ParamField({ param, value, onChange }: { param: ApiParam; value: Value; onChange: (v: Value) => void }) {
+export function ParamField({ param, value, onChange }: { param: ApiParam; value: Value; onChange: (v: Value) => void }) {
   const hint = [param.description, param.min !== null || param.max !== null ? `${param.min ?? '…'} – ${param.max ?? '…'}` : ''].filter(Boolean).join(' · ')
   return (
     <label className="space-y-1 text-xs">

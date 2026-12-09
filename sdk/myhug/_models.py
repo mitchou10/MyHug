@@ -1223,6 +1223,12 @@ class HealthOut(BaseModel):
     status: Annotated[str, Field(title="Status")]
 
 
+class HistoryPointOut(BaseModel):
+    at: Annotated[AwareDatetime, Field(title="At")]
+    step: Annotated[str, Field(title="Step")]
+    metrics: Annotated[dict[str, float], Field(title="Metrics")]
+
+
 class Split(RootModel[str]):
     root: Annotated[
         str,
@@ -3062,12 +3068,15 @@ class TrainingOut(BaseModel):
     dataset_version: Annotated[int | None, Field(title="Dataset Version")]
     step: Annotated[str, Field(title="Step")]
     declared_metrics: Annotated[dict[str, float], Field(title="Declared Metrics")]
+    progress: Annotated[float | None, Field(title="Progress")]
+    history: Annotated[list[HistoryPointOut], Field(title="History")]
     logs: Annotated[list[str], Field(title="Logs")]
     error: Annotated[str | None, Field(title="Error")]
     model: Annotated[str, Field(title="Model")]
     version: Annotated[int | None, Field(title="Version")]
     evaluation: Annotated[UUID | None, Field(title="Evaluation")]
     declared: Annotated[dict[str, Any], Field(title="Declared")]
+    trainer_online: Annotated[bool | None, Field(title="Trainer Online")]
     started_by: Annotated[str, Field(title="Started By")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
     started_at: Annotated[AwareDatetime | None, Field(title="Started At")]
@@ -3091,6 +3100,18 @@ class Step(RootModel[str]):
     ]
 
 
+class Progress(RootModel[float]):
+    root: Annotated[
+        float,
+        Field(
+            description="How far it is, from 0 to 1: the time left is told from it",
+            ge=0.0,
+            le=1.0,
+            title="Progress",
+        ),
+    ]
+
+
 class LogItem(RootModel[str]):
     root: Annotated[str, Field(max_length=500)]
 
@@ -3102,6 +3123,13 @@ class TrainingProgressIn(BaseModel):
     lease: Annotated[UUID, Field(title="Lease")]
     step: Annotated[
         Step | None, Field(description="`epoch 2/5`, `rows seen: 1200`", title="Step")
+    ] = None
+    progress: Annotated[
+        Progress | None,
+        Field(
+            description="How far it is, from 0 to 1: the time left is told from it",
+            title="Progress",
+        ),
     ] = None
     metrics: Annotated[
         dict[Annotated[str, StringConstraints(max_length=100)], float] | None,

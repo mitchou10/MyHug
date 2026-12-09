@@ -352,3 +352,32 @@ async def test_a_kind_of_task_whose_answers_cannot_be_given_yet_is_refused(clien
     task = await make(client, name="cells", type="cell_review", labels=[{"name": "bad"}], text_column=None)
     refused = await launch(client, task)
     assert refused.status_code in (404, 422)
+
+
+async def test_how_far_it_is_and_what_it_reported_are_kept_to_draw_a_curve(client, ready, small, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "TRAINING_MAX_HISTORY", 2)
+    _, job = await started(client)
+    lease = (await claim(client))["lease"]
+    for n in range(3):
+        sent = await progress(
+            client, job["id"], lease, step=f"epoch {n}", progress=(n + 1) / 4, metrics={"loss": 1 / (n + 1)}
+        )
+        assert sent.status_code == 200, sent.text
+    await progress(client, job["id"], lease, log=["no number here"])
+    seen = (await client.get(f"/api/trainings/{job['id']}")).json()
+    assert seen["progress"] == 0.75
+    assert [(p["step"], p["metrics"]) for p in seen["history"]] == [
+        ("epoch 1", {"loss": 0.5}),
+        ("epoch 2", {"loss": 1 / 3}),
+    ]
+    assert (await progress(client, job["id"], lease, progress=1.5)).status_code == 422
+
+
+async def test_a_job_says_when_its_trainer_is_gone(client, ready, small, db) -> None:
+    _, job = await started(client)
+    assert (await client.get(f"/api/trainings/{job['id']}")).json()["trainer_online"] is True
+    await db.execute(update(Trainer).values(last_seen_at=datetime.now(UTC) - timedelta(hours=1)))
+    await db.commit()
+    assert (await client.get(f"/api/trainings/{job['id']}")).json()["trainer_online"] is False
+    await client.post(f"/api/trainings/{job['id']}/stop")
+    assert (await client.get(f"/api/trainings/{job['id']}")).json()["trainer_online"] is None  # over: nothing to say

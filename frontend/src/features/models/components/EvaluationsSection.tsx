@@ -19,6 +19,7 @@ export function SourceBadge({ evaluation: e }: { evaluation: Evaluation }) {
   return (
     <Badge variant={e.source === 'predictions' ? 'outline' : 'secondary'} title={t(`models.eval.hint.${e.source}`, { user: e.createdByUsername })}>
       {t(`models.eval.source.${e.source}`)}
+      {e.trainingJob && ` · ${t('models.eval.fromTraining')}`}
     </Badge>
   )
 }

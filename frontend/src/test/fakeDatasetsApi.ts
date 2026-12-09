@@ -5,7 +5,7 @@
  * answers, the progress. The screens are tested against it, the real backend against its own tests.
  */
 import type { WireDataset, WirePage } from '@/features/datasets/api/wire'
-import type { WireAnswer, WireColumnDescription, WireLabel, WireProgress, WirePreannotator, WireProposal, WireRun, WireSchemaColumn, WireTask } from '@/features/datasets/annotation/api/wire'
+import type { WireAnswer, WireColumnDescription, WireLabel, WireProgress, WirePlan, WirePreannotator, WireProposal, WireRun, WireSchemaColumn, WireTask, WireTrainer, WireTraining } from '@/features/datasets/annotation/api/wire'
 import { Reply, type FakeUser } from './fakeFeedbackApi'
 
 const T = '2026-11-01T09:00:00Z'
@@ -140,8 +140,28 @@ export interface FakeDatasetsApi {
   /** A preannotator that registered itself. */
   addPreannotator: (seed: SeedPreannotator) => WirePreannotator
   preannotators: WirePreannotator[]
+  /** The trainers that registered themselves, and the trainings given to them. */
+  trainers: WireTrainer[]
+  trainings: WireTraining[]
+  addTrainer: (seed: SeedTrainer) => WireTrainer
+  /** A training, as the server holds it: what a trainer would have made of a job (its progress, its end). */
+  addTraining: (taskId: string, seed: Partial<WireTraining> & { trainer: string }) => WireTraining
+  /** What a training would learn from: set by the test, and the ways to hold out rows that were asked. */
+  plan: WirePlan
+  planCalls: Record<string, unknown>[]
   /** The rows of a run given to a preannotator that failed, with why. */
   failures: Map<string, { split: string; row_index: number; tries: number; message: string }[]>
+}
+
+export interface SeedTrainer {
+  owner?: string
+  name: string
+  version?: string
+  taskTypes?: string[]
+  online?: boolean
+  gpus?: number
+  maxJobs?: number
+  params?: WireTrainer['params']
 }
 
 export interface SeedPreannotator {
@@ -183,7 +203,25 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
   const datasets = seed.map(build)
   const stored: StoredTask[] = []
   const api: FakeDatasetsApi = {
-    handle, datasets, tasks: stored, intercept: null, outliner: { available: false, polygon: [[0.2, 0.2], [0.6, 0.2], [0.6, 0.7], [0.2, 0.7]], calls: [] }, preannotators: [], failures: new Map(),
+    handle, datasets, tasks: stored, intercept: null, outliner: { available: false, polygon: [[0.2, 0.2], [0.6, 0.2], [0.6, 0.7], [0.2, 0.7]], calls: [] }, preannotators: [], failures: new Map(), trainers: [], trainings: [], planCalls: [],
+    plan: { version: 1, train_rows: 6, held_out_rows: 2, labels: { positive: 3, negative: 3 }, too_few: [], holdout: { split: 'test' }, problems: [] },
+    addTrainer: (seed) => {
+      const p: WireTrainer = {
+        owner: seed.owner ?? 'ada', name: seed.name, version: seed.version ?? '1.0', description: '', task_types: seed.taskTypes ?? ['classification'], modalities: [], languages: [],
+        hardware: { kind: seed.gpus ? 'gpu' : 'cpu', memory_gb: 16, gpus: seed.gpus ?? 0, gpu_memory_gb: seed.gpus ? 24 : null }, max_jobs: seed.maxJobs ?? 1, max_rows: null, params: seed.params ?? [], shared: false,
+        online: seed.online ?? true, left: false, registered_at: T, last_seen_at: T,
+      }
+      api.trainers.push(p)
+      return p
+    },
+    addTraining: (taskId, seed) => {
+      const job: WireTraining = {
+        id: uuid(), task_id: taskId, status: 'running', trainer_version: '1.0', params: {}, holdout: { split: 'test' }, train_rows: 6, held_out_rows: 2, labels: {}, dataset_version: 1, step: '', progress: null, history: [], declared_metrics: {}, logs: [],
+        error: null, model: 'ada/reviews-sentiment', version: null, evaluation: null, declared: {}, trainer_online: true, started_by: 'ada', created_at: T, started_at: T, updated_at: T, ...seed,
+      }
+      api.trainings.unshift(job)
+      return job
+    },
     addPreannotator: (seed) => {
       const p: WirePreannotator = {
         owner: seed.owner ?? 'ada', name: seed.name, version: seed.version ?? '1.0', description: seed.description ?? '', task_types: seed.taskTypes ?? ['classification'], modalities: [], languages: [],
@@ -238,7 +276,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
     const [path, query = ''] = url.split('?')
     const params = new URLSearchParams(query)
     const body = () => JSON.parse(String(init.body)) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
-    if (!['/api/datasets', '/api/tasks', '/api/preannotations', '/api/proposals', '/api/preannotators'].some((p) => path.startsWith(p))) return undefined
+    if (!['/api/datasets', '/api/tasks', '/api/preannotations', '/api/proposals', '/api/preannotators', '/api/trainers', '/api/trainings'].some((p) => path.startsWith(p))) return undefined
     if (!user) return fail(401, 'Not authenticated')
 
     const outlined = path.match(/^\/api\/tasks\/([^/]+)\/(interactive|rows\/[^/]+\/\d+\/suggest)$/)
@@ -248,6 +286,32 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       api.outliner.calls.push(body())
       if (api.outliner.error) return fail(api.outliner.error.status, api.outliner.error.detail)
       return new Reply(200, { points: api.outliner.polygon, label_id: body().label_id ?? null, preannotator: 'ada/sam' })
+    }
+
+    if (path === '/api/trainers' && method === 'GET') {
+      const type = params.get('task_type')
+      return new Reply(200, api.trainers.filter((p) => !type || p.task_types.includes(type)))
+    }
+    const training = path.match(/^\/api\/tasks\/([^/]+)\/trainings(\/plan)?$/)
+    if (training) {
+      const [, taskId, plan] = training
+      if (plan && method === 'POST') { api.planCalls.push(init.body ? body() : {}); return new Reply(200, api.plan) }
+      if (method === 'GET') return new Reply(200, api.trainings.filter((j) => j.task_id === taskId))
+      if (method === 'POST') {
+        const given = body()
+        const trainer = api.trainers.find((p) => `${p.owner}/${p.name}` === given.trainer)
+        if (!trainer) return fail(404, 'This trainer does not exist')
+        if (api.trainings.some((j) => j.task_id === taskId && (j.status === 'queued' || j.status === 'running'))) return fail(409, 'A training of this task is already going on')
+        const job = api.addTraining(taskId, { trainer: given.trainer, trainer_version: trainer.version, status: 'queued', params: given.params ?? {}, holdout: given.holdout ?? {}, model: given.model ? `ada/${given.model}` : 'ada/reviews-sentiment', started_at: null })
+        return new Reply(201, job)
+      }
+    }
+    const stopping = path.match(/^\/api\/trainings\/([^/]+)\/stop$/)
+    if (stopping && method === 'POST') {
+      const job = api.trainings.find((j) => j.id === stopping[1])
+      if (!job) return fail(404, 'This training does not exist')
+      job.status = 'stopped'
+      return new Reply(200, job)
     }
 
     if (path === '/api/preannotators' && method === 'GET') {

@@ -922,6 +922,66 @@
         "mostSure": "Most sure first",
         "left_one": "{{count}} left to decide",
         "left_other": "{{count}} left to decide"
+      },
+      "train": {
+        "button": "Train a model",
+        "title": "Train a model",
+        "hint": "A trainer takes the answers given so far and learns from them. Some rows are held out: the platform scores the model on them itself, from what the trainer predicts.",
+        "none": "No training yet.",
+        "launch": "Start training",
+        "pick": {
+          "title": "Who trains",
+          "none": "No trainer for {{type}} is registered yet.",
+          "noneUsable": "No trainer that trains this task is there right now.",
+          "docs": "How to write and start one",
+          "gpu": "{{n}} GPU, {{gpuMemory}} GB each · {{memory}} GB memory",
+          "cpu": "CPU · {{memory}} GB memory",
+          "jobs": "{{n}} job(s) at once",
+          "maxRows": "up to {{n}} rows"
+        },
+        "data": {
+          "title": "The data",
+          "heldOut": "Rows held out to score",
+          "default": "The test split, or a fifth",
+          "split": "A split of the dataset",
+          "fraction": "A fraction, with a seed",
+          "splitName": "Split",
+          "percent": "Percent",
+          "seed": "Seed",
+          "counting": "Counting…",
+          "counts": "{{train}} rows to train on, {{held}} held out to score.",
+          "tooFew": "Too few examples to train on: {{labels}}.",
+          "heldHint": "The answers of the held-out rows are never given to the trainer."
+        },
+        "model": {
+          "label": "Model name (optional)",
+          "placeholder": "the dataset and the task",
+          "hint": "The result is a new version of this model, in your space: the first training makes it, a later one adds a version."
+        },
+        "status": {
+          "queued": "waiting",
+          "running": "training",
+          "stopped": "stopped",
+          "done": "done",
+          "failed": "failed"
+        },
+        "job": {
+          "stop": "Stop",
+          "rows": "{{train}} rows to train on, {{held}} held out · version {{version}} of the dataset",
+          "waiting": "Waiting for the trainer to take it",
+          "noStep": "Training…",
+          "left": "{{time}} left",
+          "gone": "{{name}} is not answering any more: the job waits for it, and fails if it does not come back.",
+          "declared": "What the trainer reports",
+          "byTrainer": "declared by the trainer",
+          "declaredHint": "The platform measured none of it: only the score on the held-out rows is computed here.",
+          "curve": "{{name}}, as reported",
+          "log": "Last lines of its log ({{n}})",
+          "version": "{{model}} · version {{n}}",
+          "evaluation": "Evaluation of the version",
+          "notScored": "Not scored: the platform does not score this kind of task yet",
+          "scoredBy": "computed by the platform on the held-out rows"
+        }
       }
     },
     "loading": "Loading…",
@@ -1083,7 +1143,8 @@
           "declared": "What the person who sent the predictions says: the platform cannot check it.",
           "measured": "Measured by the platform when it ran the model."
         }
-      }
+      },
+      "fromTraining": "trained"
     },
     "versions": {
       "current": "current",
@@ -1197,6 +1258,22 @@
       "giveUp": "Give up",
       "partFailed": "Part {{number}} of {{path}} did not reach the storage. Try again: what arrived is kept.",
       "wrongFile": "{{path}} is not the file that was announced."
+    },
+    "provenance": {
+      "title": "Where it comes from",
+      "dataset": "Dataset",
+      "rows": "Rows",
+      "rowsOf": "{{train}} to train on, {{held}} held out",
+      "heldSplit": "held out: the {{split}} split",
+      "heldFraction": "held out: {{pct}} % (seed {{seed}})",
+      "trainer": "Trainer",
+      "params": "Hyperparameters",
+      "job": "Training",
+      "run": "Its run",
+      "declared": "declared",
+      "declaredHint": "The platform could not see it: it is what the trainer says.",
+      "time": "trained for {{time}}",
+      "energy": "{{kwh}} kWh"
     }
   },
   "collections": {

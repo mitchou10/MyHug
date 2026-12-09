@@ -922,6 +922,66 @@
         "mostSure": "Les plus sûres d'abord",
         "left_one": "{{count}} à décider",
         "left_other": "{{count}} à décider"
+      },
+      "train": {
+        "button": "Entraîner un modèle",
+        "title": "Entraîner un modèle",
+        "hint": "Un entraîneur prend les réponses données jusqu'ici et apprend d'elles. Des lignes sont tenues de côté: la plateforme note elle-même le modèle dessus, à partir de ce que l'entraîneur prédit.",
+        "none": "Aucun entraînement pour l'instant.",
+        "launch": "Lancer l'entraînement",
+        "pick": {
+          "title": "Qui entraîne",
+          "none": "Aucun entraîneur de {{type}} n'est encore inscrit.",
+          "noneUsable": "Aucun entraîneur de cette tâche n'est là pour l'instant.",
+          "docs": "Comment en écrire et en démarrer un",
+          "gpu": "{{n}} GPU, {{gpuMemory}} Go chacun · {{memory}} Go de mémoire",
+          "cpu": "CPU · {{memory}} Go de mémoire",
+          "jobs": "{{n}} travail(aux) à la fois",
+          "maxRows": "jusqu'à {{n}} lignes"
+        },
+        "data": {
+          "title": "Les données",
+          "heldOut": "Lignes tenues de côté pour noter",
+          "default": "Le split de test, ou un cinquième",
+          "split": "Un split du jeu de données",
+          "fraction": "Une fraction, avec une graine",
+          "splitName": "Split",
+          "percent": "Pourcentage",
+          "seed": "Graine",
+          "counting": "Comptage…",
+          "counts": "{{train}} lignes pour entraîner, {{held}} tenues de côté pour noter.",
+          "tooFew": "Trop peu d'exemples pour entraîner: {{labels}}.",
+          "heldHint": "Les réponses des lignes tenues de côté ne sont jamais données à l'entraîneur."
+        },
+        "model": {
+          "label": "Nom du modèle (facultatif)",
+          "placeholder": "le jeu de données et la tâche",
+          "hint": "Le résultat est une nouvelle version de ce modèle, dans votre espace: le premier entraînement le crée, les suivants ajoutent une version."
+        },
+        "status": {
+          "queued": "en attente",
+          "running": "en entraînement",
+          "stopped": "arrêté",
+          "done": "terminé",
+          "failed": "échoué"
+        },
+        "job": {
+          "stop": "Arrêter",
+          "rows": "{{train}} lignes pour entraîner, {{held}} tenues de côté · version {{version}} du jeu de données",
+          "waiting": "En attente que l'entraîneur le prenne",
+          "noStep": "Entraînement…",
+          "left": "{{time}} restantes",
+          "gone": "{{name}} ne répond plus: le travail l'attend, et échoue s'il ne revient pas.",
+          "declared": "Ce que l'entraîneur rapporte",
+          "byTrainer": "déclaré par l'entraîneur",
+          "declaredHint": "La plateforme n'en a rien mesuré: seul le score sur les lignes tenues de côté est calculé ici.",
+          "curve": "{{name}}, tel que rapporté",
+          "log": "Dernières lignes de son journal ({{n}})",
+          "version": "{{model}} · version {{n}}",
+          "evaluation": "Évaluation de la version",
+          "notScored": "Non noté: la plateforme ne note pas encore ce type de tâche",
+          "scoredBy": "calculée par la plateforme sur les lignes tenues de côté"
+        }
       }
     },
     "loading": "Chargement…",
@@ -1083,7 +1143,8 @@
           "declared": "Ce que dit la personne qui a envoyé les prédictions : la plateforme ne peut pas le vérifier.",
           "measured": "Mesuré par la plateforme quand elle a exécuté le modèle."
         }
-      }
+      },
+      "fromTraining": "entraîné"
     },
     "versions": {
       "current": "actuelle",
@@ -1197,6 +1258,22 @@
       "giveUp": "Abandonner",
       "partFailed": "Le morceau {{number}} de {{path}} n'est pas arrivé. Réessayez : ce qui est arrivé est gardé.",
       "wrongFile": "{{path}} n'est pas le fichier annoncé."
+    },
+    "provenance": {
+      "title": "D'où il vient",
+      "dataset": "Jeu de données",
+      "rows": "Lignes",
+      "rowsOf": "{{train}} pour entraîner, {{held}} tenues de côté",
+      "heldSplit": "tenues de côté: le split {{split}}",
+      "heldFraction": "tenues de côté: {{pct}} % (graine {{seed}})",
+      "trainer": "Entraîneur",
+      "params": "Hyperparamètres",
+      "job": "Entraînement",
+      "run": "Son exécution",
+      "declared": "déclaré",
+      "declaredHint": "La plateforme n'a pas pu le voir: c'est ce que dit l'entraîneur.",
+      "time": "entraîné pendant {{time}}",
+      "energy": "{{kwh}} kWh"
     }
   },
   "collections": {
