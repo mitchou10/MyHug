@@ -11,6 +11,7 @@ from app.schemas.dataset import Modality, Slug, Tag, UploadFileIn, Visibility, _
 from app.schemas.evaluation import HeadlineOut
 from app.schemas.model_contract import Hyperparameters, ModelContract, TrainedOnIn, TrainedOnOut
 from app.services.code_reference import tree_url
+from app.services.model_calls import CallView
 from app.services.model_serving import EndpointView
 from app.services.model_versions import VersionView
 from app.services.models import ModelView
@@ -479,12 +480,83 @@ class EndpointOut(BaseModel):
 
 
 class PredictIn(BaseModel):
-    input: Any = Field(description="What the model takes: a text, a list, an object... (at most 1 MiB)")
+    input: Any = Field(
+        description="What the model takes: a text, a list, an object... (at most 1 MiB). With a contract: an object "
+        "with one value for each field of its input (a single field also takes the value alone)"
+    )
+    params: dict[str, Any] = Field(
+        default_factory=dict, description="What the version lets be set (its `params`); the defaults fill the rest"
+    )
+    version: int | Annotated[str, StringConstraints(min_length=1, max_length=50)] | None = Field(
+        None, description="A number, an alias (`production`) or `latest`. Only for a model that a program serves"
+    )
 
 
 class PredictOut(BaseModel):
     output: Any
     took_ms: int
+    # The version that gave the answer and the call, when a program that serves the model answered.
+    version: int | None = None
+    call: uuid.UUID | None = None
+
+
+class CallOut(BaseModel):
+    """A call to a model: `queued` (no program took it yet), `running` (one has it), `done` or `failed`."""
+
+    id: uuid.UUID
+    status: str
+    # The version that was asked for, worked out when the call was made.
+    version: int
+    output: Any = None
+    error: str | None = None
+    # What the platform measured: from the call to the answer, and from the last time a program took it to the answer.
+    took_ms: int | None = None
+    ran_ms: int | None = None
+    created_at: datetime
+    finished_at: datetime | None = None
+
+    @classmethod
+    def of(cls, view: CallView) -> "CallOut":
+        c = view.call
+        return cls(
+            id=c.id,
+            status=c.status,
+            version=c.version_number,
+            output=c.output,
+            error=c.error,
+            took_ms=c.took_ms,
+            ran_ms=c.ran_ms,
+            created_at=c.created_at,
+            finished_at=c.finished_at,
+        )
+
+
+class ClaimedCallOut(BaseModel):
+    """A call a runtime holds: the input to answer, under a lease its heartbeats renew."""
+
+    id: uuid.UUID
+    version: int
+    input: Any
+    params: dict[str, Any]
+    lease_expires_at: datetime
+
+
+class ClaimOut(BaseModel):
+    calls: list[ClaimedCallOut]
+
+
+class AnswerIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    output: Any = Field(description="What the version gives: it must follow the output of its contract")
+
+
+class FailIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    error: str = Field(
+        min_length=1, max_length=500, description="Why the call could not be answered: the caller reads it"
+    )
 
 
 ModelOut.model_rebuild()  # `serving` is defined after it

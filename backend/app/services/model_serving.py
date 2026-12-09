@@ -6,8 +6,16 @@ from app.models import ModelEndpoint
 from app.models.model_endpoint import CUSTOM, MLFLOW
 from app.repositories.models import ModelRepository
 from app.services.actor import Actor
-from app.services.errors import BadEndpointAnswer, EndpointUnavailable, InvalidEndpoint, NoEndpoint, TooManyRequests
+from app.services.errors import (
+    BadEndpointAnswer,
+    EndpointUnavailable,
+    InvalidEndpoint,
+    ModelOffline,
+    NoEndpoint,
+    TooManyRequests,
+)
 from app.services.model_access import ModelAccess
+from app.services.model_calls import CallView, ModelCallService
 from app.serving import RateLimiter, ServingClient
 from app.serving.addresses import check_endpoint_url, check_header, check_path
 
@@ -70,6 +78,7 @@ class ModelServingService:
         access: ModelAccess,
         client: ServingClient,
         limiter: RateLimiter,
+        calls: ModelCallService,
         *,
         origins: list[str],
         rate_per_minute: int,
@@ -78,6 +87,7 @@ class ModelServingService:
         self._access = access
         self._client = client
         self._limiter = limiter
+        self._calls = calls
         self._origins = origins
         self._rate = rate_per_minute
 
@@ -146,13 +156,33 @@ class ModelServingService:
             raise NoEndpoint
         await self._models.commit()
 
-    async def predict(self, actor: Actor, owner: str, name: str, value: Any) -> Predicted:
-        """Sends an input to the server of the model and returns its output. Raises NoEndpoint (nothing to try),
+    async def predict(
+        self,
+        actor: Actor,
+        owner: str,
+        name: str,
+        value: Any,
+        *,
+        params: dict[str, Any] | None = None,
+        version: int | str | None = None,
+        wait: float | None = None,
+    ) -> Predicted | CallView:
+        """Sends an input to a program that serves the model, or to its endpoint, and returns the output.
+
+        A runtime that is there and serves the version is preferred: the call waits in a queue for it (`CallView`: done,
+        or not yet, and the caller comes back for it). Without one, the endpoint is used. Raises ModelOffline (programs
+        registered for the model, none of them there, and no endpoint), NoEndpoint (nothing to try at all),
         TooManyRequests, and what the server does: EndpointUnavailable, EndpointTimeout, InputRejected,
         BadEndpointAnswer."""
         model, _ = await self._access.get_readable(actor, owner, name)
+        if await self._calls.online(model.id):
+            if not await self._limiter.allow(f"predict:{actor.user_id}", self._rate):
+                raise TooManyRequests
+            return await self._calls.ask(actor, model, value, params or {}, version, wait)
         endpoint = await self._models.get_endpoint(model.id)
         if endpoint is None:
+            if await self._calls.has_runtimes(model.id):
+                raise ModelOffline
             raise NoEndpoint
         if not await self._limiter.allow(f"predict:{actor.user_id}", self._rate):
             raise TooManyRequests

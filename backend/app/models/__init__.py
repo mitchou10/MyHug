@@ -32,6 +32,7 @@ from app.models.feedback_status import FeedbackStatus
 from app.models.feedback_type import FeedbackType
 from app.models.model import Model
 from app.models.model_alias import ModelAlias, ModelAliasMove
+from app.models.model_call import ModelCall
 from app.models.model_endpoint import ModelEndpoint
 from app.models.model_evaluation import ModelEvaluation
 from app.models.model_member import ModelLike, ModelMember
@@ -92,6 +93,7 @@ __all__ = [
     "ModelUploadFile",
     "ModelVersion",
     "ModelAlias",
+    "ModelCall",
     "ModelRuntime",
     "ModelAliasMove",
     "ModelVersionDataset",

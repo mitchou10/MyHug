@@ -16,6 +16,7 @@ from app.routers.deps import (
     DatasetProcessingDep,
     EvaluationExpiryDep,
     EvaluationProcessingDep,
+    ModelCallServiceDep,
     ModelCodeDep,
     ModelProcessingDep,
     ModelUploadExpiryDep,
@@ -337,6 +338,7 @@ async def expire_uploads(
     evaluations: EvaluationExpiryDep,
     queue: PreannotationQueueDep,
     trainings: TrainingServiceDep,
+    calls: ModelCallServiceDep,
 ) -> ExpiredOut:
     return ExpiredOut(
         expired=await datasets.expire_stale()
@@ -344,6 +346,7 @@ async def expire_uploads(
         + await evaluations.expire_stale()
         + await queue.sweep()
         + await trainings.sweep()
+        + await calls.sweep()
     )
 
 

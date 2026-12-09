@@ -4050,7 +4050,7 @@
           "model serving"
         ],
         "summary": "Try a model: the input goes to the server that serves it, the output comes back",
-        "description": "Everybody who can read the model may try it. The address of the server is never given. 409: the model is not served. 503: its server does not answer. 504: it took too long. 413: more than 1 MiB. 429: too many tries.",
+        "description": "Everybody who can read the model may try it. The address of the server is never given. A program that serves the model and is there takes the call from a queue (`version` says which version: a number, an alias, `latest`); it waits for the answer up to `wait` seconds, and past it answers **202** with the call, which is read at `GET …/calls/{id}`; `wait=0` always gives the call. Without such a program, the endpoint is used. 409: the model is not there, or not served. 422: the input does not follow the contract. 502: the call failed. 503: its server does not answer. 504: it took too long. 413: more than 1 MiB. 429: too many tries.",
         "operationId": "predict_api_models__owner___name__predict_post",
         "parameters": [
           {
@@ -4070,6 +4070,26 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 30.0,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seconds to wait for the answer",
+              "title": "Wait"
+            },
+            "description": "Seconds to wait for the answer"
           }
         ],
         "responses": {
@@ -4079,6 +4099,78 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PredictOut"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Not answered yet: the call to read later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__schemas__model__CallOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/models/{owner}/{name}/calls/{call_id}": {
+      "get": {
+        "tags": [
+          "model serving"
+        ],
+        "summary": "A call to a model: waiting, running, done or failed",
+        "description": "For the person who made it and the people who can edit the model. The result is kept a short time: after it, the call is still there, with how long it took, but without its output.",
+        "operationId": "get_call_api_models__owner___name__calls__call_id__get",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__schemas__model__CallOut"
                 }
               }
             }
@@ -4714,7 +4806,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AnswerIn"
+                "$ref": "#/components/schemas/app__schemas__annotation__AnswerIn"
               }
             }
           }
@@ -6458,7 +6550,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CallOut"
+                  "$ref": "#/components/schemas/app__schemas__interactive__CallOut"
                 }
               }
             }
@@ -8187,6 +8279,220 @@
         }
       }
     },
+    "/api/models/{owner}/{name}/runtimes/{runtime}/calls/claim": {
+      "post": {
+        "tags": [
+          "model runtimes"
+        ],
+        "summary": "Take the next calls: the oldest that wait for a version I serve",
+        "description": "Only for the one that registered it; asking is a sign of life. Held open a few seconds when the queue is empty (then `calls` is empty: ask again). It gives at most what the runtime said it takes at once, each under a **lease** that its heartbeats renew: if it stops answering the call goes back to the queue, a few times, then it fails with a reason the caller reads. A runtime only takes the versions it said it serves.",
+        "operationId": "claim_calls_api_models__owner___name__runtimes__runtime__calls_claim_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "runtime",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Runtime"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__schemas__model__ClaimOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/models/{owner}/{name}/runtimes/{runtime}/calls/{call_id}/result": {
+      "post": {
+        "tags": [
+          "model runtimes"
+        ],
+        "summary": "Answer a call I hold",
+        "description": "The answer is checked against the output of the contract of the version: one that does not follow it fails the call (the caller reads why, and never gets it) and is refused with 422. 404: it is not a call this runtime holds (already answered, or taken back after its lease ended).",
+        "operationId": "answer_call_api_models__owner___name__runtimes__runtime__calls__call_id__result_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "runtime",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Runtime"
+            }
+          },
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__model__AnswerIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/models/{owner}/{name}/runtimes/{runtime}/calls/{call_id}/fail": {
+      "post": {
+        "tags": [
+          "model runtimes"
+        ],
+        "summary": "Say why a call I hold cannot be answered",
+        "operationId": "fail_call_api_models__owner___name__runtimes__runtime__calls__call_id__fail_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "runtime",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Runtime"
+            }
+          },
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/models/{owner}/{name}/evaluations": {
       "get": {
         "tags": [
@@ -9307,230 +9613,6 @@
         "title": "AliasSet",
         "description": "Where an alias points: a version, by its number or by another alias."
       },
-      "AnswerIn": {
-        "properties": {
-          "label_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Label Id"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Value",
-            "description": "The number of a regression"
-          },
-          "spans": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/SpanIn"
-                },
-                "type": "array",
-                "maxItems": 500
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Spans"
-          },
-          "pairs": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/PairIn"
-                },
-                "type": "array",
-                "maxItems": 50
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pairs"
-          },
-          "cells": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/CellIn"
-                },
-                "type": "array",
-                "maxItems": 1000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cells",
-            "description": "A review of cells: the cells flagged"
-          },
-          "labels": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "type": "array",
-                "maxItems": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Labels",
-            "description": "A classification of images that allows several labels"
-          },
-          "captions": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string",
-                  "maxLength": 2000
-                },
-                "type": "array",
-                "maxItems": 10
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Captions",
-            "description": "The descriptions of an image"
-          },
-          "objects": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/ObjectIn"
-                },
-                "type": "array",
-                "maxItems": 500
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Objects",
-            "description": "The shapes drawn on an image: detection, segmentation or lines"
-          },
-          "keypoints": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/KeypointIn"
-                },
-                "type": "array",
-                "maxItems": 10000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Keypoints",
-            "description": "The points of the instances of an image"
-          },
-          "regions": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/RegionIn"
-                },
-                "type": "array",
-                "maxItems": 20000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Regions",
-            "description": "Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before."
-          },
-          "tracks": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/TrackIn"
-                },
-                "type": "array",
-                "maxItems": 500
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tracks",
-            "description": "Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "draft",
-              "submitted"
-            ],
-            "title": "Status",
-            "default": "submitted"
-          },
-          "proposal_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Proposal Id",
-            "description": "This answer is about that proposal of a model. Send it with the answer you submit: the server compares the two, says whether you kept or corrected it, and records your decision (once)."
-          },
-          "decision_ms": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 3600000.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Decision Ms",
-            "description": "How long you took on the row"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "AnswerIn",
-        "description": "What a person says about a row. Which fields are used depends on the task: `label_id` for a classification,\n`spans` for an extraction, `pairs` for questions and answers. The server copies the passages from the text of the\nrow and checks their offsets."
-      },
       "AnswerOut": {
         "properties": {
           "split": {
@@ -10127,83 +10209,6 @@
           "name"
         ],
         "title": "CallLabelOut"
-      },
-      "CallOut": {
-        "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "expires_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expires At",
-            "description": "Answer before: after it the person has stopped waiting"
-          },
-          "task": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CallTaskOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "labels": {
-            "items": {
-              "$ref": "#/components/schemas/CallLabelOut"
-            },
-            "type": "array",
-            "title": "Labels"
-          },
-          "image": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ClaimImageOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "prompt": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SuggestIn"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "expires_at",
-          "task",
-          "labels",
-          "image",
-          "prompt"
-        ],
-        "title": "CallOut",
-        "description": "A call for a preannotator: one image and what the person points at. Without a call, `id` is null."
       },
       "CallTaskOut": {
         "properties": {
@@ -10809,6 +10814,42 @@
           "config"
         ],
         "title": "ClaimTaskOut"
+      },
+      "ClaimedCallOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "lease_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Lease Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "input",
+          "params",
+          "lease_expires_at"
+        ],
+        "title": "ClaimedCallOut",
+        "description": "A call a runtime holds: the input to answer, under a lease its heartbeats renew."
       },
       "ClickIn": {
         "properties": {
@@ -13104,6 +13145,23 @@
         ],
         "title": "EvaluationStartIn",
         "description": "An evaluation to start: which model version, on which part of which dataset, and the predictions that will be\nsent to compare with it. The platform computes the metrics; a person never sends one."
+      },
+      "FailIn": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Error",
+            "description": "Why the call could not be answered: the caller reads it"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "FailIn"
       },
       "FailedItemOut": {
         "properties": {
@@ -17527,6 +17585,29 @@
           "took_ms": {
             "type": "integer",
             "title": "Took Ms"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "call": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call"
           }
         },
         "type": "object",
@@ -21472,6 +21553,230 @@
         "title": "WarningOut",
         "description": "A value that does not follow the formats of its label: kept as written, and told."
       },
+      "app__schemas__annotation__AnswerIn": {
+        "properties": {
+          "label_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "The number of a regression"
+          },
+          "spans": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SpanIn"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spans"
+          },
+          "pairs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PairIn"
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pairs"
+          },
+          "cells": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CellIn"
+                },
+                "type": "array",
+                "maxItems": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cells",
+            "description": "A review of cells: the cells flagged"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labels",
+            "description": "A classification of images that allows several labels"
+          },
+          "captions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captions",
+            "description": "The descriptions of an image"
+          },
+          "objects": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ObjectIn"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objects",
+            "description": "The shapes drawn on an image: detection, segmentation or lines"
+          },
+          "keypoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/KeypointIn"
+                },
+                "type": "array",
+                "maxItems": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keypoints",
+            "description": "The points of the instances of an image"
+          },
+          "regions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RegionIn"
+                },
+                "type": "array",
+                "maxItems": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regions",
+            "description": "Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before."
+          },
+          "tracks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TrackIn"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracks",
+            "description": "Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "submitted"
+            ],
+            "title": "Status",
+            "default": "submitted"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id",
+            "description": "This answer is about that proposal of a model. Send it with the answer you submit: the server compares the two, says whether you kept or corrected it, and records your decision (once)."
+          },
+          "decision_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3600000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Ms",
+            "description": "How long you took on the row"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AnswerIn",
+        "description": "What a person says about a row. Which fields are used depends on the task: `label_id` for a classification,\n`spans` for an extraction, `pairs` for questions and answers. The server copies the passages from the text of the\nrow and checks their offsets."
+      },
       "app__schemas__annotation__RowsOut": {
         "properties": {
           "split": {
@@ -21599,6 +21904,192 @@
           "numbers"
         ],
         "title": "PartsRequest"
+      },
+      "app__schemas__interactive__CallOut": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "Answer before: after it the person has stopped waiting"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallTaskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/CallLabelOut"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClaimImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuggestIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "expires_at",
+          "task",
+          "labels",
+          "image",
+          "prompt"
+        ],
+        "title": "CallOut",
+        "description": "A call for a preannotator: one image and what the person points at. Without a call, `id` is null."
+      },
+      "app__schemas__model__AnswerIn": {
+        "properties": {
+          "output": {
+            "title": "Output",
+            "description": "What the version gives: it must follow the output of its contract"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "output"
+        ],
+        "title": "AnswerIn"
+      },
+      "app__schemas__model__CallOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "output": {
+            "title": "Output"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "took_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Took Ms"
+          },
+          "ran_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ran Ms"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "version",
+          "created_at"
+        ],
+        "title": "CallOut",
+        "description": "A call to a model: `queued` (no program took it yet), `running` (one has it), `done` or `failed`."
+      },
+      "app__schemas__model__ClaimOut": {
+        "properties": {
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimedCallOut"
+            },
+            "type": "array",
+            "title": "Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calls"
+        ],
+        "title": "ClaimOut"
       },
       "app__schemas__preannotation__ClaimOut": {
         "properties": {

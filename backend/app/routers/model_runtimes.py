@@ -1,8 +1,10 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Response, status
 
-from app.routers.deps import ActorDep, ModelRuntimeServiceDep
+from app.routers.deps import ActorDep, ModelCallServiceDep, ModelRuntimeServiceDep
+from app.schemas.model import AnswerIn, ClaimedCallOut, ClaimOut, FailIn
 from app.schemas.model_runtime import RuntimeIn, RuntimeOut
 
 router = APIRouter(prefix="/api/models/{owner}/{name}/runtimes", tags=["model runtimes"])
@@ -65,4 +67,68 @@ async def heartbeat(
 )
 async def leave(owner: str, name: str, runtime: Runtime, actor: ActorDep, service: ModelRuntimeServiceDep) -> Response:
     await service.leave(actor, owner, name, runtime)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---- the calls a runtime takes
+
+
+@router.post(
+    "/{runtime}/calls/claim",
+    summary="Take the next calls: the oldest that wait for a version I serve",
+    description="Only for the one that registered it; asking is a sign of life. Held open a few seconds when the queue "
+    "is empty (then `calls` is empty: ask again). It gives at most what the runtime said it takes at once, each under "
+    "a **lease** that its heartbeats renew: if it stops answering the call goes back to the queue, a few times, then "
+    "it fails with a reason the caller reads. A runtime only takes the versions it said it serves.",
+)
+async def claim_calls(
+    owner: str, name: str, runtime: Runtime, actor: ActorDep, service: ModelCallServiceDep
+) -> ClaimOut:
+    found = await service.claim(actor, owner, name, runtime)
+    return ClaimOut(
+        calls=[
+            ClaimedCallOut(
+                id=c.id, version=c.version, input=c.input, params=c.params, lease_expires_at=c.lease_expires_at
+            )
+            for c in found
+        ]
+    )
+
+
+@router.post(
+    "/{runtime}/calls/{call_id}/result",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Answer a call I hold",
+    description="The answer is checked against the output of the contract of the version: one that does not follow it "
+    "fails the call (the caller reads why, and never gets it) and is refused with 422. 404: it is not a call this "
+    "runtime holds (already answered, or taken back after its lease ended).",
+)
+async def answer_call(
+    owner: str,
+    name: str,
+    runtime: Runtime,
+    call_id: uuid.UUID,
+    data: AnswerIn,
+    actor: ActorDep,
+    service: ModelCallServiceDep,
+) -> Response:
+    await service.result(actor, owner, name, runtime, call_id, data.output)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{runtime}/calls/{call_id}/fail",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Say why a call I hold cannot be answered",
+)
+async def fail_call(
+    owner: str,
+    name: str,
+    runtime: Runtime,
+    call_id: uuid.UUID,
+    data: FailIn,
+    actor: ActorDep,
+    service: ModelCallServiceDep,
+) -> Response:
+    await service.fail(actor, owner, name, runtime, call_id, data.error)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

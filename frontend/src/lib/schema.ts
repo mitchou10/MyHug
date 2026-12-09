@@ -948,9 +948,29 @@ export interface paths {
         put?: never;
         /**
          * Try a model: the input goes to the server that serves it, the output comes back
-         * @description Everybody who can read the model may try it. The address of the server is never given. 409: the model is not served. 503: its server does not answer. 504: it took too long. 413: more than 1 MiB. 429: too many tries.
+         * @description Everybody who can read the model may try it. The address of the server is never given. A program that serves the model and is there takes the call from a queue (`version` says which version: a number, an alias, `latest`); it waits for the answer up to `wait` seconds, and past it answers **202** with the call, which is read at `GET …/calls/{id}`; `wait=0` always gives the call. Without such a program, the endpoint is used. 409: the model is not there, or not served. 422: the input does not follow the contract. 502: the call failed. 503: its server does not answer. 504: it took too long. 413: more than 1 MiB. 429: too many tries.
          */
         post: operations["predict_api_models__owner___name__predict_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{owner}/{name}/calls/{call_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A call to a model: waiting, running, done or failed
+         * @description For the person who made it and the people who can edit the model. The result is kept a short time: after it, the call is still there, with how long it took, but without its output.
+         */
+        get: operations["get_call_api_models__owner___name__calls__call_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1965,6 +1985,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/{owner}/{name}/runtimes/{runtime}/calls/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the next calls: the oldest that wait for a version I serve
+         * @description Only for the one that registered it; asking is a sign of life. Held open a few seconds when the queue is empty (then `calls` is empty: ask again). It gives at most what the runtime said it takes at once, each under a **lease** that its heartbeats renew: if it stops answering the call goes back to the queue, a few times, then it fails with a reason the caller reads. A runtime only takes the versions it said it serves.
+         */
+        post: operations["claim_calls_api_models__owner___name__runtimes__runtime__calls_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{owner}/{name}/runtimes/{runtime}/calls/{call_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a call I hold
+         * @description The answer is checked against the output of the contract of the version: one that does not follow it fails the call (the caller reads why, and never gets it) and is refused with 422. 404: it is not a call this runtime holds (already answered, or taken back after its lease ended).
+         */
+        post: operations["answer_call_api_models__owner___name__runtimes__runtime__calls__call_id__result_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{owner}/{name}/runtimes/{runtime}/calls/{call_id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say why a call I hold cannot be answered */
+        post: operations["fail_call_api_models__owner___name__runtimes__runtime__calls__call_id__fail_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models/{owner}/{name}/evaluations": {
         parameters: {
             query?: never;
@@ -2257,78 +2334,6 @@ export interface components {
              */
             version: number | string;
         };
-        /**
-         * AnswerIn
-         * @description What a person says about a row. Which fields are used depends on the task: `label_id` for a classification,
-         *     `spans` for an extraction, `pairs` for questions and answers. The server copies the passages from the text of the
-         *     row and checks their offsets.
-         */
-        AnswerIn: {
-            /** Label Id */
-            label_id?: string | null;
-            /** Reason */
-            reason?: string | null;
-            /**
-             * Value
-             * @description The number of a regression
-             */
-            value?: number | null;
-            /** Spans */
-            spans?: components["schemas"]["SpanIn"][] | null;
-            /** Pairs */
-            pairs?: components["schemas"]["PairIn"][] | null;
-            /**
-             * Cells
-             * @description A review of cells: the cells flagged
-             */
-            cells?: components["schemas"]["CellIn"][] | null;
-            /**
-             * Labels
-             * @description A classification of images that allows several labels
-             */
-            labels?: string[] | null;
-            /**
-             * Captions
-             * @description The descriptions of an image
-             */
-            captions?: string[] | null;
-            /**
-             * Objects
-             * @description The shapes drawn on an image: detection, segmentation or lines
-             */
-            objects?: components["schemas"]["ObjectIn"][] | null;
-            /**
-             * Keypoints
-             * @description The points of the instances of an image
-             */
-            keypoints?: components["schemas"]["KeypointIn"][] | null;
-            /**
-             * Regions
-             * @description Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before.
-             */
-            regions?: components["schemas"]["RegionIn"][] | null;
-            /**
-             * Tracks
-             * @description Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server.
-             */
-            tracks?: components["schemas"]["TrackIn"][] | null;
-            /**
-             * Status
-             * @default submitted
-             * @enum {string}
-             */
-            status: "draft" | "submitted";
-            /**
-             * Proposal Id
-             * @description This answer is about that proposal of a model. Send it with the answer you submit: the server compares the two, says whether you kept or corrected it, and records your decision (once).
-             */
-            proposal_id?: string | null;
-            /**
-             * Decision Ms
-             * @description How long you took on the row
-             */
-            decision_ms?: number | null;
-        };
         /** AnswerOut */
         AnswerOut: {
             /** Split */
@@ -2560,24 +2565,6 @@ export interface components {
              * @default
              */
             description: string;
-        };
-        /**
-         * CallOut
-         * @description A call for a preannotator: one image and what the person points at. Without a call, `id` is null.
-         */
-        CallOut: {
-            /** Id */
-            id: string | null;
-            /**
-             * Expires At
-             * @description Answer before: after it the person has stopped waiting
-             */
-            expires_at: string | null;
-            task: components["schemas"]["CallTaskOut"] | null;
-            /** Labels */
-            labels: components["schemas"]["CallLabelOut"][];
-            image: components["schemas"]["ClaimImageOut"] | null;
-            prompt: components["schemas"]["SuggestIn"] | null;
         };
         /** CallTaskOut */
         CallTaskOut: {
@@ -2841,6 +2828,30 @@ export interface components {
             config: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * ClaimedCallOut
+         * @description A call a runtime holds: the input to answer, under a lease its heartbeats renew.
+         */
+        ClaimedCallOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Version */
+            version: number;
+            /** Input */
+            input: unknown;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /**
+             * Lease Expires At
+             * Format: date-time
+             */
+            lease_expires_at: string;
         };
         /** ClickIn */
         ClickIn: {
@@ -3717,6 +3728,14 @@ export interface components {
             note: string;
             /** @description How long it took and on what: what you say, not checked */
             inference?: components["schemas"]["InferenceIn"] | null;
+        };
+        /** FailIn */
+        FailIn: {
+            /**
+             * Error
+             * @description Why the call could not be answered: the caller reads it
+             */
+            error: string;
         };
         /** FailedItemOut */
         FailedItemOut: {
@@ -5336,6 +5355,10 @@ export interface components {
             output: unknown;
             /** Took Ms */
             took_ms: number;
+            /** Version */
+            version?: number | null;
+            /** Call */
+            call?: string | null;
         };
         /** ProfileOut */
         ProfileOut: {
@@ -6886,6 +6909,78 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * AnswerIn
+         * @description What a person says about a row. Which fields are used depends on the task: `label_id` for a classification,
+         *     `spans` for an extraction, `pairs` for questions and answers. The server copies the passages from the text of the
+         *     row and checks their offsets.
+         */
+        app__schemas__annotation__AnswerIn: {
+            /** Label Id */
+            label_id?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Value
+             * @description The number of a regression
+             */
+            value?: number | null;
+            /** Spans */
+            spans?: components["schemas"]["SpanIn"][] | null;
+            /** Pairs */
+            pairs?: components["schemas"]["PairIn"][] | null;
+            /**
+             * Cells
+             * @description A review of cells: the cells flagged
+             */
+            cells?: components["schemas"]["CellIn"][] | null;
+            /**
+             * Labels
+             * @description A classification of images that allows several labels
+             */
+            labels?: string[] | null;
+            /**
+             * Captions
+             * @description The descriptions of an image
+             */
+            captions?: string[] | null;
+            /**
+             * Objects
+             * @description The shapes drawn on an image: detection, segmentation or lines
+             */
+            objects?: components["schemas"]["ObjectIn"][] | null;
+            /**
+             * Keypoints
+             * @description The points of the instances of an image
+             */
+            keypoints?: components["schemas"]["KeypointIn"][] | null;
+            /**
+             * Regions
+             * @description Segments and transcription: the stretches of a sound, a video or a series, in seconds or in points. They replace the ones given before.
+             */
+            regions?: components["schemas"]["RegionIn"][] | null;
+            /**
+             * Tracks
+             * @description Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server.
+             */
+            tracks?: components["schemas"]["TrackIn"][] | null;
+            /**
+             * Status
+             * @default submitted
+             * @enum {string}
+             */
+            status: "draft" | "submitted";
+            /**
+             * Proposal Id
+             * @description This answer is about that proposal of a model. Send it with the answer you submit: the server compares the two, says whether you kept or corrected it, and records your decision (once).
+             */
+            proposal_id?: string | null;
+            /**
+             * Decision Ms
+             * @description How long you took on the row
+             */
+            decision_ms?: number | null;
+        };
         /** RowsOut */
         app__schemas__annotation__RowsOut: {
             /** Split */
@@ -6934,6 +7029,67 @@ export interface components {
              * @description The numbers of the parts, from 1
              */
             numbers: number[];
+        };
+        /**
+         * CallOut
+         * @description A call for a preannotator: one image and what the person points at. Without a call, `id` is null.
+         */
+        app__schemas__interactive__CallOut: {
+            /** Id */
+            id: string | null;
+            /**
+             * Expires At
+             * @description Answer before: after it the person has stopped waiting
+             */
+            expires_at: string | null;
+            task: components["schemas"]["CallTaskOut"] | null;
+            /** Labels */
+            labels: components["schemas"]["CallLabelOut"][];
+            image: components["schemas"]["ClaimImageOut"] | null;
+            prompt: components["schemas"]["SuggestIn"] | null;
+        };
+        /** AnswerIn */
+        app__schemas__model__AnswerIn: {
+            /**
+             * Output
+             * @description What the version gives: it must follow the output of its contract
+             */
+            output: unknown;
+        };
+        /**
+         * CallOut
+         * @description A call to a model: `queued` (no program took it yet), `running` (one has it), `done` or `failed`.
+         */
+        app__schemas__model__CallOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Status */
+            status: string;
+            /** Version */
+            version: number;
+            /** Output */
+            output?: unknown;
+            /** Error */
+            error?: string | null;
+            /** Took Ms */
+            took_ms?: number | null;
+            /** Ran Ms */
+            ran_ms?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at?: string | null;
+        };
+        /** ClaimOut */
+        app__schemas__model__ClaimOut: {
+            /** Calls */
+            calls: components["schemas"]["ClaimedCallOut"][];
         };
         /**
          * ClaimOut
@@ -9372,7 +9528,10 @@ export interface operations {
     };
     predict_api_models__owner___name__predict_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Seconds to wait for the answer */
+                wait?: number | null;
+            };
             header?: never;
             path: {
                 owner: string;
@@ -9389,6 +9548,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PredictOut"];
+                };
+            };
+            /** @description Not answered yet: the call to read later */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__schemas__model__CallOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_call_api_models__owner___name__calls__call_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__schemas__model__CallOut"];
                 };
             };
             /** @description Validation Error */
@@ -9723,7 +9924,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AnswerIn"];
+                "application/json": components["schemas"]["app__schemas__annotation__AnswerIn"];
             };
         };
         responses: {
@@ -10764,7 +10965,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CallOut"];
+                    "application/json": components["schemas"]["app__schemas__interactive__CallOut"];
                 };
             };
             /** @description Validation Error */
@@ -11714,6 +11915,111 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RuntimeOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_calls_api_models__owner___name__runtimes__runtime__calls_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                runtime: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__schemas__model__ClaimOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_call_api_models__owner___name__runtimes__runtime__calls__call_id__result_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                runtime: string;
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__schemas__model__AnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fail_call_api_models__owner___name__runtimes__runtime__calls__call_id__fail_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                runtime: string;
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
