@@ -128,13 +128,7 @@ plateforme calcule. L'entraîneur n'envoie jamais de score.
   entraîneur qui n'a pas reçu la réponse peut renvoyer le résultat et obtient le même. Un job échoué garde sa raison et
   son dernier avancement. Il n'y a pas de suppression de job; supprimer plus tard un job ne supprimerait pas sa version.
 
-**Pas encore noté**: la NER et les questions-réponses s'apprennent mais la plateforme ne les note pas encore (leur vérité
-n'est pas une colonne): le job se termine avec sa version et sans évaluation, et l'entraîneur n'envoie pas de prédictions.
-
-**Pas encore là**: le format `parquet` (seul `jsonl` pour l'instant), le consensus (#96: la première réponse de chaque
-ligne est utilisée), la préparation des fichiers hors de la requête de lancement (elle se fait pendant le `POST`, d'où la
-limite `TRAINING_MAX_ROWS`, 100 000 lignes par défaut), et les prédictions envoyées en plusieurs parties
-(`TRAINING_MAX_PREDICTIONS_BYTES` borne la requête).
+Ce qui n'est pas encore fait est réuni dans [les limites](#limites).
 
 ## 4. Écrire un entraîneur (#159)
 
@@ -145,3 +139,52 @@ signal). `job.train` et `job.validation` relisent leur fichier ligne à ligne; `
 `Stopped` quand une personne a arrêté le job; un job qui lève échoue avec la raison. La durée, le matériel et l'énergie
 (CodeCarbon si présent) sont lus et envoyés comme déclarés. `dry_run` essaie `train` sur quelques lignes en mémoire et
 vérifie la forme du résultat. Un lien vers le code (`Artifact.code`) passe par `result/files`.
+
+## Limites
+
+Ce que l'épique #163 ne fait pas (encore). Chaque point dit ce qui se passe à la place.
+
+**Ce qui est noté**
+- **NER et questions-réponses ne sont pas notées.** Elles s'apprennent (les lignes sont remises avec leur réponse), mais
+  leur vérité n'est pas une colonne et le worker ne sait pas la comparer. Le job se termine avec une version et **sans
+  évaluation**; l'entraîneur n'envoie pas de prédictions (le SDK n'en demande pas). Seules la classification, `row_label`
+  et la régression sont notées.
+- **Le consensus (#96) n'est pas utilisé.** Pour chaque ligne, c'est la **première** réponse donnée pour de bon qui sert,
+  à l'entraînement comme de vérité. Une ligne sur laquelle des personnes divergent n'est donc pas arbitrée.
+- **La vérité est figée au lancement, pas après.** Une correction faite ensuite ne change ni ce qui est appris ni le
+  score; il faut relancer un entraînement pour en tenir compte. Le fichier de vérité est supprimé une fois le score
+  calculé: on garde le score, pas la vérité qui l'a produit.
+
+**Les données**
+- **Fichiers faits pendant la requête de lancement.** La lecture des lignes et l'écriture des fichiers se font dans le
+  `POST`, d'où la limite `TRAINING_MAX_ROWS` (100 000 lignes par défaut) et un lancement lent sur un gros jeu. Sortir cette
+  préparation de la requête (par le worker) est à faire.
+- **Seul `jsonl`.** Pas de `parquet` pour les fichiers remis à l'entraîneur ni pour ses prédictions.
+- **Types de tâche acceptés**: classification, `row_label`, régression, NER, questions-réponses. Les autres (images,
+  sons, vidéos, séries, cellules…) sont refusés au lancement.
+- **Les prédictions tiennent en une requête** (`TRAINING_MAX_PREDICTIONS_BYTES`, 20 Mio par défaut; au-delà 413), pas en
+  plusieurs parties comme les fichiers du modèle.
+
+**Le résultat**
+- **Un modèle sans version.** Il est créé quand l'entraîneur annonce ses fichiers; un entraînement qui n'aboutit pas
+  laisse un modèle vide, que la personne peut supprimer.
+- **Pas de suppression de job.** Il n'y a pas de route pour supprimer un job; la version qu'il a faite est de toute façon
+  indépendante de lui.
+- **L'envoi du modèle ne reprend pas.** Si l'envoi des parties échoue, le SDK fait échouer le job; rien n'est repris
+  là où il s'était arrêté, contrairement à l'envoi d'une version par le client des modèles.
+- **Le score est calculé après coup.** Le job est `done` dès que la version existe; l'évaluation passe de `pending` à `done`
+  quand le worker l'a calculée (ou `failed`, avec la raison).
+
+**La confiance et les limites de débit** (#161, pas fait)
+- **Pas de jeton propre à l'entraîneur.** Il agit avec le jeton de la personne qui le fait tourner, avec ses droits.
+- **Ce que dit l'entraîneur n'est pas vérifié**: durée, matériel, énergie, métriques de suivi, version. Ils sont affichés
+  comme **déclarés**, jamais comme mesurés.
+- **Un seul job par tâche à la fois**, `TRAINING_MAX_JOBS_PER_DAY` par jour et par tâche: pas encore de quota par
+  personne ni par entraîneur.
+
+**Le SDK**
+- **Un entraîneur fait ses jobs un par un** dans `serve_trainer`, même si `max_jobs` est plus grand: l'entraînement est
+  du code synchrone qui occupe le fil. Plusieurs jobs en parallèle demandent plusieurs processus.
+- **Pas de reprise après un plantage**: le bail finit, le job retourne dans la file (`TRAINING_MAX_TRIES` essais) et
+  recommence depuis le début.
+- **Les tests du SDK tournent contre une fausse plateforme**, pas un serveur réel.
