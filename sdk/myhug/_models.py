@@ -599,9 +599,8 @@ class CodeOut(BaseModel):
     tree_url: Annotated[str | None, Field(title="Tree Url")] = None
 
 
-class CodeVersionIn(BaseModel):
-    code: CodeIn
-    message: Annotated[str | None, Field(max_length=500, title="Message")] = ""
+class Label(RootModel[str]):
+    root: Annotated[str, Field(max_length=50, title="Label")]
 
 
 class ValueType(StrEnum):
@@ -693,6 +692,136 @@ class ColumnProposalIn(BaseModel):
     )
     unit: Annotated[Unit | None, Field(title="Unit")] = None
     description: Annotated[str | None, Field(max_length=1000, title="Description")] = ""
+
+
+class Type(StrEnum):
+    text = "text"
+    date = "date"
+    number = "number"
+    identifier = "identifier"
+    amount = "amount"
+
+
+class ContractColumn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: Annotated[str, Field(max_length=100, min_length=1, title="Name")]
+    type: Annotated[Type | None, Field(title="Type")] = Type.text
+
+
+class Kind(StrEnum):
+    text = "text"
+    image = "image"
+    audio = "audio"
+    video = "video"
+    table = "table"
+    number = "number"
+    series = "series"
+
+
+class Shape(RootModel[list[int | None]]):
+    root: Annotated[
+        list[int | None],
+        Field(
+            description="The dimensions, `null` for one that varies: `[null, 224, 224, 3]`. Optional",
+            max_length=8,
+            title="Shape",
+        ),
+    ]
+
+
+class Columns(RootModel[list[ContractColumn]]):
+    root: Annotated[
+        list[ContractColumn],
+        Field(
+            description="For a `table` only: its columns, with their kind of value",
+            max_length=200,
+            title="Columns",
+        ),
+    ]
+
+
+class ContractField(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: Annotated[str, Field(pattern="^[A-Za-z_][A-Za-z0-9_.-]{0,49}$", title="Name")]
+    kind: Annotated[Kind, Field(title="Kind")]
+    shape: Annotated[
+        Shape | None,
+        Field(
+            description="The dimensions, `null` for one that varies: `[null, 224, 224, 3]`. Optional",
+            title="Shape",
+        ),
+    ] = None
+    columns: Annotated[
+        Columns | None,
+        Field(
+            description="For a `table` only: its columns, with their kind of value",
+            title="Columns",
+        ),
+    ] = None
+    note: Annotated[
+        str | None,
+        Field(
+            description="A free note: a unit, a range, a language",
+            max_length=300,
+            title="Note",
+        ),
+    ] = ""
+
+
+class Task(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The kind of task it answers, as the tasks name it (`ner`, …)",
+            max_length=40,
+            title="Task",
+        ),
+    ]
+
+
+class Labels1Item(RootModel[str]):
+    root: Annotated[str, Field(max_length=200, min_length=1)]
+
+
+class Labels1(RootModel[list[Labels1Item]]):
+    root: Annotated[
+        list[Labels1Item],
+        Field(
+            description="The classes it can say; not for a regression",
+            max_length=1000,
+            title="Labels",
+        ),
+    ]
+
+
+class ContractOutput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    fields: Annotated[
+        list[ContractField] | None, Field(max_length=20, title="Fields")
+    ] = None
+    task: Annotated[
+        Task | None,
+        Field(
+            description="The kind of task it answers, as the tasks name it (`ner`, …)",
+            title="Task",
+        ),
+    ] = None
+    labels: Annotated[
+        Labels1 | None,
+        Field(
+            description="The classes it can say; not for a regression", title="Labels"
+        ),
+    ] = None
+    value: Annotated[
+        ContractField | None,
+        Field(description="For a regression: the form of its value (a unit in `note`)"),
+    ] = None
 
 
 class CreatedAccessTokenOut(BaseModel):
@@ -866,7 +995,7 @@ class EmittedOut(BaseModel):
     created: Annotated[int, Field(title="Created")]
 
 
-class Kind(StrEnum):
+class Kind1(StrEnum):
     mlflow = "mlflow"
     custom = "custom"
 
@@ -922,7 +1051,7 @@ class AuthValue(RootModel[str]):
 
 
 class EndpointIn(BaseModel):
-    kind: Annotated[Kind, Field(title="Kind")]
+    kind: Annotated[Kind1, Field(title="Kind")]
     url: Annotated[str, Field(max_length=512, title="Url")]
     alias: Annotated[
         Alias | None,
@@ -948,7 +1077,7 @@ class EndpointIn(BaseModel):
 
 
 class EndpointOut(BaseModel):
-    kind: Annotated[Kind, Field(title="Kind")]
+    kind: Annotated[Kind1, Field(title="Kind")]
     url: Annotated[str, Field(title="Url")]
     alias: Annotated[str | None, Field(title="Alias")]
     input_kind: Annotated[InputKind, Field(title="Input Kind")]
@@ -1436,7 +1565,7 @@ class LabelCountOut(BaseModel):
     answers: Annotated[int, Field(title="Answers")]
 
 
-class Kind2(StrEnum):
+class Kind3(StrEnum):
     entity = "entity"
     semantic = "semantic"
 
@@ -1455,7 +1584,7 @@ class LabelIn(BaseModel):
     )
     name: Annotated[str, Field(max_length=100, min_length=1, title="Name")]
     description: Annotated[str | None, Field(max_length=1000, title="Description")] = ""
-    kind: Annotated[Kind2 | None, Field(title="Kind")] = Kind2.entity
+    kind: Annotated[Kind3 | None, Field(title="Kind")] = Kind3.entity
     value_type: Annotated[ValueType | None, Field(title="Value Type")] = ValueType.text
     formats: Annotated[list[Format3] | None, Field(max_length=20, title="Formats")] = (
         None
@@ -1498,7 +1627,7 @@ class LabelPatch(BaseModel):
     )
     name: Annotated[Name2 | None, Field(title="Name")] = None
     description: Annotated[Description3 | None, Field(title="Description")] = None
-    kind: Annotated[Kind2 | None, Field(title="Kind")] = None
+    kind: Annotated[Kind3 | None, Field(title="Kind")] = None
     value_type: Annotated[ValueType | None, Field(title="Value Type")] = None
     formats: Annotated[Formats | None, Field(title="Formats")] = None
     examples: Annotated[Examples | None, Field(title="Examples")] = None
@@ -1573,14 +1702,14 @@ class MergedOut(BaseModel):
     votes: Annotated[int, Field(title="Votes")]
 
 
-class Kind4(StrEnum):
+class Kind5(StrEnum):
     comment = "comment"
     status_change = "status_change"
 
 
 class MessageOut(BaseModel):
     id: Annotated[UUID, Field(title="Id")]
-    kind: Annotated[Kind4, Field(title="Kind")]
+    kind: Annotated[Kind5, Field(title="Kind")]
     body: Annotated[str, Field(title="Body")]
     author_username: Annotated[str, Field(title="Author Username")]
     author_is_staff: Annotated[bool, Field(title="Author Is Staff")]
@@ -1672,7 +1801,7 @@ class ModelFileOut(BaseModel):
     content_type: Annotated[str, Field(title="Content Type")]
 
 
-class Task(StrEnum):
+class Task1(StrEnum):
     classification = "classification"
     ner = "ner"
     qa = "qa"
@@ -1726,7 +1855,7 @@ class ModelIn(BaseModel):
         ),
     ]
     description: Annotated[str | None, Field(max_length=1000, title="Description")] = ""
-    tasks: Annotated[list[Task], Field(max_length=10, min_length=1, title="Tasks")]
+    tasks: Annotated[list[Task1], Field(max_length=10, min_length=1, title="Tasks")]
     inputs: Annotated[list[Input], Field(max_length=6, min_length=1, title="Inputs")]
     library: Annotated[str | None, Field(max_length=50, title="Library")] = ""
     languages: Annotated[
@@ -1806,33 +1935,15 @@ class ModelSummaryOut(BaseModel):
     updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
 
 
-class ModelVersionDetailOut(BaseModel):
-    number: Annotated[int, Field(title="Number")]
-    status: Annotated[str, Field(title="Status")]
-    error: Annotated[str | None, Field(title="Error")]
-    size_bytes: Annotated[int, Field(title="Size Bytes")]
-    message: Annotated[str, Field(title="Message")]
-    servable: Annotated[bool, Field(title="Servable")]
-    code: CodeOut | None
-    provenance: Annotated[dict[str, Any] | None, Field(title="Provenance")] = None
-    created_by: Annotated[str, Field(title="Created By")]
-    created_by_username: Annotated[str, Field(title="Created By Username")]
-    created_at: Annotated[AwareDatetime, Field(title="Created At")]
-    files: Annotated[list[ModelFileOut], Field(title="Files")]
-
-
-class ModelVersionOut(BaseModel):
-    number: Annotated[int, Field(title="Number")]
-    status: Annotated[str, Field(title="Status")]
-    error: Annotated[str | None, Field(title="Error")]
-    size_bytes: Annotated[int, Field(title="Size Bytes")]
-    message: Annotated[str, Field(title="Message")]
-    servable: Annotated[bool, Field(title="Servable")]
-    code: CodeOut | None
-    provenance: Annotated[dict[str, Any] | None, Field(title="Provenance")] = None
-    created_by: Annotated[str, Field(title="Created By")]
-    created_by_username: Annotated[str, Field(title="Created By Username")]
-    created_at: Annotated[AwareDatetime, Field(title="Created At")]
+class Label1(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The author's name for the version (`1.2.0`, `rc1`), free in this model",
+            max_length=50,
+            title="Label",
+        ),
+    ]
 
 
 class UserId(RootModel[str]):
@@ -1929,7 +2040,7 @@ class PageNotificationOut(BaseModel):
     offset: Annotated[int, Field(title="Offset")]
 
 
-class Type(StrEnum):
+class Type1(StrEnum):
     string = "string"
     integer = "integer"
     number = "number"
@@ -1953,7 +2064,7 @@ class ParamIn(BaseModel):
             title="Name",
         ),
     ]
-    type: Annotated[Type, Field(title="Type")]
+    type: Annotated[Type1, Field(title="Type")]
     default: Annotated[str | int | float | bool | None, Field(title="Default")] = None
     min: Annotated[float | None, Field(title="Min")] = None
     max: Annotated[float | None, Field(title="Max")] = None
@@ -2088,7 +2199,7 @@ class PredictOut(BaseModel):
 
 class ProfileOut(BaseModel):
     avatar_version: Annotated[int | None, Field(title="Avatar Version")]
-    backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.45.0"
+    backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.46.0"
 
 
 class ProgressOut(BaseModel):
@@ -2119,7 +2230,7 @@ class Cells1(RootModel[list[CellIn]]):
     root: Annotated[list[CellIn], Field(max_length=1000, title="Cells")]
 
 
-class Labels1(RootModel[list[UUID]]):
+class Labels2(RootModel[list[UUID]]):
     root: Annotated[
         list[UUID],
         Field(
@@ -2556,7 +2667,7 @@ class SeriesOut(BaseModel):
     value_columns: Annotated[list[Any], Field(title="Value Columns")]
 
 
-class Kind5(StrEnum):
+class Kind6(StrEnum):
     mlflow = "mlflow"
     custom = "custom"
 
@@ -2570,7 +2681,7 @@ class Output(StrEnum):
 
 
 class ServingOut(BaseModel):
-    kind: Annotated[Kind5, Field(title="Kind")]
+    kind: Annotated[Kind6, Field(title="Kind")]
     input: Annotated[Input, Field(title="Input")]
     output: Annotated[Output, Field(title="Output")]
 
@@ -2692,7 +2803,7 @@ class SuggestOut(BaseModel):
     ]
 
 
-class Type1(StrEnum):
+class Type2(StrEnum):
     classification = "classification"
     ner = "ner"
     qa = "qa"
@@ -2765,7 +2876,7 @@ class TaskIn(BaseModel):
     )
     name: Annotated[str, Field(max_length=100, min_length=1, title="Name")]
     type: Annotated[
-        Type1,
+        Type2,
         Field(
             description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. Others will come.",
             title="Type",
@@ -2911,7 +3022,7 @@ class TrainedVersionIn(BaseModel):
     version: Annotated[int, Field(ge=1, title="Version")]
 
 
-class Kind6(StrEnum):
+class Kind7(StrEnum):
     cpu = "cpu"
     gpu = "gpu"
 
@@ -2941,7 +3052,7 @@ class TrainerHardwareIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    kind: Annotated[Kind6 | None, Field(title="Kind")] = Kind6.cpu
+    kind: Annotated[Kind7 | None, Field(title="Kind")] = Kind7.cpu
     memory_gb: Annotated[
         MemoryGb1 | None, Field(description="Memory of the machine", title="Memory Gb")
     ] = None
@@ -3775,6 +3886,24 @@ class HeartbeatOut(BaseModel):
     stop: Annotated[list[UUID], Field(title="Stop")]
 
 
+class ModelContract(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    input: Annotated[
+        list[ContractField] | None, Field(max_length=20, title="Input")
+    ] = None
+    output: ContractOutput | None = None
+    params: Annotated[
+        list[ParamIn] | None,
+        Field(
+            description="What a person may set when calling it: a contract",
+            max_length=50,
+            title="Params",
+        ),
+    ] = None
+
+
 class ModelOut(BaseModel):
     id: Annotated[UUID, Field(title="Id")]
     owner: Annotated[str, Field(title="Owner")]
@@ -3809,6 +3938,66 @@ class ModelUploadIn(BaseModel):
     remove: Annotated[list[str] | None, Field(max_length=1000, title="Remove")] = None
     message: Annotated[str | None, Field(max_length=500, title="Message")] = ""
     code: CodeIn | None = None
+    label: Annotated[
+        Label1 | None,
+        Field(
+            description="The author's name for the version (`1.2.0`, `rc1`), free in this model",
+            title="Label",
+        ),
+    ] = None
+    contract: Annotated[
+        ModelContract | None,
+        Field(
+            description="What it takes, gives and lets be set: set now, never changed (a new contract is a version)"
+        ),
+    ] = None
+    hyperparameters: Annotated[
+        dict[
+            Annotated[str, StringConstraints(min_length=1, max_length=100)],
+            str | int | float | bool | None,
+        ]
+        | None,
+        Field(title="Hyperparameters"),
+    ] = None
+
+
+class ModelVersionDetailOut(BaseModel):
+    number: Annotated[int, Field(title="Number")]
+    status: Annotated[str, Field(title="Status")]
+    error: Annotated[str | None, Field(title="Error")]
+    size_bytes: Annotated[int, Field(title="Size Bytes")]
+    message: Annotated[str, Field(title="Message")]
+    servable: Annotated[bool, Field(title="Servable")]
+    code: CodeOut | None
+    provenance: Annotated[dict[str, Any] | None, Field(title="Provenance")] = None
+    label: Annotated[str | None, Field(title="Label")] = None
+    contract: ModelContract | None = None
+    hyperparameters: Annotated[
+        dict[str, Any] | None, Field(title="Hyperparameters")
+    ] = None
+    created_by: Annotated[str, Field(title="Created By")]
+    created_by_username: Annotated[str, Field(title="Created By Username")]
+    created_at: Annotated[AwareDatetime, Field(title="Created At")]
+    files: Annotated[list[ModelFileOut], Field(title="Files")]
+
+
+class ModelVersionOut(BaseModel):
+    number: Annotated[int, Field(title="Number")]
+    status: Annotated[str, Field(title="Status")]
+    error: Annotated[str | None, Field(title="Error")]
+    size_bytes: Annotated[int, Field(title="Size Bytes")]
+    message: Annotated[str, Field(title="Message")]
+    servable: Annotated[bool, Field(title="Servable")]
+    code: CodeOut | None
+    provenance: Annotated[dict[str, Any] | None, Field(title="Provenance")] = None
+    label: Annotated[str | None, Field(title="Label")] = None
+    contract: ModelContract | None = None
+    hyperparameters: Annotated[
+        dict[str, Any] | None, Field(title="Hyperparameters")
+    ] = None
+    created_by: Annotated[str, Field(title="Created By")]
+    created_by_username: Annotated[str, Field(title="Created By Username")]
+    created_at: Annotated[AwareDatetime, Field(title="Created At")]
 
 
 class PairIn(BaseModel):
@@ -3885,7 +4074,7 @@ class ProposalPayload(BaseModel):
     pairs: Annotated[Pairs | None, Field(title="Pairs")] = None
     cells: Annotated[Cells1 | None, Field(title="Cells")] = None
     labels: Annotated[
-        Labels1 | None,
+        Labels2 | None,
         Field(
             description="An image that allows several labels (`image_classification`, `multiple`)",
             title="Labels",
@@ -4114,6 +4303,21 @@ class AnswerOut(BaseModel):
     keypoints: Annotated[list[KeypointOut], Field(title="Keypoints")]
     regions: Annotated[list[RegionOut], Field(title="Regions")]
     tracks: Annotated[list[TrackOut], Field(title="Tracks")]
+
+
+class CodeVersionIn(BaseModel):
+    code: CodeIn
+    message: Annotated[str | None, Field(max_length=500, title="Message")] = ""
+    label: Annotated[Label | None, Field(title="Label")] = None
+    contract: ModelContract | None = None
+    hyperparameters: Annotated[
+        dict[
+            Annotated[str, StringConstraints(min_length=1, max_length=100)],
+            str | int | float | bool | None,
+        ]
+        | None,
+        Field(title="Hyperparameters"),
+    ] = None
 
 
 class ProposalIn(BaseModel):

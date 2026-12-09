@@ -17,7 +17,16 @@ router = APIRouter(prefix="/api/models/{owner}/{name}", tags=["model versions"])
 async def create_code_version(
     owner: str, name: str, data: CodeVersionIn, actor: ActorDep, service: ModelVersionServiceDep
 ) -> ModelVersionOut:
-    version = await service.create_code_version(actor, owner, name, code=data.code.model_dump(), message=data.message)
+    version = await service.create_code_version(
+        actor,
+        owner,
+        name,
+        code=data.code.model_dump(),
+        message=data.message,
+        contract=data.contract.model_dump() if data.contract else None,
+        label=data.label,
+        hyperparameters=data.hyperparameters,
+    )
     view, _ = await service.get(actor, owner, name, version.number)
     return ModelVersionOut.from_view(view)
 

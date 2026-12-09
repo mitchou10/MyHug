@@ -1163,6 +1163,7 @@
       "fromTraining": "trained"
     },
     "versions": {
+      "label": "Label chosen by the author",
       "current": "current",
       "none": "No version yet.",
       "status": {
@@ -1274,6 +1275,16 @@
       "giveUp": "Give up",
       "partFailed": "Part {{number}} of {{path}} did not reach the storage. Try again: what arrived is kept.",
       "wrongFile": "{{path}} is not the file that was announced."
+    },
+    "contract": {
+      "title": "What it takes and gives",
+      "input": "Takes",
+      "output": "Gives",
+      "task": "Task",
+      "labels": "Classes",
+      "value": "Value",
+      "params": "Can be set",
+      "madeWith": "Made with"
     },
     "provenance": {
       "title": "Where it comes from",

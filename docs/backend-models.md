@@ -342,6 +342,33 @@ Les pages `/models` et `/models/:owner/:name` lisent l'API: plus aucune donnée 
 - Les types de l'API sont écrits à la main (`api/wire.ts`) à côté du client: le projet ne génère pas de types depuis OpenAPI.
 
 
+## Le contrat d'une version (issue #197)
+
+Une version dit **ce qu'elle prend, ce qu'elle donne et ce qui se règle**, dans une forme que la plateforme lit, au lieu
+des seules étiquettes `inputs` et `tasks` du modèle. Tout est donné **à la création de la version** (`POST .../uploads`
+ou `POST .../versions` pour une version qui n'est qu'un lien vers le code) et **figé avec elle**: il n'y a pas de route
+pour le changer, un autre contrat est une autre version. Il se lit dans `GET .../versions/{n}`, l'unique endroit.
+
+- **`input`**: des champs nommés, chacun avec un `kind` (`text`, `image`, `audio`, `video`, `table`, `number`,
+  `series`), une `shape` facultative (`[null, 224, 224, 3]`), pour une `table` ses `columns` (nom, type de valeur) et une
+  `note` libre.
+- **`output`**: des champs de la même forme, et pour un modèle qui répond à une tâche, la `task` (une de la liste de la
+  plateforme, pour pouvoir rapprocher une version d'une tâche sans deviner) et ses `labels` (les classes), ou sa `value`
+  pour une régression. La tâche doit être une de celles que le modèle dit faire.
+- **`params`**: ce qu'une personne peut régler en l'appelant (nom, type, défaut, bornes, description): le même petit
+  schéma que les paramètres d'un préannotateur ou d'un entraîneur, vérifié par le même code. C'est un contrat.
+- **`hyperparameters`**: ce avec quoi la version a été faite, des scalaires (100 au plus, 10 000 octets). C'est un
+  enregistrement, pas un contrat.
+- **`label`**: le nom que l'auteur lui donne (`1.2.0`, `rc1`), unique dans le modèle, jamais un nombre. Le numéro reste
+  celui de la plateforme.
+
+Refusé avant d'envoyer quoi que ce soit (422, 409 pour un label pris): un genre inconnu, une tâche inconnue (le message
+donne la liste) ou que le modèle ne fait pas, des champs ou des classes qui se répètent, des colonnes sur autre chose
+qu'une table, une dimension à 0, un paramètre hors de ses bornes. Une version faite par un entraînement (#158) reçoit
+son contrat de la plateforme, d'après la tâche apprise, et ses hyperparamètres sont ceux que la personne a donnés.
+
+La liste des modèles se filtre déjà par tâche et par genre de donnée (`task`, `input`).
+
 ## Les évaluations (issues #49 et #74)
 
 Une **évaluation** dit comment une version d'un modèle se comporte sur une partie d'un dataset, pour une de ses tâches.

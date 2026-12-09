@@ -21,6 +21,14 @@ class ModelVersionRepository(Repository):
         )
         return result.scalar_one_or_none()
 
+    async def label_taken(self, model_id: uuid.UUID, label: str) -> bool:
+        return (
+            await self._db.scalar(
+                select(ModelVersion.id).where(ModelVersion.model_id == model_id, ModelVersion.label == label).limit(1)
+            )
+            is not None
+        )
+
     async def get(self, model_id: uuid.UUID, number: int) -> ModelVersion | None:
         result = await self._db.execute(
             select(ModelVersion).where(ModelVersion.model_id == model_id, ModelVersion.number == number)
