@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.46.0](https://github.com/mitchou10/MyHug/compare/backend-v0.45.0...backend-v0.46.0) (2026-12-09)
+
+
+### Features
+
+* **sdk:** the interface to write a trainer and run it ([0f47136](https://github.com/mitchou10/MyHug/commit/0f47136ad9906332e9f8d2ac868761a77d04980b))
+* **training:** a queue of training jobs that a registered trainer takes ([39b9fdf](https://github.com/mitchou10/MyHug/commit/39b9fdf9a391d64ee8949f8acf16bec334f34984))
+* **training:** a registry of trainers that say what they can train ([83d3c41](https://github.com/mitchou10/MyHug/commit/83d3c41cec380b9c1104aa2360fd8a7f5d6c12ea))
+* **training:** give the trainer the rows to learn from through signed addresses ([89762c2](https://github.com/mitchou10/MyHug/commit/89762c2246e76385faa56c215e25b2a8279d8ae2))
+* **training:** privacy, limits and trust of a trainer ([389b7ca](https://github.com/mitchou10/MyHug/commit/389b7ca016f9024b7c2f6b77c5e7b6bbe251b723))
+* **training:** the result of a training is a version of a model, scored by the platform ([b71985e](https://github.com/mitchou10/MyHug/commit/b71985e5b0b2ddff5bb9730a10ab33ad64b2c2fd))
+* **training:** train a model from the app and follow the job ([a5a78da](https://github.com/mitchou10/MyHug/commit/a5a78daf188c4243a60118e941f0506eb0dfeca4))
+* **training:** use a trained model to preannotate and train it again ([02bb65b](https://github.com/mitchou10/MyHug/commit/02bb65b4d9b3484d3339cd072eb301b358e9671b))
+
+
+### Bug Fixes
+
+* **training:** give the schemas of training their own names ([a99f581](https://github.com/mitchou10/MyHug/commit/a99f581fe146b614a065c50f18721b2c3759d9e5))
+
 ## [0.45.0](https://github.com/mitchou10/MyHug/compare/backend-v0.44.2...backend-v0.45.0) (2026-12-08)
 
 
