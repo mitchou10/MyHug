@@ -33,19 +33,22 @@ async def plan(
 )
 async def start(task_id: uuid.UUID, data: TrainingIn, actor: ActorDep, service: TrainingServiceDep) -> TrainingOut:
     job = await service.start(
-        actor, task_id, trainer=data.trainer, params=data.params, holdout=data.holdout.to_holdout()
+        actor, task_id, trainer=data.trainer, params=data.params, holdout=data.holdout.to_holdout(), model=data.model
     )
     return TrainingOut.of(job)
 
 
 @router.get("/api/tasks/{task_id}/trainings", summary="The trainings of a task, the latest first")
 async def list_trainings(task_id: uuid.UUID, actor: ActorDep, service: TrainingServiceDep) -> list[TrainingOut]:
-    return [TrainingOut.of(job) for job in await service.of_task(actor, task_id)]
+    jobs = await service.of_task(actor, task_id)
+    outcomes = await service.outcomes(jobs)
+    return [TrainingOut.of(job, outcomes[job.id]) for job in jobs]
 
 
 @router.get("/api/trainings/{training_id}", summary="One training, with how it goes")
 async def get_training(training_id: uuid.UUID, actor: ActorDep, service: TrainingServiceDep) -> TrainingOut:
-    return TrainingOut.of(await service.get(actor, training_id))
+    job = await service.get(actor, training_id)
+    return TrainingOut.of(job, (await service.outcomes([job]))[job.id])
 
 
 @router.post(
@@ -55,4 +58,5 @@ async def get_training(training_id: uuid.UUID, actor: ActorDep, service: Trainin
     "it again changes nothing.",
 )
 async def stop(training_id: uuid.UUID, actor: ActorDep, service: TrainingServiceDep) -> TrainingOut:
-    return TrainingOut.of(await service.stop(actor, training_id))
+    job = await service.stop(actor, training_id)
+    return TrainingOut.of(job, (await service.outcomes([job]))[job.id])

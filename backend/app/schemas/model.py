@@ -232,6 +232,10 @@ class ModelVersionOut(BaseModel):
     servable: bool
     # None for a version that has no code reference.
     code: CodeOut | None
+    # Where it comes from, for a version a training made: the job, the dataset and its version, the rows, the seed, the
+    # hyperparameters, the trainer; and, under `declared`, what the trainer says (time, hardware, energy), which the
+    # platform could not see. None for a version somebody sent.
+    provenance: dict[str, Any] | None = None
     created_by: str
     created_by_username: str
     created_at: datetime
@@ -264,6 +268,7 @@ class ModelVersionOut(BaseModel):
             message=version.message,
             servable=version.servable,
             code=code,
+            provenance=version.provenance,
             created_by=version.created_by,
             created_by_username=version.created_by_username,
             created_at=version.created_at,

@@ -289,7 +289,7 @@ def lines_of(store, key: str) -> list[dict]:
 
 
 def data_keys(store) -> list[str]:
-    return sorted(k for k in store.objects if k.startswith("training/"))
+    return sorted(k for k in store.objects if k.startswith("training/") and not k.endswith("/truth.jsonl"))
 
 
 async def test_the_trainer_is_given_the_rows_to_learn_from_with_their_answers_and_the_held_out_without(

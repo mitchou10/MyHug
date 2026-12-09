@@ -121,6 +121,7 @@ class ModelVersionService:
         remove: list[str],
         message: str,
         code: CodeReference | None,
+        provenance: dict | None = None,
     ) -> ModelVersion:
         """Makes the version from files that are already in the storage (the kept ones of the previous version and
         `added`), and commits. The caller takes the new objects back if this raises.
@@ -139,6 +140,7 @@ class ModelVersionService:
             # A file nobody fingerprinted yet is read by a worker; a version without one has nothing to wait for.
             status=PENDING if any(file.sha256 is None for file in files) else READY,
             message=message,
+            provenance=provenance,
             size_bytes=sum(file.size_bytes for file in files),
             created_by=actor.user_id,
             created_by_username=actor.username,

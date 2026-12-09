@@ -13,14 +13,16 @@ from typing import Any
 
 from app.config import settings
 from app.models import Annotation, AnnotationLabel, AnnotationTask, TrainingJob
-from app.models.training import FAILED, OPEN_JOB_STATUSES, QUEUED, RUNNING, STOPPED
+from app.models.training import DONE, FAILED, OPEN_JOB_STATUSES, QUEUED, RUNNING, STOPPED
 from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
+from app.repositories.models import ModelRepository
 from app.repositories.trainings import TrainingRepository
 from app.services import registry, training_data
 from app.services.actor import Actor
 from app.services.annotations import AnnotationService
 from app.services.dataset_access import EDITORS
+from app.services.datasets import namespace_of
 from app.services.errors import (
     InvalidTrainer,
     InvalidTraining,
@@ -33,6 +35,8 @@ from app.services.errors import (
     TrainingLimitReached,
     TrainingNotFound,
 )
+from app.services.model_access import EDITORS as MODEL_EDITORS
+from app.services.model_access import ModelAccess
 from app.services.trainers import TrainerService, is_online
 from app.storage import ObjectStore
 
@@ -229,7 +233,11 @@ class TrainingService:
         trainers: TrainerService,
         versions: DatasetVersionRepository,
         store: ObjectStore,
+        models: ModelRepository,
+        access: ModelAccess,
     ) -> None:
+        self._models = models
+        self._access = access
         self._store = store
         self._annotations = annotations
         self._answers = answers
@@ -255,8 +263,29 @@ class TrainingService:
             raise NotAllowed
         return await self._plan(task, dataset, holdout)
 
+    async def _model_for(self, actor: Actor, task: AnnotationTask, dataset: Any, name: str | None) -> str:
+        """The address of the model that will hold the result. One that exists must be one the person may change and
+        that does this kind of task; one that does not is made when the first result comes."""
+        chosen = name or default_model_name(dataset.name, task.name)
+        owner = namespace_of(actor)
+        model = await self._models.get_by_name(owner, chosen)
+        if model is not None:
+            _, role = await self._access.get_readable_model(actor, model)
+            if role not in MODEL_EDITORS:
+                raise InvalidTraining(f"You cannot add a version to {owner}/{chosen}")
+            if task.type not in model.tasks:
+                raise InvalidTraining(f"{owner}/{chosen} does not do {task.type}: it does {', '.join(model.tasks)}")
+        return f"{owner}/{chosen}"
+
     async def start(
-        self, actor: Actor, task_id: uuid.UUID, *, trainer: str, params: dict[str, Any], holdout: Holdout
+        self,
+        actor: Actor,
+        task_id: uuid.UUID,
+        *,
+        trainer: str,
+        params: dict[str, Any],
+        holdout: Holdout,
+        model: str | None = None,
     ) -> TrainingJob:
         """Gives a task to a trainer. Refused when it does not train this kind of task, is not there, or is not for the
         person; when a training is already going on for the task; or when there is not enough to learn from."""
@@ -289,7 +318,9 @@ class TrainingService:
         plan = await self._plan(task, dataset, holdout, found.max_rows)
         if plan.problems:
             raise InvalidTraining("; ".join(plan.problems))
+        target = await self._model_for(actor, task, dataset, model)
         job = TrainingJob(
+            model=target,
             task_id=task.id,
             status=QUEUED,
             trainer_id=found.id,
@@ -325,7 +356,28 @@ class TrainingService:
             for s, i in plan.train
             if (s, i) in inputs
         ]
-        held = [{"split": s, "row_index": i, **inputs[(s, i)]} for s, i in plan.held if (s, i) in inputs]
+        held = [
+            {"key": training_data.row_key(s, i), "split": s, "row_index": i, **inputs[(s, i)]}
+            for s, i in plan.held
+            if (s, i) in inputs
+        ]
+        if task.type in training_data.SCORED:
+            # The answers of the rows held out, as they are now: what the predictions will be compared to, so that a
+            # later correction does not change an old score. It is never given to anybody.
+            truth_of = await training_data.answers_of(
+                self._answers, task, labels, [plan.chosen[row] for row in plan.held]
+            )
+            truth = [
+                {
+                    "key": training_data.row_key(s, i),
+                    "answer": training_data.truth_of(task.type, truth_of[plan.chosen[(s, i)].id]),
+                }
+                for s, i in plan.held
+                if (s, i) in inputs
+            ]
+            truth_key = training_data.key_of(job.id, training_data.TRUTH)
+            await self._store.put(truth_key, training_data.lines(truth), training_data.CONTENT_TYPE)
+            job.truth_key = truth_key
         keys: list[str] = []
         for part, records in ((training_data.TRAIN, train), (training_data.HELD_OUT, held)):
             key = training_data.key_of(job.id, part)
@@ -336,11 +388,15 @@ class TrainingService:
         if len(train) < settings.TRAINING_MIN_TRAIN_ROWS or len(held) < settings.TRAINING_MIN_HELD_OUT_ROWS:
             raise InvalidTraining("Too many rows of the dataset could not be read: try again")
 
-    async def _release(self, job: TrainingJob) -> None:
-        """Lets go of the files made for a job that is over."""
+    async def release(self, job: TrainingJob) -> None:
+        """Lets go of the files made for a job that is over. The truth of a job that is done stays until its score is
+        computed (the sweep lets it go then)."""
         if job.data_keys:
             await self._store.delete_many(list(job.data_keys))
             job.data_keys = []
+        if job.truth_key and job.status != DONE:
+            await self._store.delete(job.truth_key)
+            job.truth_key = None
 
     # ---- what a person sees and does
 
@@ -359,6 +415,10 @@ class TrainingService:
     async def get(self, actor: Actor, job_id: uuid.UUID) -> TrainingJob:
         return await self._job(actor, job_id)
 
+    async def outcomes(self, jobs: list[TrainingJob]) -> dict[uuid.UUID, tuple[int | None, uuid.UUID | None]]:
+        """The version each job made and the evaluation that scores it."""
+        return await self._trainings.outcomes(jobs)
+
     async def of_task(self, actor: Actor, task_id: uuid.UUID) -> list[TrainingJob]:
         _, _, role = await self._annotations.load(actor, task_id)
         if role not in EDITORS:
@@ -373,7 +433,7 @@ class TrainingService:
             if job.status == QUEUED:
                 job.lease_token = job.lease_until = None
             job.status = STOPPED
-            await self._release(job)
+            await self.release(job)
             await self._trainings.commit()
             await self._trainings.refresh(job)
         return job
@@ -419,12 +479,12 @@ class TrainingService:
                 raise NotAllowed
         except ServiceError:
             job.status, job.error = FAILED, "The person who launched this training can no longer read the dataset"
-            await self._release(job)
+            await self.release(job)
             await self._trainings.commit()
             return None
         if found.owner != dataset.owner.lower() and not dataset.allow_external_preannotators:
             job.status, job.error = FAILED, "The owner of the dataset no longer lets this trainer read its rows"
-            await self._release(job)
+            await self.release(job)
             await self._trainings.commit()
             return None
         lease, until = uuid.uuid4(), now + timedelta(seconds=settings.TRAINING_LEASE_SECONDS)
@@ -439,7 +499,8 @@ class TrainingService:
         await self._trainings.commit()
         return Claim(job, task, labels, lease, until, data)
 
-    async def _held(self, actor: Actor, owner: str, name: str, job_id: uuid.UUID, lease: uuid.UUID) -> TrainingJob:
+    async def held(self, actor: Actor, owner: str, name: str, job_id: uuid.UUID, lease: uuid.UUID) -> TrainingJob:
+        """The job of this trainer under this lease. Raises TrainingNotFound, TrainingLeaseLost."""
         found = await self._trainers.own(actor, owner, name)
         job = await self._trainings.get(job_id)
         if job is None or job.trainer_id != found.id:
@@ -462,7 +523,7 @@ class TrainingService:
     ) -> bool:
         """How it goes, as the trainer says it: a step, its own metrics, a few lines of log. It keeps the lease. Returns
         True when a person stopped the job: the trainer stops cleanly (it holds no lease after that)."""
-        job = await self._held(actor, owner, name, job_id, lease)
+        job = await self.held(actor, owner, name, job_id, lease)
         if job.status == STOPPED:
             job.lease_token = job.lease_until = None
             await self._trainings.commit()
@@ -480,10 +541,10 @@ class TrainingService:
 
     async def fail(self, actor: Actor, owner: str, name: str, job_id: uuid.UUID, lease: uuid.UUID, reason: str) -> None:
         """The trainer says it could not do the job."""
-        job = await self._held(actor, owner, name, job_id, lease)
+        job = await self.held(actor, owner, name, job_id, lease)
         if job.status == RUNNING:
             job.status, job.error = FAILED, reason[:MAX_ERROR]
-            await self._release(job)
+            await self.release(job)
         job.lease_token = job.lease_until = None
         await self._trainings.commit()
 
@@ -517,10 +578,14 @@ class TrainingService:
                 if trainer is None or (trainer.left_at or trainer.last_seen_at) < gone_before:
                     job.status, job.error = FAILED, "The trainer is gone"
             if job.status not in OPEN_JOB_STATUSES:
-                await self._release(job)
+                await self.release(job)
             changed += job.status != before
         for job in await self._trainings.ended_with_data():
-            await self._release(job)
+            await self.release(job)
+        for job in await self._trainings.scored_with_truth():
+            if job.truth_key:
+                await self._store.delete(job.truth_key)
+            job.truth_key = None
         for job in await self._trainings.stopped_with_lease():
             if job.lease_until is None or job.lease_until < now:
                 job.lease_token = job.lease_until = None
@@ -529,7 +594,16 @@ class TrainingService:
 
 
 def training_data_keys(job_id: uuid.UUID) -> list[str]:
-    return [training_data.key_of(job_id, part) for part in (training_data.TRAIN, training_data.HELD_OUT)]
+    return [
+        training_data.key_of(job_id, part)
+        for part in (training_data.TRAIN, training_data.HELD_OUT, training_data.TRUTH)
+    ]
+
+
+def default_model_name(dataset: str, task: str) -> str:
+    """The name of the model when the person gives none: the dataset and the task, as an address allows."""
+    slug = re.sub(r"[^a-z0-9._-]+", "-", f"{dataset}-{task}".lower()).strip("-._")
+    return slug[:100] or "model"
 
 
 __all__ = ["Beat", "Claim", "Holdout", "Plan", "SignedData", "TrainingService", "make_plan"]

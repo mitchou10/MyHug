@@ -60,6 +60,7 @@ from app.services.factory import (
     build_preannotators,
     build_storage_garbage,
     build_trainers,
+    build_training_results,
     build_trainings,
 )
 from app.services.feedback import FeedbackService
@@ -82,6 +83,7 @@ from app.services.preannotators import PreannotatorService
 from app.services.profile import ProfileService
 from app.services.storage_garbage import StorageGarbage
 from app.services.trainers import TrainerService
+from app.services.training_results import TrainingResultService
 from app.services.trainings import TrainingService
 from app.services.workflow import FeedbackWorkflow
 from app.serving import RateLimiter, ServingClient, get_rate_limiter, get_serving_client
@@ -298,6 +300,13 @@ def get_training_service(db: DB, store: Store) -> TrainingService:
 
 
 TrainingServiceDep = Annotated[TrainingService, Depends(get_training_service)]
+
+
+def get_training_result_service(db: DB, store: Store, jobs: JobsDep) -> TrainingResultService:
+    return build_training_results(db, store, jobs)
+
+
+TrainingResultServiceDep = Annotated[TrainingResultService, Depends(get_training_result_service)]
 
 
 def get_column_annotation_service(db: DB, store: Store) -> ColumnAnnotationService:

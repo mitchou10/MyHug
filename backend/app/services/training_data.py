@@ -16,7 +16,10 @@ from app.services.annotations import TABULAR, AnnotationService
 SUPPORTED = ("classification", "ner", "qa", "row_label", "regression")
 PAGE = 100
 CONTENT_TYPE = "application/x-ndjson"
-TRAIN, HELD_OUT = "train", "held_out"
+TRAIN, HELD_OUT, TRUTH = "train", "held_out", "truth"
+# The kinds of task whose answer the platform can score: one label, or a number, for each row. The others (passages,
+# pairs of a question and an answer) are learnt from but not scored yet.
+SCORED = ("classification", "row_label", "regression")
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,16 @@ class DataFile:
 
 def key_of(job_id: uuid.UUID, part: str) -> str:
     return f"training/{job_id}/{part}.jsonl"
+
+
+def row_key(split: str, row_index: int) -> str:
+    """How a row is told apart in the predictions and in the truth: its split and its place in it."""
+    return f"{split}:{row_index}"
+
+
+def truth_of(task_type: str, answer: dict[str, Any]) -> Any:
+    """What a prediction is compared to: the label of the row, or its number."""
+    return answer.get("value") if task_type == "regression" else answer.get("label")
 
 
 async def read_inputs(

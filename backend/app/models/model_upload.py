@@ -44,6 +44,8 @@ class ModelUpload(Base):
     message: Mapped[str] = mapped_column(Text, default="", server_default="")
     # The code the version will point to, as announced and already checked (see `code_reference`): None for none.
     code: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # What the version will say of where it comes from, when a training makes it (see `ModelVersion.provenance`).
+    provenance: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     created_by: Mapped[str] = mapped_column(String(255), index=True)
     created_by_username: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

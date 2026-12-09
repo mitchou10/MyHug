@@ -91,6 +91,47 @@ entraîneur; l'entraîneur vient prendre le travail (pull). La plateforme n'entr
   `TRAINING_LEASE_SECONDS` + `TRAINING_DATA_URL_GRACE_SECONDS`). Les fichiers sont supprimés quand le job s'arrête, échoue
   ou se termine; le balayage retire ceux qu'un plantage aurait laissés.
 
-**Pas encore là**: la fin d'un travail avec un modèle et son score calculé par la plateforme (#158), le format `parquet`
-(seul `jsonl` pour l'instant), et la préparation des fichiers hors de la requête de lancement (elle se fait pendant le
-`POST`, d'où la limite `TRAINING_MAX_ROWS`, 100 000 lignes par défaut).
+## 3. Le résultat: une version de modèle, notée par la plateforme (#158)
+
+Un entraînement qui réussit donne **une nouvelle version d'un modèle** (`owner/name`), d'où elle vient, et un score que la
+plateforme calcule. L'entraîneur n'envoie jamais de score.
+
+| Route (entraîneur, sous bail) | Rôle |
+|---|---|
+| `POST /api/trainers/{o}/{n}/jobs/{id}/result/files` | Annonce les fichiers du modèle (201): même contrat que l'envoi d'une version (#17), parties et adresses signées. Le modèle est créé ici au premier résultat de son nom. |
+| `POST …/result/parts` | Adresses signées pour envoyer des parties d'un fichier. |
+| `POST …/result` | Termine: assemble la version, reçoit les prédictions sur les lignes tenues de côté, crée l'évaluation, le job passe `done`. |
+
+- **Le modèle.** `model` au lancement (`TrainingIn.model`): un nom dans l'espace de la personne qui a lancé; par défaut
+  `{jeu}-{tâche}`. Un modèle qui existe doit être modifiable par cette personne et faire ce type de tâche (422 au
+  lancement sinon). Un modèle nouveau reçoit `tasks` (le type de la tâche), `inputs` (la modalité du jeu), la visibilité du
+  jeu, et `trained_on` (`owner/name` du jeu, qui n'est plus seulement dit par l'auteur). Il est créé à l'annonce des
+  fichiers: un entraînement qui n'aboutit pas laisse un modèle sans version.
+- **Qui envoie.** L'entraîneur envoie **pour la personne qui a lancé**, qui doit encore pouvoir modifier le modèle; l'envoi
+  passe par `ModelUploadService`, donc les mêmes contrôles que pour n'importe quelle version. Annoncer de nouveau abandonne
+  la première annonce.
+- **La provenance** (`ModelVersion.provenance`, `ModelUpload.provenance` la porte jusqu'à la version): le job, le jeu
+  (`owner/name`) et sa version, la tâche, les lignes d'entraînement et tenues de côté, le tirage et la graine, les
+  hyperparamètres, l'entraîneur et sa version. Sous `declared`: ce que **dit** l'entraîneur (durée, matériel, énergie
+  mesurée par exemple avec CodeCarbon, ses métriques de suivi), que la plateforme ne peut pas voir. Le job garde les mêmes
+  valeurs dans `result`.
+- **Le score.** L'entraîneur envoie une prédiction par ligne du fichier `held_out` (`key` = `split:row_index`, et le label ou
+  le nombre). La plateforme refuse (422, rien n'est créé, l'entraîneur corrige et renvoie) une ligne sans prédiction, en
+  trop, en double, un label qui n'est pas de la tâche ou un nombre non fini. Elle crée alors une **évaluation** de la version
+  (`source = predictions`, `training_job` renseigné, durée et matériel déclarés comme pour toute évaluation) et le worker
+  calcule les métriques, les mêmes que pour toute évaluation (`app/metrics.py`).
+- **La vérité figée.** Au lancement, les réponses des lignes tenues de côté sont écrites dans `training/{job}/truth.jsonl`
+  (`key`, `answer`): ce fichier n'est donné à personne, seul le worker le lit. Une correction faite ensuite ne change donc
+  pas un ancien score. Il est supprimé quand l'évaluation est finie (réussie ou non), ou tout de suite si le job n'aboutit
+  pas. L'évaluation sait comparer à ce fichier au lieu d'une colonne d'un jeu (`truth_key`).
+- **Un job `done`** renvoie `version` (le numéro) et `evaluation` (l'id). Le bail reste porté par le job `done`: un
+  entraîneur qui n'a pas reçu la réponse peut renvoyer le résultat et obtient le même. Un job échoué garde sa raison et
+  son dernier avancement. Il n'y a pas de suppression de job; supprimer plus tard un job ne supprimerait pas sa version.
+
+**Pas encore noté**: la NER et les questions-réponses s'apprennent mais la plateforme ne les note pas encore (leur vérité
+n'est pas une colonne): le job se termine avec sa version et sans évaluation, et l'entraîneur n'envoie pas de prédictions.
+
+**Pas encore là**: le format `parquet` (seul `jsonl` pour l'instant), le consensus (#96: la première réponse de chaque
+ligne est utilisée), la préparation des fichiers hors de la requête de lancement (elle se fait pendant le `POST`, d'où la
+limite `TRAINING_MAX_ROWS`, 100 000 lignes par défaut), et les prédictions envoyées en plusieurs parties
+(`TRAINING_MAX_PREDICTIONS_BYTES` borne la requête).

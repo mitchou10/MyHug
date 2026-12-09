@@ -51,6 +51,7 @@ from app.services.preannotators import PreannotatorService
 from app.services.storage_garbage import StorageGarbage
 from app.services.timed_files import TimedFiles
 from app.services.trainers import TrainerService
+from app.services.training_results import TrainingResultService
 from app.services.trainings import TrainingService
 from app.serving import RateLimiter, ServingClient
 from app.storage import ObjectStore
@@ -295,6 +296,26 @@ def build_trainings(db: AsyncSession, store: ObjectStore) -> TrainingService:
         build_trainers(db),
         DatasetVersionRepository(db),
         store,
+        ModelRepository(db),
+        ModelAccess(ModelRepository(db)),
+    )
+
+
+def build_training_results(db: AsyncSession, store: ObjectStore, jobs: Jobs | None = None) -> TrainingResultService:
+    models = ModelRepository(db)
+    return TrainingResultService(
+        build_trainings(db, store),
+        build_annotations(db, store),
+        AnnotationRepository(db),
+        models,
+        ModelVersionRepository(db),
+        build_models(db, store),
+        ModelAccess(models),
+        build_model_uploads(db, store, jobs),
+        ModelUploadRepository(db),
+        ModelEvaluationRepository(db),
+        store,
+        jobs or NoJobs(),
     )
 
 

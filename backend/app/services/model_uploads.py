@@ -260,7 +260,9 @@ class ModelUploadService:
                 for file in files
             ]
             code = CodeReference.from_dict(upload.code) if upload.code else None
-            version = await self._versions.record(actor, model, added, list(upload.remove), upload.message, code)
+            version = await self._versions.record(
+                actor, model, added, list(upload.remove), upload.message, code, upload.provenance
+            )
             upload.status, upload.completed_at, upload.version_id = COMPLETED, datetime.now(UTC), version.id
             await self._uploads.commit()
         except Exception:

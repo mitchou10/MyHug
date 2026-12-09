@@ -6941,6 +6941,221 @@
         }
       }
     },
+    "/api/trainers/{owner}/{name}/jobs/{job_id}/result/files": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Announce the files of the model that was trained",
+        "description": "They go to the model of the job as a new version, sent the way any version is: the answer says how each file is cut in parts and `parts` gives the signed addresses to send them to. The model is made here if this is the first result for its name; it is the model of the person who launched the training, who must still be able to change it. Asking again gives up the first announcement.",
+        "operationId": "result_files_api_trainers__owner___name__jobs__job_id__result_files_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultFilesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trainers/{owner}/{name}/jobs/{job_id}/result/parts": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Signed addresses to send parts of a file of the model to",
+        "operationId": "result_parts_api_trainers__owner___name__jobs__job_id__result_parts_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultPartsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trainers/{owner}/{name}/jobs/{job_id}/result": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "End the job: the model is complete, here are the predictions on the held-out rows",
+        "description": "Puts the files together into the version, with where it comes from (the job, the dataset and its version, the rows, the seed, the hyperparameters, the trainer). `predictions` has one entry for each row of the held-out file (`key`, and the label or the number): the platform compares them to the answers those rows had when the job started and computes the score itself; the trainer sends no score. `seconds`, `hardware` and `energy_kwh` are kept as declared. For a kind of task the platform does not score yet, send no predictions. Nothing is made when the predictions are wrong (422): correct and send again. Sent again after it worked, it gives the same answer.",
+        "operationId": "result_api_trainers__owner___name__jobs__job_id__result_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__schemas__training__ResultIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/{task_id}/trainings/plan": {
       "post": {
         "tags": [
@@ -11316,6 +11531,18 @@
             ],
             "title": "Finished At"
           },
+          "training_job": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Job"
+          },
           "can_edit": {
             "type": "boolean",
             "title": "Can Edit"
@@ -14436,6 +14663,18 @@
               }
             ]
           },
+          "provenance": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance"
+          },
           "created_by": {
             "type": "string",
             "title": "Created By"
@@ -14515,6 +14754,18 @@
                 "type": "null"
               }
             ]
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance"
           },
           "created_by": {
             "type": "string",
@@ -15462,6 +15713,34 @@
         ],
         "title": "PredictOut"
       },
+      "PredictionIn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Key"
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Prediction"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "prediction"
+        ],
+        "title": "PredictionIn",
+        "description": "What the trainer predicts for one of the rows held out: its `key` (as the held-out file gives it) and the label\n(a name of the task) or the number."
+      },
       "ProfileOut": {
         "properties": {
           "avatar_version": {
@@ -16017,6 +16296,100 @@
           "message"
         ],
         "title": "RejectedItem"
+      },
+      "ResultFilesIn": {
+        "properties": {
+          "lease": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/UploadFileIn"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Files"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Message",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lease",
+          "files"
+        ],
+        "title": "ResultFilesIn",
+        "description": "The files of the model the training made, announced before they are sent (the same as for any version)."
+      },
+      "ResultOut": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "version",
+          "evaluation"
+        ],
+        "title": "ResultOut"
+      },
+      "ResultPartsIn": {
+        "properties": {
+          "lease": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease"
+          },
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Numbers",
+            "description": "The numbers of the parts, from 1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lease",
+          "file_id",
+          "numbers"
+        ],
+        "title": "ResultPartsIn"
       },
       "ResultsIn": {
         "properties": {
@@ -17985,6 +18358,20 @@
           },
           "holdout": {
             "$ref": "#/components/schemas/HoldoutIn"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "pattern": "^[a-z0-9][a-z0-9._-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "description": "The name of the model that gets the result, in your own namespace: it is made by the first training and a later one adds a version. Empty: the name of the dataset and of the task"
           }
         },
         "additionalProperties": false,
@@ -18083,6 +18470,38 @@
             ],
             "title": "Error"
           },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation"
+          },
+          "declared": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Declared"
+          },
           "started_by": {
             "type": "string",
             "title": "Started By"
@@ -18127,6 +18546,10 @@
           "declared_metrics",
           "logs",
           "error",
+          "model",
+          "version",
+          "evaluation",
+          "declared",
           "started_by",
           "created_at",
           "started_at",
@@ -18948,6 +19371,68 @@
           "message"
         ],
         "title": "FailureIn"
+      },
+      "app__schemas__training__ResultIn": {
+        "properties": {
+          "lease": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lease"
+          },
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/PredictionIn"
+            },
+            "type": "array",
+            "title": "Predictions"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds",
+            "description": "How long it trained"
+          },
+          "hardware": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HardwareIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it ran on: what it says, not checked"
+          },
+          "energy_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Kwh",
+            "description": "What it measured (CodeCarbon...): declared too"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lease"
+        ],
+        "title": "ResultIn",
+        "description": "The end of the job: the predictions on the rows held out (the platform scores them, the trainer sends no score)\nand what it says of its run. The files must all have been sent."
       }
     }
   }

@@ -434,6 +434,10 @@ class InvalidTraining(ServiceError):
     message = "This training cannot be made"
 
 
+class InvalidTrainingResult(ServiceError):
+    message = "This result cannot be accepted"
+
+
 class TrainingNotFound(ServiceError):
     message = "This training does not exist"
 

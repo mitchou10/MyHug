@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -16,6 +17,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -107,6 +109,9 @@ class ModelVersion(Base):
     # Apart from `attempts` and `processing_started_at`: the check of the files and this are two jobs of their own.
     code_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     code_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Where it comes from, when a training made it: the job, the dataset and its version, the rows, the seed, the
+    # hyperparameters, the trainer. What the platform counted is told apart from what the trainer said (`declared`).
+    provenance: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     created_by: Mapped[str] = mapped_column(String(255))
     created_by_username: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
