@@ -369,6 +369,23 @@ son contrat de la plateforme, d'après la tâche apprise, et ses hyperparamètre
 
 La liste des modèles se filtre déjà par tâche et par genre de donnée (`task`, `input`).
 
+## Les jeux de données d'une version (issue #198)
+
+Une version dit sur quoi elle a été entraînée, sous forme de liens (table `model_version_datasets`).
+
+- **À la création** (`trained_on` dans `ModelUploadIn` et `CodeVersionIn`): `[{dataset: "owner/name", version, split, task, rows, role}]`.
+  La plateforme vérifie que le jeu et sa version existent et que l'auteur peut les lire; sinon `422`.
+  Les rôles: `train`, `validation`, `pretrain`, `fine-tune`.
+- **Ce qui est gardé**: `dataset_id` (mis à `NULL` si le jeu est supprimé), l'adresse `owner/name`, la version, le split,
+  la tâche, les lignes, et un instantané `private`. Le lien survit donc au jeu.
+- **Visibilité**: un lecteur du jeu voit le lien; les autres voient `dataset: null, private: true`. Un jeu supprimé reste
+  nommé s'il était public quand il a été lié. Un admin voit tout.
+- **Un entraînement** (#158) écrit ses liens lui-même (jeu, version du plan, lignes d'entraînement).
+- **Côté jeu**: `GET /api/datasets/{owner}/{name}/models` liste les versions entraînées dessus, filtrées par ce que le lecteur peut voir.
+- **Sur le modèle**: `trained_on` (liste de `owner/name`) est calculé depuis les versions, selon le lecteur.
+  Rupture: `trained_on` n'est plus accepté à la création ni à la modification d'un modèle, et la colonne `models.trained_on` disparaît.
+  La migration garde les anciennes valeurs comme liens sans version, sur la dernière version du modèle; un modèle sans version les perd.
+
 ## Les évaluations (issues #49 et #74)
 
 Une **évaluation** dit comment une version d'un modèle se comporte sur une partie d'un dataset, pour une de ses tâches.

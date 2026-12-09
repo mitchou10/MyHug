@@ -70,7 +70,6 @@ async def test_a_model_is_created_in_the_name_of_its_creator(client, login) -> N
         tags=["NLP", " nlp ", "sentiment"],
         card="# Sentiment",
         parameters=110_000_000,
-        trained_on=["ada/movie-reviews"],
         code_url="https://github.com/ada/sentiment",
     )
     assert (model["owner"], model["name"]) == ("ada", "sentiment-fr")
@@ -78,7 +77,7 @@ async def test_a_model_is_created_in_the_name_of_its_creator(client, login) -> N
     assert model["tags"] == ["nlp", "sentiment"]  # lowercase, without duplicates
     assert model["description"] == " Sentiment. "  # the text is kept as it was sent
     assert (model["library"], model["languages"], model["parameters"]) == ("transformers", ["fr", "en"], 110_000_000)
-    assert model["trained_on"] == ["ada/movie-reviews"]
+    assert model["trained_on"] == []  # worked out from its versions
     assert (model["visibility"], model["downloads"], model["likes"], model["liked"]) == ("public", 0, 0, False)
     assert (model["version"], model["size_bytes"], model["can_edit"], model["card"]) == (0, 0, True, "# Sentiment")
     assert (model["created_by"], model["created_by_username"]) == ("u1", "Ada")
@@ -114,7 +113,7 @@ async def test_nothing_is_created_without_a_login(client) -> None:
         {"name": "x" * 101, "tasks": ["ner"], "inputs": ["text"]},
         {"name": "x", "tasks": ["ner"], "inputs": ["text"], "visibility": "secret"},
         {"name": "x", "tasks": ["ner"], "inputs": ["text"], "parameters": -1},
-        {"name": "x", "tasks": ["ner"], "inputs": ["text"], "trained_on": ["not an address"]},
+        {"name": "x", "tasks": ["ner"], "inputs": ["text"], "trained_on": ["ada/movie-reviews"]},  # not here any more
         {"name": "x", "tasks": ["ner"], "inputs": ["text"], "tags": ["t"] * 21},
     ],
 )

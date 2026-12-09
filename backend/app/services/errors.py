@@ -204,6 +204,10 @@ class InvalidContract(ServiceError):
     message = "The contract of this version is not valid"
 
 
+class InvalidTrainedOn(ServiceError):
+    message = "A dataset this version says it was trained on cannot be used"
+
+
 class VersionLabelTaken(ServiceError):
     message = "Another version of this model already has this label"
 

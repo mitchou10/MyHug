@@ -1,6 +1,6 @@
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from sqlalchemy.exc import IntegrityError
@@ -8,13 +8,17 @@ from sqlalchemy.exc import IntegrityError
 from app.jobs import Jobs, NoJobs
 from app.models import Model, ModelFile, ModelVersion
 from app.models.model_version import FAILED, PENDING, READY, UNRESOLVED
+from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.model_versions import ModelVersionRepository
-from app.repositories.models import ModelRepository
+from app.repositories.models import LinkRow, ModelRepository
 from app.services.actor import Actor
 from app.services.code_reference import CodeReference, check_code_reference
+from app.services.dataset_access import DatasetAccess
 from app.services.errors import (
+    DatasetNotFound,
     EmptyVersion,
     InvalidFilePath,
+    InvalidTrainedOn,
     ModelFileNotFound,
     ModelVersionNotFound,
     TooManyFiles,
@@ -22,7 +26,7 @@ from app.services.errors import (
     VersionLabelTaken,
 )
 from app.services.model_access import ModelAccess
-from app.services.model_contract import check_contract, check_hyperparameters, check_label
+from app.services.model_contract import Identity, check_contract, check_hyperparameters, check_label
 from app.services.paths import clean_path
 from app.storage import ObjectStore
 
@@ -34,6 +38,8 @@ class VersionView:
     """A version with what depends on who looks at it."""
 
     version: ModelVersion
+    # The datasets it was trained on, each with whether the person may know which one it is.
+    datasets: "list[LinkRow]" = field(default_factory=list)
 
 
 def new_file(model_id: uuid.UUID, file_id: uuid.UUID) -> str:
@@ -58,8 +64,12 @@ class ModelVersionService:
         max_files: int,
         signed_seconds: int,
         code_hosts: list[str],
+        datasets: DatasetAccess,
+        dataset_versions: DatasetVersionRepository,
         jobs: Jobs | None = None,
     ) -> None:
+        self._datasets = datasets
+        self._dataset_versions = dataset_versions
         self._models = models
         self._versions = versions
         self._access = access
@@ -69,19 +79,53 @@ class ModelVersionService:
         self._code_hosts = code_hosts
         self._jobs: Jobs = jobs or NoJobs()
 
+    async def check_trained_on(self, actor: Actor, given: list[dict]) -> list[dict]:
+        """The datasets a version says it was trained on, as they are kept: each one is a dataset the person can read,
+        and its version exists. What is wrong is refused before anything is made."""
+        out: list[dict] = []
+        for item in given:
+            owner, _, name = item["dataset"].partition("/")
+            try:
+                dataset, _ = await self._datasets.get_readable(actor, owner, name)
+            except DatasetNotFound:
+                raise InvalidTrainedOn(f"The dataset {item['dataset']} does not exist, or you cannot read it") from None
+            number = item.get("version")
+            if number is not None and await self._dataset_versions.get(dataset.id, number) is None:
+                raise InvalidTrainedOn(f"The dataset {item['dataset']} has no version {number}")
+            out.append(
+                {
+                    "dataset_id": str(dataset.id),
+                    "address": f"{dataset.owner}/{dataset.name}".lower(),
+                    "dataset_version": number,
+                    "split": item.get("split"),
+                    "task": item.get("task"),
+                    "rows": item.get("rows"),
+                    "role": item.get("role", "train"),
+                    "private": dataset.visibility == "private",
+                }
+            )
+        return out
+
     async def check_identity(
         self,
+        actor: Actor,
         model: Model,
         contract: dict | None,
         label: str | None,
         hyperparameters: dict | None,
-    ) -> tuple[dict | None, str | None, dict | None]:
+        trained_on: list[dict] | None = None,
+    ) -> Identity:
         """What a version says of itself, checked before anything is made: the contract (its task is one the model says
         it does), the label (free in this model) and the hyperparameters."""
         checked = check_label(label)
         if checked is not None and await self._versions.label_taken(model.id, checked):
             raise VersionLabelTaken
-        return check_contract(contract, model.tasks), checked, check_hyperparameters(hyperparameters)
+        return Identity(
+            check_contract(contract, model.tasks),
+            checked,
+            check_hyperparameters(hyperparameters),
+            await self.check_trained_on(actor, trained_on or []),
+        )
 
     def check_code(self, code: dict | None) -> CodeReference | None:
         """The code reference of a request, checked. Raises InvalidCodeReference."""
@@ -109,6 +153,7 @@ class ModelVersionService:
         contract: dict | None = None,
         label: str | None = None,
         hyperparameters: dict | None = None,
+        trained_on: list[dict] | None = None,
     ) -> ModelVersion:
         """A version that is only a link to the code (the files of the previous version are kept). It is made by a plain
         request: there is nothing to upload. Raises InvalidCodeReference, EmptyVersion if there is no code."""
@@ -116,7 +161,7 @@ class ModelVersionService:
         checked = self.check_code(code)
         if checked is None:
             raise EmptyVersion
-        identity = await self.check_identity(model, contract, label, hyperparameters)
+        identity = await self.check_identity(actor, model, contract, label, hyperparameters, trained_on)
         return await self.record(actor, model, [], [], message, checked, identity=identity)
 
     async def plan(
@@ -150,7 +195,7 @@ class ModelVersionService:
         message: str,
         code: CodeReference | None,
         provenance: dict | None = None,
-        identity: tuple[dict | None, str | None, dict | None] = (None, None, None),
+        identity: Identity | None = None,
     ) -> ModelVersion:
         """Makes the version from files that are already in the storage (the kept ones of the previous version and
         `added`), and commits. The caller takes the new objects back if this raises.
@@ -161,6 +206,7 @@ class ModelVersionService:
         files = [*kept, *added]
         if not files and code is None:
             raise EmptyVersion
+        identity = identity or Identity()
         number = await self._versions.next_number(model.id)
         version = ModelVersion(
             id=uuid.uuid4(),
@@ -170,9 +216,9 @@ class ModelVersionService:
             status=PENDING if any(file.sha256 is None for file in files) else READY,
             message=message,
             provenance=provenance,
-            contract=identity[0],
-            label=identity[1],
-            hyperparameters=identity[2],
+            contract=identity.contract,
+            label=identity.label,
+            hyperparameters=identity.hyperparameters,
             size_bytes=sum(file.size_bytes for file in files),
             created_by=actor.user_id,
             created_by_username=actor.username,
@@ -197,11 +243,12 @@ class ModelVersionService:
             for row in rows:
                 row.version_id = version.id
                 self._versions.add_file(row)
+            self._models.add_links(version.id, identity.trained_on)
             model.version, model.size_bytes, model.updated_at = number, version.size_bytes, datetime.now(UTC)
             await self._versions.commit()
         except IntegrityError as error:
             await self._versions.rollback()
-            if identity[1] is not None and "uq_model_versions_label" in str(error):
+            if identity.label is not None and "uq_model_versions_label" in str(error):
                 raise VersionLabelTaken from error  # somebody took it a moment ago
             raise
         except Exception:
@@ -214,11 +261,18 @@ class ModelVersionService:
             await self._jobs.resolve_code(version.id)  # the reference is pinned to a commit
         return version
 
+    async def models_trained_on(self, actor: Actor, owner: str, name: str) -> list[tuple]:
+        """The versions that list this dataset, of the models the person may see. The dataset must be readable."""
+        dataset, _ = await self._datasets.get_readable(actor, owner, name)
+        return await self._models.models_trained_on(dataset.id, actor.user_id, actor.is_admin)
+
     # ---- reading
 
-    @staticmethod
-    def _view(version: ModelVersion, role: str | None) -> VersionView:  # noqa: ARG004 - the role may matter again
-        return VersionView(version)
+    async def _views(self, actor: Actor, versions: list[ModelVersion]) -> list[VersionView]:
+        """The versions as the person sees them: the datasets they were trained on, with a private one that the person
+        cannot read told only as "a private dataset"."""
+        links = await self._models.links_of([v.id for v in versions], actor.user_id, actor.is_admin)
+        return [VersionView(v, links.get(v.id, [])) for v in versions]
 
     async def _version_of(self, model: Model, number: int | None) -> ModelVersion:
         version = await (self._versions.latest(model.id) if number is None else self._versions.get(model.id, number))
@@ -230,18 +284,18 @@ class ModelVersionService:
         """A version of a model the person can see, as they see it."""
         model = await self._models.get(version.model_id)
         assert model is not None  # a version always has its model
-        _, role = await self._access.get_readable_model(actor, model)
-        return self._view(version, role)
+        await self._access.get_readable_model(actor, model)
+        return (await self._views(actor, [version]))[0]
 
     async def history(self, actor: Actor, owner: str, name: str) -> list[VersionView]:
-        model, role = await self._access.get_readable(actor, owner, name)
-        return [self._view(version, role) for version in await self._versions.history(model.id)]
+        model, _ = await self._access.get_readable(actor, owner, name)
+        return await self._views(actor, await self._versions.history(model.id))
 
     async def get(self, actor: Actor, owner: str, name: str, number: int | None) -> tuple[VersionView, list[ModelFile]]:
         """A version (the latest by default) and its files."""
-        model, role = await self._access.get_readable(actor, owner, name)
+        model, _ = await self._access.get_readable(actor, owner, name)
         version = await self._version_of(model, number)
-        return self._view(version, role), await self._versions.files(version.id)
+        return (await self._views(actor, [version]))[0], await self._versions.files(version.id)
 
     async def download(self, actor: Actor, owner: str, name: str, path: str, number: int | None) -> str:
         """The signed address from which to download a file: it goes from the storage to the browser, not through the

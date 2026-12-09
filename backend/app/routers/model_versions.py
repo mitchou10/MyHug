@@ -26,6 +26,7 @@ async def create_code_version(
         contract=data.contract.model_dump() if data.contract else None,
         label=data.label,
         hyperparameters=data.hyperparameters,
+        trained_on=[t.model_dump() for t in data.trained_on],
     )
     view, _ = await service.get(actor, owner, name, version.number)
     return ModelVersionOut.from_view(view)

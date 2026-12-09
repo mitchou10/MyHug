@@ -56,8 +56,6 @@ class Model(Base):
     code_url: Mapped[str | None] = mapped_column(String(512))
     # The number of parameters, when the author says it.
     parameters: Mapped[int | None] = mapped_column(BigInteger)
-    # The datasets (`owner/name`) it was trained on: said by the author, not checked against the datasets here.
-    trained_on: Mapped[list[str]] = mapped_column(ARRAY(String(201)), default=list, server_default="{}")
     # Counted when it happens, so a list does not count them again for every line.
     downloads: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     likes_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

@@ -3,6 +3,8 @@ needs the model or the registry of parameters is checked here."""
 
 import json
 import re
+from dataclasses import dataclass
+from dataclasses import field as dc_field
 from typing import Any
 
 from app.models.annotation import TASK_TYPES as known_tasks
@@ -11,6 +13,17 @@ from app.services.registry import ParamInput, check_param
 
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,49}$")
 MAX_HYPERPARAMETERS_BYTES = 10_000
+
+
+@dataclass(frozen=True)
+class Identity:
+    """What a version says of itself when it is made: checked, ready to be kept."""
+
+    contract: dict | None = None
+    label: str | None = None
+    hyperparameters: dict | None = None
+    # The datasets it was trained on, as `ModelVersionDataset` keeps them.
+    trained_on: list[dict] = dc_field(default_factory=list)
 
 
 def check_label(label: str | None) -> str | None:

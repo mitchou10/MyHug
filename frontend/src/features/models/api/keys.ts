@@ -10,6 +10,7 @@ export const keys = {
   version: (owner: string, name: string, number: number) => ['models', 'version', owner, name, number] as const,
   members: (owner: string, name: string) => ['models', 'members', owner, name] as const,
   evaluations: (owner: string, name: string) => ['models', 'evaluations', owner, name] as const,
+  trainedOnDataset: (owner: string, name: string) => ['models', 'of-dataset', owner, name] as const,
   metrics: ['metrics'] as const,
 }
 

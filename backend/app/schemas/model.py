@@ -8,7 +8,7 @@ from app.config import settings
 from app.models import ModelFile
 from app.repositories.models import ModelRow
 from app.schemas.dataset import Modality, Slug, Tag, UploadFileIn, Visibility, _distinct
-from app.schemas.model_contract import Hyperparameters, ModelContract
+from app.schemas.model_contract import Hyperparameters, ModelContract, TrainedOnIn, TrainedOnOut
 from app.services.code_reference import tree_url
 from app.services.model_serving import EndpointView
 from app.services.model_versions import VersionView
@@ -54,6 +54,8 @@ DatasetAddress = Annotated[
 class ModelIn(BaseModel):
     """A model to create. Its address is `{your name}/{name}`; the name, tasks and inputs can never be changed."""
 
+    model_config = ConfigDict(extra="forbid")
+
     name: Slug
     description: str = Field("", max_length=1000)
     tasks: list[Task] = Field(min_length=1, max_length=10)
@@ -66,9 +68,8 @@ class ModelIn(BaseModel):
     card: str = Field("", max_length=100_000)
     code_url: str | None = Field(None, max_length=512, description="A GitHub or GitLab address")
     parameters: int | None = Field(None, ge=0)
-    trained_on: list[DatasetAddress] = Field(default_factory=list, max_length=50)
 
-    _distinct_all = field_validator("tasks", "inputs", "languages", "tags", "trained_on")(_distinct)
+    _distinct_all = field_validator("tasks", "inputs", "languages", "tags")(_distinct)
 
 
 class ModelChange(BaseModel):
@@ -86,13 +87,12 @@ class ModelChange(BaseModel):
     card: str | None = Field(None, max_length=100_000)
     code_url: str | None = Field(None, max_length=512)
     parameters: int | None = Field(None, ge=0)
-    trained_on: list[DatasetAddress] | None = Field(None, max_length=50)
     confirm_private_training: bool | None = Field(
         None,
         description="Say yes to make public a model that was trained on a private dataset (it is refused otherwise)",
     )
 
-    _distinct_all = field_validator("languages", "tags", "trained_on")(lambda v: None if v is None else _distinct(v))
+    _distinct_all = field_validator("languages", "tags")(lambda v: None if v is None else _distinct(v))
 
     @model_validator(mode="after")
     def something_to_change(self) -> "ModelChange":
@@ -121,7 +121,8 @@ class ModelSummaryOut(BaseModel):
     visibility: Visibility
     code_url: str | None
     parameters: int | None
-    trained_on: list[str]
+    # The datasets its versions were trained on that you may know of (a private one you cannot read is not named).
+    trained_on: list[str] = Field(default_factory=list)
     downloads: int
     likes: int = Field(validation_alias="likes_count")
     liked: bool = False
@@ -135,7 +136,7 @@ class ModelSummaryOut(BaseModel):
 
     @classmethod
     def from_row(cls, row: ModelRow) -> "ModelSummaryOut":
-        return cls.model_validate(row.model).model_copy(update={"liked": row.liked})
+        return cls.model_validate(row.model).model_copy(update={"liked": row.liked, "trained_on": row.trained_on})
 
 
 class ModelOut(ModelSummaryOut):
@@ -153,7 +154,7 @@ class ModelOut(ModelSummaryOut):
             else None
         )
         return cls.model_validate(view.model).model_copy(
-            update={"liked": view.liked, "can_edit": view.can_edit, "serving": serving}
+            update={"liked": view.liked, "can_edit": view.can_edit, "serving": serving, "trained_on": view.trained_on}
         )
 
 
@@ -215,6 +216,11 @@ class ModelUploadIn(BaseModel):
         None, description="What it takes, gives and lets be set: set now, never changed (a new contract is a version)"
     )
     hyperparameters: Hyperparameters | None = None
+    trained_on: list[TrainedOnIn] = Field(
+        default_factory=list,
+        max_length=50,
+        description="The datasets it was trained on: each must exist, in the version said, and be readable by you",
+    )
 
 
 class CodeVersionIn(BaseModel):
@@ -225,6 +231,7 @@ class CodeVersionIn(BaseModel):
     label: str | None = Field(None, max_length=50)
     contract: ModelContract | None = None
     hyperparameters: Hyperparameters | None = None
+    trained_on: list[TrainedOnIn] = Field(default_factory=list, max_length=50)
 
 
 class ModelFileOut(BaseModel):
@@ -257,6 +264,8 @@ class ModelVersionOut(BaseModel):
     contract: ModelContract | None = None
     # What it was made with (a record, not a contract).
     hyperparameters: dict[str, Any] | None = None
+    # The datasets it was trained on, as links; a private one that you cannot read is not named.
+    trained_on: list[TrainedOnOut] = Field(default_factory=list)
     created_by: str
     created_by_username: str
     created_at: datetime
@@ -293,8 +302,52 @@ class ModelVersionOut(BaseModel):
             label=version.label,
             contract=ModelContract.model_validate(version.contract) if version.contract else None,
             hyperparameters=version.hyperparameters,
+            trained_on=[
+                TrainedOnOut(
+                    dataset=row.link.address if row.visible else None,
+                    private=row.link.private,
+                    version=row.link.dataset_version,
+                    split=row.link.split,
+                    task=row.link.task,
+                    rows=row.link.rows,
+                    role=row.link.role,
+                )
+                for row in view.datasets
+            ],
             created_by=version.created_by,
             created_by_username=version.created_by_username,
+            created_at=version.created_at,
+        )
+
+
+class ModelTrainedOnDatasetOut(BaseModel):
+    """A version of a model that was trained on a dataset."""
+
+    model: str = Field(description="`owner/name` of the model")
+    version: int
+    label: str | None
+    description: str
+    tasks: list[str]
+    dataset_version: int | None
+    split: str | None
+    task: str | None
+    rows: int | None
+    role: str
+    created_at: datetime
+
+    @classmethod
+    def of(cls, model: Any, version: Any, link: Any) -> "ModelTrainedOnDatasetOut":
+        return cls(
+            model=f"{model.owner}/{model.name}",
+            version=version.number,
+            label=version.label,
+            description=model.description,
+            tasks=model.tasks,
+            dataset_version=link.dataset_version,
+            split=link.split,
+            task=link.task,
+            rows=link.rows,
+            role=link.role,
             created_at=version.created_at,
         )
 

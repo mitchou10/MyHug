@@ -77,6 +77,8 @@ export interface ModelVersion {
   label: string | null
   /** What it takes, gives and lets be set when calling it; null for a version that did not say. */
   contract: Contract | null
+  /** The datasets it was trained on, as the reader may see them. */
+  trainedOn: TrainedOn[]
   /** What it was made with: a record, not a contract. */
   hyperparameters: Record<string, unknown> | null
   createdByUsername: string
@@ -199,4 +201,31 @@ export interface Evaluation {
   /** The training whose model this scores: its truth is the answers of the people to the rows held out. */
   trainingJob: string | null
   canEdit: boolean
+}
+
+/** A dataset a version was trained on; `dataset` is null when the reader may not be told which (a private one). */
+export interface TrainedOn {
+  dataset: string | null
+  private: boolean
+  /** Null for a link made before datasets had versions. */
+  version: number | null
+  split: string | null
+  task: string | null
+  rows: number | null
+  role: string
+}
+
+/** A version trained on a dataset, seen from the dataset. */
+export interface TrainedOnDataset {
+  model: string
+  version: number
+  label: string | null
+  description: string
+  tasks: string[]
+  datasetVersion: number | null
+  split: string | null
+  task: string | null
+  rows: number | null
+  role: string
+  createdAt: string
 }

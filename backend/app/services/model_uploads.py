@@ -22,6 +22,7 @@ from app.services.errors import (
     UploadNotFound,
 )
 from app.services.model_access import ModelAccess
+from app.services.model_contract import Identity
 from app.services.model_versions import ModelVersionService, new_file
 from app.services.paths import clean_path
 from app.storage import ObjectStore, PartInfo
@@ -85,11 +86,12 @@ class ModelUploadService:
         contract: dict | None = None,
         label: str | None = None,
         hyperparameters: dict | None = None,
+        trained_on: list[dict] | None = None,
     ) -> ModelUploadView:
         """Announces the files. Raises what is wrong with them (path, size, number, code) before anything is made."""
         model = await self._access.get_editable(actor, owner, name)
         checked = self._versions.check_code(code)
-        identity = await self._versions.check_identity(model, contract, label, hyperparameters)
+        identity = await self._versions.check_identity(actor, model, contract, label, hyperparameters, trained_on)
         if not files and not remove:
             raise NothingToCommit
         paths = [clean_path(file.path) for file in files]
@@ -109,9 +111,10 @@ class ModelUploadService:
             remove=[clean_path(path) for path in remove],
             message=message,
             code=checked.as_dict() if checked else None,
-            contract=identity[0],
-            label=identity[1],
-            hyperparameters=identity[2],
+            contract=identity.contract,
+            label=identity.label,
+            hyperparameters=identity.hyperparameters,
+            trained_on=identity.trained_on,
             created_by=actor.user_id,
             created_by_username=actor.username,
             expires_at=datetime.now(UTC) + self._session,
@@ -275,7 +278,7 @@ class ModelUploadService:
                 upload.message,
                 code,
                 upload.provenance,
-                identity=(upload.contract, upload.label, upload.hyperparameters),
+                identity=Identity(upload.contract, upload.label, upload.hyperparameters, upload.trained_on),
             )
             upload.status, upload.completed_at, upload.version_id = COMPLETED, datetime.now(UTC), version.id
             await self._uploads.commit()

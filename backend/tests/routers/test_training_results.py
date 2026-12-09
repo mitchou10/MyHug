@@ -83,6 +83,17 @@ async def test_the_files_become_a_version_of_a_model_that_says_where_it_comes_fr
     )
     version = (await client.get("/api/models/ada/movie-reviews-sentiment/versions/1")).json()
     assert version["status"] in ("pending", "ready") and version["files"][0]["path"] == "weights/model.bin"
+    assert version["trained_on"] == [  # a link the platform made itself, as for a model registered by hand
+        {
+            "dataset": "ada/movie-reviews",
+            "private": True,
+            "version": 1,
+            "split": None,
+            "task": "classification",
+            "rows": 5,
+            "role": "train",
+        }
+    ]
     # the platform knows what the version takes and gives, from the task it learnt
     assert version["contract"]["input"][0]["kind"] == "text"
     assert version["contract"]["output"]["task"] == "classification"

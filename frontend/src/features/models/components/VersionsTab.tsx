@@ -10,6 +10,7 @@ import type { Model, ModelVersion } from '../types'
 import { CodeReference } from './CodeReference'
 import { ContractPanel } from './ContractPanel'
 import { ProvenancePanel } from './ProvenancePanel'
+import { TrainedOnPanel } from './TrainedOnPanel'
 
 /** What a person reads of the state of a version: a worker reads its files before it is `ready`. */
 export function StatusBadge({ version }: { version: ModelVersion }) {
@@ -50,6 +51,7 @@ export function VersionsTab({ model }: { model: Model }) {
             {v.status === 'failed' && v.error && <p role="alert" className="text-xs text-destructive">{v.error}</p>}
             {v.code && <CodeReference code={v.code} />}
             <ContractPanel contract={v.contract} hyperparameters={v.hyperparameters} />
+            <TrainedOnPanel links={v.trainedOn} />
             {v.provenance && <ProvenancePanel provenance={v.provenance} />}
           </li>
         ))}
