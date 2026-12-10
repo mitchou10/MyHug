@@ -39,7 +39,15 @@ class CollectionRepository(Repository):
         await self._db.execute(delete(Collection).where(Collection.id == collection.id))
 
     async def page(
-        self, *, user_id: str, query: str | None, owner: str | None, sort: Sort, limit: int, offset: int
+        self,
+        *,
+        user_id: str,
+        query: str | None,
+        owner: str | None,
+        holds: str | None = None,
+        sort: Sort,
+        limit: int,
+        offset: int,
     ) -> tuple[list[Collection], int]:
         """One page of the collections the person may see (the public ones and their own), the latest changed first
         (or the most liked), and how many there are in all. `query` is looked for in the address, the title and the
@@ -47,6 +55,15 @@ class CollectionRepository(Repository):
         conditions = [or_(Collection.visibility == "public", Collection.created_by == user_id)]
         if owner:
             conditions.append(Collection.owner == owner.lower())
+        if holds:
+            kind, _, ref = holds.partition(":")
+            conditions.append(
+                Collection.id.in_(
+                    select(CollectionItem.collection_id).where(
+                        CollectionItem.type == kind, CollectionItem.ref == ref.lower()
+                    )
+                )
+            )
         if query:
             pattern = _like_pattern(query.strip())
             address = Collection.owner + "/" + Collection.slug

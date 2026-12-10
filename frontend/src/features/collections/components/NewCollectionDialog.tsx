@@ -5,7 +5,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { createCollection, updateCollection, type Collection } from '../store'
+import { useCreateCollection, useUpdateCollection } from '../api/collections'
+import type { Collection } from '../types'
 
 /** Creates a collection, or edits the title, the description and the visibility of one. */
 export function NewCollectionDialog({ open, onOpenChange, collection, onCreated }: { open: boolean; onOpenChange: (o: boolean) => void; collection?: Collection; onCreated?: (c: Collection) => void }) {
@@ -13,13 +14,17 @@ export function NewCollectionDialog({ open, onOpenChange, collection, onCreated 
   const [title, setTitle] = useState(collection?.title ?? '')
   const [description, setDescription] = useState(collection?.description ?? '')
   const [priv, setPriv] = useState(collection?.visibility === 'private')
+  const create = useCreateCollection()
+  const update = useUpdateCollection(collection)
+  const saving = create.isPending || update.isPending
+  const failure = create.error ?? update.error
 
   const valid = title.trim().length > 0
   const submit = () => {
     const visibility = priv ? 'private' : 'public'
-    if (collection) updateCollection(collection.id, { title: title.trim(), description: description.trim(), visibility })
-    else { onCreated?.(createCollection({ title, description, visibility })); setTitle(''); setDescription(''); setPriv(false) }
-    onOpenChange(false)
+    const done = () => onOpenChange(false)
+    if (collection) update.mutate({ title: title.trim(), description: description.trim(), visibility }, { onSuccess: done })
+    else create.mutate({ title, description, visibility }, { onSuccess: (made) => { onCreated?.(made); done() } })
   }
 
   return (
@@ -36,10 +41,11 @@ export function NewCollectionDialog({ open, onOpenChange, collection, onCreated 
             <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={priv} onChange={(e) => setPriv(e.target.checked)} />
             <span><span className="font-medium">{t('collections.fields.private')}</span><span className="block text-xs text-muted-foreground">{t('collections.fields.privateHint')}</span></span>
           </label>
+          {failure && <p role="alert" className="text-sm text-destructive">{failure.message}</p>}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('datasets.annotation.cancel')}</Button>
-          <Button disabled={!valid} onClick={submit}>{t(collection ? 'datasets.annotation.save' : 'datasets.annotation.create')}</Button>
+          <Button disabled={!valid || saving} onClick={submit}>{t(collection ? 'datasets.annotation.save' : 'datasets.annotation.create')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

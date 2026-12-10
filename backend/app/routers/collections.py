@@ -28,13 +28,22 @@ async def list_collections(
         str | None, Query(max_length=200, description="Looked for in the address, the title and the description")
     ] = None,
     owner: Annotated[str | None, Query(max_length=100, description="Only those of this person")] = None,
+    holds: Annotated[
+        str | None,
+        Query(
+            pattern=r"^(dataset|model):[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$",
+            description="Only those that hold this dataset or model, as `dataset:owner/name` or `model:owner/name`",
+        ),
+    ] = None,
     sort: Annotated[
         Literal["updated", "likes"], Query(description="The latest changed, or the most liked")
     ] = "updated",
     limit: Annotated[int, Query(ge=1, le=settings.PAGE_SIZE_MAX)] = 12,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Page[CollectionOut]:
-    found, total = await service.list_page(actor, query=q, owner=owner, sort=sort, limit=limit, offset=offset)
+    found, total = await service.list_page(
+        actor, query=q, owner=owner, holds=holds, sort=sort, limit=limit, offset=offset
+    )
     return Page(items=[CollectionOut.of(v) for v in found], total=total, limit=limit, offset=offset)
 
 

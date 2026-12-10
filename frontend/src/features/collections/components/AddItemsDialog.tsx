@@ -8,19 +8,19 @@ import { useDatasetList } from '@/features/datasets/api/datasets'
 import { NO_FILTERS as NO_DATASET_FILTERS } from '@/features/datasets/api/keys'
 import { useModelList } from '@/features/models/api/models'
 import { NO_FILTERS } from '@/features/models/types'
-import { addItem, hasItem, useCollections, type ItemType } from '../store'
+import { useAddItem } from '../api/collections'
+import type { Collection, ItemType } from '../types'
 
 /** Adds datasets and models to a collection: search, then add. */
-export function AddItemsDialog({ collectionId, open, onOpenChange }: { collectionId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function AddItemsDialog({ collection, open, onOpenChange }: { collection: Collection; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation()
-  const collection = useCollections().collections.find((c) => c.id === collectionId)
+  const add = useAddItem(collection)
   const [type, setType] = useState<ItemType>('dataset')
   const [query, setQuery] = useState('')
   // Both are searched on the server: only the ones the person can see come back.
   const search = useDeferredValue(query)
   const foundModels = useModelList({ ...NO_FILTERS, q: search }, type === 'model')
   const foundDatasets = useDatasetList({ ...NO_DATASET_FILTERS, q: search })
-  if (!collection) return null
 
   const q = query.trim().toLowerCase()
   const rows = (type === 'dataset'
@@ -46,11 +46,11 @@ export function AddItemsDialog({ collectionId, open, onOpenChange }: { collectio
         </div>
         <ul className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
           {rows.map((r) => {
-            const added = hasItem(collection, type, r.ref)
+            const added = collection.items.some((i) => i.type === type && i.ref === r.ref)
             return (
               <li key={r.ref} className="flex items-center gap-2 rounded-md border p-2.5 text-sm">
                 <div className="min-w-0 flex-1"><div className="truncate font-medium">{r.ref}</div><div className="line-clamp-1 text-xs text-muted-foreground">{r.text}</div></div>
-                <Button size="sm" variant={added ? 'ghost' : 'outline'} disabled={added} onClick={() => addItem(collection.id, { type, ref: r.ref })}>{added ? <><Check />{t('collections.added')}</> : <><Plus />{t('collections.addOne')}</>}</Button>
+                <Button size="sm" variant={added ? 'ghost' : 'outline'} disabled={added || add.isPending} onClick={() => add.mutate({ type, ref: r.ref })}>{added ? <><Check />{t('collections.added')}</> : <><Plus />{t('collections.addOne')}</>}</Button>
               </li>
             )
           })}

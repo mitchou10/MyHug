@@ -14,7 +14,8 @@ import { useModel } from '@/features/models/api/models'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AddItemsDialog } from '../components/AddItemsDialog'
 import { NewCollectionDialog } from '../components/NewCollectionDialog'
-import { canSee, deleteCollection, findCollection, isMine, moveItem, removeItem, setNote, toggleLike, useCollections } from '../store'
+import { useChangeItem, useCollection, useDeleteCollection, useLikeCollection, useRemoveItem } from '../api/collections'
+import type { Collection } from '../types'
 
 function Missing({ reference }: { reference: string }) {
   const { t } = useTranslation()
@@ -37,18 +38,24 @@ function DatasetItem({ owner, name, reference }: { owner: string; name: string; 
 
 /** One collection: what its author gathered and why. The author can edit it, reorder it and write a note on each item. */
 export function CollectionDetailPage() {
+  const { owner, slug } = useParams()
+  const found = useCollection(owner, slug)
+  if (found.isPending) return null
+  if (!found.data) return <NotFoundPage />
+  return <CollectionView c={found.data} />
+}
+
+function CollectionView({ c }: { c: Collection }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { owner, slug } = useParams()
-  const { collections, liked } = useCollections()
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const c = findCollection(collections, owner, slug)
-  if (!c || !canSee(c)) return <NotFoundPage />
-
-  const mine = isMine(c)
-  const isLiked = liked.has(c.id)
+  const like = useLikeCollection(c)
+  const remove = useDeleteCollection(c)
+  const take = useRemoveItem(c)
+  const change = useChangeItem(c)
+  const mine = c.canEdit
 
   return (
     <Container className="max-w-6xl py-6">
@@ -63,13 +70,13 @@ export function CollectionDetailPage() {
           {c.description && <p className="mt-3 max-w-3xl">{c.description}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant={isLiked ? 'default' : 'outline'} aria-pressed={isLiked} onClick={() => toggleLike(c.id)}><Heart />{formatCount(c.likes + (isLiked ? 1 : 0))}</Button>
+          <Button variant={c.liked ? 'default' : 'outline'} aria-pressed={c.liked} disabled={like.isPending} onClick={() => like.mutate(!c.liked)}><Heart />{formatCount(c.likes)}</Button>
           {mine && (
             <>
               <Button variant="outline" onClick={() => setAdding(true)}><Plus />{t('collections.addItems')}</Button>
               <Button variant="outline" onClick={() => setEditing(true)}><Pencil />{t('collections.edit')}</Button>
               {confirming
-                ? <Button variant="destructive" onClick={() => { deleteCollection(c.id); navigate('/collections') }}>{t('datasets.annotation.pre.dialog.confirmDelete')}</Button>
+                ? <Button variant="destructive" onClick={() => remove.mutate(undefined, { onSuccess: () => navigate('/collections') })}>{t('datasets.annotation.pre.dialog.confirmDelete')}</Button>
                 : <Button variant="ghost" onClick={() => setConfirming(true)} onBlur={() => setConfirming(false)}><Trash2 />{t('datasets.annotation.pre.dialog.delete')}</Button>}
             </>
           )}
@@ -86,10 +93,10 @@ export function CollectionDetailPage() {
               {item.type === 'dataset' ? <DatasetItem owner={o} name={n} reference={item.ref} /> : <ModelItem owner={o} name={n} reference={item.ref} />}
               {mine ? (
                 <div className="flex items-center gap-1">
-                  <Input className="h-8" aria-label={t('collections.note')} placeholder={t('collections.note')} defaultValue={item.note ?? ''} onBlur={(e) => setNote(c.id, item.type, item.ref, e.target.value.trim())} />
-                  <Button size="icon" variant="ghost" aria-label={t('collections.up')} disabled={i === 0} onClick={() => moveItem(c.id, i, -1)}><ArrowUp /></Button>
-                  <Button size="icon" variant="ghost" aria-label={t('collections.down')} disabled={i === c.items.length - 1} onClick={() => moveItem(c.id, i, 1)}><ArrowDown /></Button>
-                  <Button size="icon" variant="ghost" aria-label={t('collections.remove')} onClick={() => removeItem(c.id, item.type, item.ref)}><X /></Button>
+                  <Input className="h-8" aria-label={t('collections.note')} placeholder={t('collections.note')} defaultValue={item.note ?? ''} onBlur={(e) => e.target.value.trim() !== item.note && change.mutate({ type: item.type, ref: item.ref, note: e.target.value.trim() })} />
+                  <Button size="icon" variant="ghost" aria-label={t('collections.up')} disabled={i === 0} onClick={() => change.mutate({ type: item.type, ref: item.ref, position: i - 1 })}><ArrowUp /></Button>
+                  <Button size="icon" variant="ghost" aria-label={t('collections.down')} disabled={i === c.items.length - 1} onClick={() => change.mutate({ type: item.type, ref: item.ref, position: i + 1 })}><ArrowDown /></Button>
+                  <Button size="icon" variant="ghost" aria-label={t('collections.remove')} onClick={() => take.mutate({ type: item.type, ref: item.ref })}><X /></Button>
                 </div>
               ) : item.note ? <p className="px-1 text-sm text-muted-foreground italic">{item.note}</p> : null}
             </div>
@@ -97,7 +104,7 @@ export function CollectionDetailPage() {
         })}
       </div>
       {editing && <NewCollectionDialog open collection={c} onOpenChange={(o) => !o && setEditing(false)} />}
-      {adding && <AddItemsDialog collectionId={c.id} open onOpenChange={(o) => !o && setAdding(false)} />}
+      {adding && <AddItemsDialog collection={c} open onOpenChange={(o) => !o && setAdding(false)} />}
     </Container>
   )
 }

@@ -1395,15 +1395,13 @@
     "mine": "Les miennes",
     "sort": {
       "likes": "Plus aimées",
-      "updatedAt": "Récentes"
+      "updated": "Récentes"
     },
     "none": "Aucune collection ne correspond.",
     "back": "Toutes les collections",
     "empty": "Cette collection est vide. Ajoutez-y des datasets et des modèles.",
-    "datasets_one": "{{count}} dataset",
-    "datasets_other": "{{count}} datasets",
-    "models_one": "{{count}} modèle",
-    "models_other": "{{count}} modèles",
+    "items_one": "{{count}} élément",
+    "items_other": "{{count}} éléments",
     "fields": {
       "title": "Titre",
       "description": "Description",

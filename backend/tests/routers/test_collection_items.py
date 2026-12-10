@@ -201,3 +201,15 @@ async def test_deleting_a_collection_takes_its_items_with_it(client, login, db) 
     await add(client, "dataset", "ada/reviews")
     assert (await client.delete(ADA)).status_code == 204
     assert (await db.execute(text("SELECT count(*) FROM collection_items"))).scalar_one() == 0
+
+
+async def test_the_list_can_be_limited_to_the_collections_that_hold_an_item(client, login) -> None:
+    await stocked(client, login)
+    await make(client, "Other")
+    await add(client, "dataset", "ada/reviews")
+    await add(client, "model", "ada/mood")
+    held = lambda ref: client.get(f"{COLLECTIONS}?holds={ref}")  # noqa: E731
+    assert [c["slug"] for c in (await held("dataset:ada/reviews")).json()["items"]] == ["reading"]
+    assert [c["slug"] for c in (await held("model:ADA/mood")).json()["items"]] == ["reading"]
+    assert (await held("model:ada/reviews")).json()["items"] == []
+    assert (await held("nonsense")).status_code == 422

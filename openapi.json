@@ -2551,6 +2551,25 @@
             "description": "Only those of this person"
           },
           {
+            "name": "holds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(dataset|model):[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those that hold this dataset or model, as `dataset:owner/name` or `model:owner/name`",
+              "title": "Holds"
+            },
+            "description": "Only those that hold this dataset or model, as `dataset:owner/name` or `model:owner/name`"
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,

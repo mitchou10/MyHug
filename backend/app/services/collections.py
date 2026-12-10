@@ -129,10 +129,18 @@ class CollectionService:
         return self._view(actor, collection, items, None, liked)
 
     async def list_page(
-        self, actor: Actor, *, query: str | None, owner: str | None, sort: Sort, limit: int, offset: int
+        self,
+        actor: Actor,
+        *,
+        query: str | None,
+        owner: str | None,
+        holds: str | None = None,
+        sort: Sort,
+        limit: int,
+        offset: int,
     ) -> tuple[list[CollectionView], int]:
         found, total = await self._collections.page(
-            user_id=actor.user_id, query=query, owner=owner, sort=sort, limit=limit, offset=offset
+            user_id=actor.user_id, query=query, owner=owner, holds=holds, sort=sort, limit=limit, offset=offset
         )
         ids = [c.id for c in found]
         counts = await self._collections.counts(ids)

@@ -9046,6 +9046,8 @@ export interface operations {
                 q?: string | null;
                 /** @description Only those of this person */
                 owner?: string | null;
+                /** @description Only those that hold this dataset or model, as `dataset:owner/name` or `model:owner/name` */
+                holds?: string | null;
                 /** @description The latest changed, or the most liked */
                 sort?: "updated" | "likes";
                 limit?: number;
