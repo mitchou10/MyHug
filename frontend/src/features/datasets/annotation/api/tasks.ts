@@ -59,13 +59,13 @@ const labelBody = (type: ApiTaskType, l: LabelWrite) => ({
 /** The scale as the server takes it (snake_case). */
 const scaleBody = (s: Scale) => ({ min: s.min, max: s.max, step: s.step, unit: s.unit ?? null, min_label: s.minLabel ?? null, max_label: s.maxLabel ?? null })
 
-export interface NewTask { name: string; type: ApiTaskType; textColumn?: string; labels: LabelWrite[]; scale?: Scale; multiple?: boolean; maxPoints?: number; tracks?: string[] }
+export interface NewTask { name: string; type: ApiTaskType; textColumn?: string; labels: LabelWrite[]; scale?: Scale; multiple?: boolean; maxPoints?: number; tracks?: string[]; referenceColumn?: string; instruction?: string; maxAnswers?: number }
 
 export function useCreateTask(dataset: string) {
   const refresh = useRefresh()
   return useMutation({
     mutationFn: async (input: NewTask): Promise<ApiTask> =>
-      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: input.type, ...(input.textColumn ? { text_column: input.textColumn } : {}), labels: input.labels.map((l) => labelBody(input.type, l)), ...(input.scale ? { scale: scaleBody(input.scale) } : {}), ...(input.multiple ? { multiple: true } : {}), ...(input.maxPoints ? { max_points: input.maxPoints } : {}), ...(input.tracks?.length ? { tracks: input.tracks } : {}) } })),
+      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: input.type, ...(input.textColumn ? { text_column: input.textColumn } : {}), labels: input.labels.map((l) => labelBody(input.type, l)), ...(input.scale ? { scale: scaleBody(input.scale) } : {}), ...(input.multiple ? { multiple: true } : {}), ...(input.maxPoints ? { max_points: input.maxPoints } : {}), ...(input.tracks?.length ? { tracks: input.tracks } : {}), ...(input.referenceColumn ? { reference_column: input.referenceColumn } : {}), ...(input.instruction ? { instruction: input.instruction } : {}), ...(input.maxAnswers && input.maxAnswers > 1 ? { max_answers: input.maxAnswers } : {}) } })),
     onSuccess: refresh,
   })
 }
@@ -73,7 +73,7 @@ export function useCreateTask(dataset: string) {
 export function useUpdateTask(task: ApiTask) {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: async ({ scale, ...patch }: { name?: string; status?: 'open' | 'closed'; scale?: Scale }): Promise<ApiTask> => toTask(await api<WireTask>(one(task.id), { method: 'PATCH', json: { ...patch, ...(scale ? { scale: scaleBody(scale) } : {}) } })),
+    mutationFn: async ({ scale, ...patch }: { name?: string; status?: 'open' | 'closed'; scale?: Scale; instruction?: string }): Promise<ApiTask> => toTask(await api<WireTask>(one(task.id), { method: 'PATCH', json: { ...patch, ...(scale ? { scale: scaleBody(scale) } : {}) } })),
     onSuccess: refresh,
   })
 }
@@ -205,7 +205,7 @@ export function useDeleteAnswer(taskId: string) {
   })
 }
 
-export interface TaskEdit { name: string; status: 'open' | 'closed'; scale?: Scale; labels: ({ id: string } & LabelWrite)[] }
+export interface TaskEdit { name: string; status: 'open' | 'closed'; scale?: Scale; instruction?: string; labels: ({ id: string } & LabelWrite)[] }
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 const unchanged = (old: ApiLabel, l: LabelWrite) =>
@@ -220,7 +220,8 @@ export function useSaveTask(task: ApiTask) {
   return useMutation({
     mutationFn: async (edit: TaskEdit): Promise<ApiTask> => {
       const scaleChanged = !!edit.scale && JSON.stringify(scaleBody(edit.scale)) !== JSON.stringify(task.scale && scaleBody(task.scale))
-      if (edit.name !== task.name || edit.status !== task.status || scaleChanged) await api(one(task.id), { method: 'PATCH', json: { name: edit.name, status: edit.status, ...(scaleChanged ? { scale: scaleBody(edit.scale!) } : {}) } })
+      const askChanged = edit.instruction !== undefined && edit.instruction !== task.instruction
+      if (edit.name !== task.name || edit.status !== task.status || scaleChanged || askChanged) await api(one(task.id), { method: 'PATCH', json: { name: edit.name, status: edit.status, ...(scaleChanged ? { scale: scaleBody(edit.scale!) } : {}), ...(askChanged ? { instruction: edit.instruction } : {}) } })
       const known = new Map(task.labels.map((l) => [l.id, l]))
       for (const old of task.labels) if (!edit.labels.some((l) => l.id === old.id)) await api(`${one(task.id)}/labels/${encodeURIComponent(old.id)}`, { method: 'DELETE' })
       for (const label of edit.labels) {

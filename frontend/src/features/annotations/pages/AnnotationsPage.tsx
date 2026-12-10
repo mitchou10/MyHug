@@ -14,7 +14,7 @@ import { NO_FILTERS, STATUSES, type AnnotationFilters } from '../types'
 
 /** The kinds of task a person can look for, in the order of the dataset's own page. */
 const TYPES: ApiTaskType[] = [
-  'classification', 'ner', 'qa', 'row_label', 'regression', 'cell_review', 'column_schema',
+  'classification', 'ner', 'qa', 'text_to_text', 'row_label', 'regression', 'cell_review', 'column_schema',
   'image_classification', 'image_caption', 'image_vqa', 'image_detection', 'image_segmentation', 'image_polyline', 'image_keypoints', 'image_rating',
   'audio_classification', 'audio_caption', 'audio_segments', 'audio_transcription', 'audio_rating',
   'video_classification', 'video_caption', 'video_segments', 'video_tracking', 'video_rating',

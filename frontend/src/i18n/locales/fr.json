@@ -426,6 +426,10 @@
         "timeseries_rating": {
           "title": "Note de série",
           "hint": "Donner à chaque série une note sur une échelle : qualité, niveau d'anomalie, utilité…"
+        },
+        "text_to_text": {
+          "title": "Texte vers texte",
+          "hint": "Écrire le texte que chaque ligne doit donner : une traduction, un résumé, une réécriture, une réponse."
         }
       },
       "labelName": "Nom du label",
@@ -1025,6 +1029,24 @@
       },
       "rating": {
         "hint": "Choisir un nombre de {{min}} à {{max}}. L'accord entre annotateurs se mesure à la distance entre leurs nombres."
+      },
+      "write": {
+        "instruction": "Consigne",
+        "source": "Source",
+        "reference": "Référence",
+        "answer": "Votre texte",
+        "answerN": "Texte {{n}}",
+        "placeholder": "Écrire le texte…",
+        "remove": "Retirer le texte",
+        "copy": "Copier la source",
+        "add": "Ajouter un autre texte",
+        "count": "{{n}} sur {{max}}",
+        "hint": "Ctrl + Entrée pour valider",
+        "referenceColumn": "Colonne de références (facultatif)",
+        "noReference": "Pas de référence",
+        "referenceHint": "Montrée à côté de la source, pour comparer. Ce n'est pas une réponse.",
+        "instructionPlaceholder": "ex. Traduire en français",
+        "maxAnswers": "Textes par ligne (1 à 5)"
       }
     },
     "loading": "Chargement…",
