@@ -45,6 +45,14 @@ class ModelAccess:
             raise NotAllowed
         return model
 
+    async def get_runnable(self, actor: Actor, owner: str, name: str) -> Model:
+        """The model a person may serve with a program: one they can edit, or any they can read when the model lets
+        programs of other people serve it (the inputs of the calls go to them). ModelNotFound, or NotAllowed."""
+        model, role = await self.get_readable(actor, owner, name)
+        if role not in EDITORS and not model.allow_external_runtimes:
+            raise NotAllowed
+        return model
+
     async def get_readable_model(self, actor: Actor, model: Model) -> tuple[Model, str | None]:
         """The same, for a model that is already loaded."""
         role = await self.role(actor, model)

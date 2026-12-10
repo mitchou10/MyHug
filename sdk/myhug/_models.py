@@ -22,6 +22,7 @@ class Scope(StrEnum):
     write = "write"
     preannotator = "preannotator"
     trainer = "trainer"
+    model = "model"
 
 
 class ExpiresInDays(RootModel[int]):
@@ -1884,6 +1885,13 @@ class ModelChange(BaseModel):
     license: Annotated[License | None, Field(title="License")] = None
     tags: Annotated[Tags1 | None, Field(title="Tags")] = None
     visibility: Annotated[Visibility | None, Field(title="Visibility")] = None
+    allow_external_runtimes: Annotated[
+        bool | None,
+        Field(
+            description="Let a program that somebody who cannot edit this model runs serve it. The inputs of the calls go to that person. Off by default; turning it off stops what such a program takes from the next call on",
+            title="Allow External Runtimes",
+        ),
+    ] = None
     card: Annotated[Card | None, Field(title="Card")] = None
     code_url: Annotated[CodeUrl | None, Field(title="Code Url")] = None
     parameters: Annotated[Parameters | None, Field(title="Parameters")] = None
@@ -2023,6 +2031,9 @@ class ModelSummaryOut(BaseModel):
     license: Annotated[str, Field(title="License")]
     tags: Annotated[list[str], Field(title="Tags")]
     visibility: Annotated[Visibility, Field(title="Visibility")]
+    allow_external_runtimes: Annotated[
+        bool | None, Field(title="Allow External Runtimes")
+    ] = False
     code_url: Annotated[str | None, Field(title="Code Url")]
     parameters: Annotated[int | None, Field(title="Parameters")]
     trained_on: Annotated[list[str] | None, Field(title="Trained On")] = None
@@ -2319,7 +2330,7 @@ class PredictOut(BaseModel):
 
 class ProfileOut(BaseModel):
     avatar_version: Annotated[int | None, Field(title="Avatar Version")]
-    backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.47.0"
+    backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.48.0"
 
 
 class ProgressOut(BaseModel):
@@ -4219,6 +4230,9 @@ class ModelOut(BaseModel):
     license: Annotated[str, Field(title="License")]
     tags: Annotated[list[str], Field(title="Tags")]
     visibility: Annotated[Visibility, Field(title="Visibility")]
+    allow_external_runtimes: Annotated[
+        bool | None, Field(title="Allow External Runtimes")
+    ] = False
     code_url: Annotated[str | None, Field(title="Code Url")]
     parameters: Annotated[int | None, Field(title="Parameters")]
     trained_on: Annotated[list[str] | None, Field(title="Trained On")] = None

@@ -115,7 +115,7 @@ class ModelRuntimeService:
 
     async def _own(self, actor: Actor, owner: str, name: str, runtime: str):
         """The model the person edits, and their own runtime of it. Somebody else's looks like it does not exist."""
-        model = await self._access.get_editable(actor, owner, name)
+        model = await self._access.get_runnable(actor, owner, name)
         found = await self._runtimes.get(model.id, runtime)
         if found is None or found.owner_id != actor.user_id:
             raise RuntimeNotFound
@@ -124,7 +124,7 @@ class ModelRuntimeService:
     async def register(self, actor: Actor, owner: str, name: str, runtime: str, data: RuntimeInput) -> RuntimeView:
         """Says: here I am, and I serve these versions. The same call twice changes nothing; a call after a change
         replaces what it said, and brings back one that had left."""
-        model = await self._access.get_editable(actor, owner, name)
+        model = await self._access.get_runnable(actor, owner, name)
         values = await self._checked(model.id, runtime, data)
         found = await self._runtimes.get(model.id, runtime)
         if found is not None and found.owner_id != actor.user_id:

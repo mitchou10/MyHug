@@ -284,6 +284,10 @@ class InputTooLarge(ServiceError):
 class TooManyRequests(ServiceError):
     message = "Too many tries: wait a little"
 
+    def __init__(self, message: str | None = None, retry_after: int | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after  # seconds, for the `Retry-After` header
+
 
 # ---- access tokens
 class TokenNotFound(ServiceError):

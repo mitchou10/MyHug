@@ -134,7 +134,9 @@ def status_code_of(error: errors.ServiceError) -> int:
 def register_error_handlers(app: FastAPI) -> None:
     async def handle(request: Request, error: Exception) -> JSONResponse:
         assert isinstance(error, errors.ServiceError)
-        return JSONResponse({"detail": str(error)}, status_code=status_code_of(error))
+        retry = getattr(error, "retry_after", None)
+        headers = {"Retry-After": str(retry)} if retry else None
+        return JSONResponse({"detail": str(error)}, status_code=status_code_of(error), headers=headers)
 
     app.add_exception_handler(errors.ServiceError, handle)
 

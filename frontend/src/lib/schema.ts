@@ -1929,7 +1929,7 @@ export interface paths {
         };
         /**
          * The runtimes of a model, with whether they are there
-         * @description With `online`, only those that are (or are not) there: one that left stays listed, as offline. What a runtime runs on and its limits are for the people who can edit the model.
+         * @description With `online`, only those that are (or are not) there: one that left stays listed, as offline. What a runtime runs on and its limits are for the people who can edit the model. What a runtime says of itself (its versions, hardware, code version) is what its program declared: the platform checks none of it.
          */
         get: operations["list_runtimes_api_models__owner___name__runtimes_get"];
         put?: never;
@@ -1951,7 +1951,7 @@ export interface paths {
         get: operations["get_runtime_api_models__owner___name__runtimes__runtime__get"];
         /**
          * Register: say that I am here and which versions I serve
-         * @description Only for the people who can edit the model. The same call twice changes nothing; a call after a change replaces what it said, and brings back one that had left. A version that does not exist is refused.
+         * @description Only for the people who can edit the model, or anybody who can read it when the model lets programs of other people serve it (`allow_external_runtimes`, off by default). The same call twice changes nothing; a call after a change replaces what it said, and brings back one that had left. A version that does not exist is refused.
          */
         put: operations["register_api_models__owner___name__runtimes__runtime__put"];
         post?: never;
@@ -2211,7 +2211,9 @@ export interface components {
         /**
          * AccessTokenIn
          * @description A token to make. `write` includes `read`. `preannotator` is for a program that preannotates: it can register,
-         *     take work and send results for its owner's preannotators, and do nothing else (not even read).
+         *     take work and send results for its owner's preannotators, and do nothing else (not even read). `model` is the same
+         *     for a program that serves a model: it reaches the runtimes of a model (register, heartbeat, take calls, answer) and
+         *     reads the versions and files of models, and nothing else.
          */
         AccessTokenIn: {
             /**
@@ -2224,7 +2226,7 @@ export interface components {
              * @default read
              * @enum {string}
              */
-            scope: "read" | "write" | "preannotator" | "trainer";
+            scope: "read" | "write" | "preannotator" | "trainer" | "model";
             /**
              * Expires In Days
              * @description Empty: it does not expire
@@ -2247,7 +2249,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "read" | "write" | "preannotator" | "trainer";
+            scope: "read" | "write" | "preannotator" | "trainer" | "model";
             /** Prefix */
             prefix: string;
             /**
@@ -3158,7 +3160,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "read" | "write" | "preannotator" | "trainer";
+            scope: "read" | "write" | "preannotator" | "trainer" | "model";
             /** Prefix */
             prefix: string;
             /**
@@ -4566,6 +4568,11 @@ export interface components {
             tags?: string[] | null;
             /** Visibility */
             visibility?: ("public" | "private") | null;
+            /**
+             * Allow External Runtimes
+             * @description Let a program that somebody who cannot edit this model runs serve it. The inputs of the calls go to that person. Off by default; turning it off stops what such a program takes from the next call on
+             */
+            allow_external_runtimes?: boolean | null;
             /** Card */
             card?: string | null;
             /** Code Url */
@@ -4683,6 +4690,11 @@ export interface components {
              * @enum {string}
              */
             visibility: "public" | "private";
+            /**
+             * Allow External Runtimes
+             * @default false
+             */
+            allow_external_runtimes: boolean;
             /** Code Url */
             code_url: string | null;
             /** Parameters */
@@ -4809,6 +4821,11 @@ export interface components {
              * @enum {string}
              */
             visibility: "public" | "private";
+            /**
+             * Allow External Runtimes
+             * @default false
+             */
+            allow_external_runtimes: boolean;
             /** Code Url */
             code_url: string | null;
             /** Parameters */
@@ -5366,7 +5383,7 @@ export interface components {
             avatar_version: number | null;
             /**
              * Backend Version
-             * @default 0.47.0
+             * @default 0.48.0
              */
             backend_version: string;
         };

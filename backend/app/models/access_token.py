@@ -6,8 +6,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
-READ, WRITE, PREANNOTATOR, TRAINER = "read", "write", "preannotator", "trainer"
-SCOPES = (READ, WRITE, PREANNOTATOR, TRAINER)
+READ, WRITE, PREANNOTATOR, TRAINER, MODEL = "read", "write", "preannotator", "trainer", "model"
+SCOPES = (READ, WRITE, PREANNOTATOR, TRAINER, MODEL)
 
 
 class AccessToken(Base):

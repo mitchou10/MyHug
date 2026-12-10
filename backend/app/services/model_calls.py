@@ -118,7 +118,7 @@ class ModelCallService:
         await self._calls.end_leases(model.id, settings.MODEL_CALL_MAX_TRIES, settings.MODEL_CALL_QUEUE_SECONDS)
         await self._calls.forget(settings.MODEL_CALL_KEEP_SECONDS)
         if await self._calls.waiting(model.id) >= settings.MODEL_CALL_QUEUE_MAX:
-            raise TooManyRequests("Too many calls are waiting for this model: try again in a moment")
+            raise TooManyRequests("Too many calls are waiting for this model: try again in a moment", retry_after=5)
         call = ModelCall(
             model_id=model.id,
             version_number=version.number,
@@ -164,7 +164,7 @@ class ModelCallService:
     # ---- the runtime
 
     async def _own(self, actor: Actor, owner: str, name: str, runtime: str) -> tuple[Model, ModelRuntime]:
-        model = await self._access.get_editable(actor, owner, name)
+        model = await self._access.get_runnable(actor, owner, name)
         found = await self._runtimes.get(model.id, runtime)
         if found is None or found.owner_id != actor.user_id:
             raise RuntimeNotFound

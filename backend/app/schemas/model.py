@@ -86,6 +86,11 @@ class ModelChange(BaseModel):
     license: str | None = Field(None, max_length=100)
     tags: list[Tag] | None = Field(None, max_length=20)
     visibility: Visibility | None = None
+    allow_external_runtimes: bool | None = Field(
+        None,
+        description="Let a program that somebody who cannot edit this model runs serve it. The inputs of the calls go "
+        "to that person. Off by default; turning it off stops what such a program takes from the next call on",
+    )
     card: str | None = Field(None, max_length=100_000)
     code_url: str | None = Field(None, max_length=512)
     parameters: int | None = Field(None, ge=0)
@@ -121,6 +126,7 @@ class ModelSummaryOut(BaseModel):
     license: str
     tags: list[str]
     visibility: Visibility
+    allow_external_runtimes: bool = False
     code_url: str | None
     parameters: int | None
     # The datasets its versions were trained on that you may know of (a private one you cannot read is not named).

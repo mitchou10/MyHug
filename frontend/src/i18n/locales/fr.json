@@ -1400,13 +1400,15 @@
       "read": "Lecture",
       "write": "Lecture et écriture",
       "preannotator": "Préannotateur seulement",
-      "trainer": "Entraîneur seulement"
+      "trainer": "Entraîneur seulement",
+      "model": "Serveur de modèle seulement"
     },
     "scopeHint": {
       "read": "Lit ce que vous pouvez lire. Rien ne peut être modifié.",
       "write": "Lit, et modifie ce que vous pouvez modifier.",
       "preannotator": "Enregistrer vos préannotateurs, prendre le travail et envoyer les résultats. Rien d'autre : il ne lit rien.",
-      "trainer": "Enregistrer vos entraîneurs, prendre les travaux et envoyer l'avancement et le résultat. Rien d'autre : il ne reçoit que les données des travaux qu'on leur donne."
+      "trainer": "Enregistrer vos entraîneurs, prendre les travaux et envoyer l'avancement et le résultat. Rien d'autre : il ne reçoit que les données des travaux qu'on leur donne.",
+      "model": "Enregistrer les programmes qui servent vos modèles, prendre les appels et répondre. Rien d'autre : il ne reçoit que les entrées des appels qu'on lui donne, et il lit les versions et les fichiers des modèles pour les charger."
     },
     "expiry_one": "Après {{count}} jour",
     "expiry_other": "Après {{count}} jours",

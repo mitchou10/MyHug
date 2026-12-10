@@ -424,8 +424,9 @@ serve_model(Mood())  # `await aserve_model(Mood())` with asyncio
   A server that is busy or away is waited for.
 - `runtime_name` says how the program is called among the runtimes of the model (by default its class and the machine, so
   two programs do not replace each other); registering again replaces what it said before.
-- Limits and trust of a runtime (a token that reads only its calls) are #274: until then it runs with the token of the
-  person who registers it, who must be able to edit the model.
+- Run it with a token of the **Model server only** scope (made in your tokens page): it registers your runtimes, takes their
+  calls and answers them, and reads the versions and files of models to load them, nothing else. A person who cannot edit the
+  model may serve it only when the model allows it (`allow_external_runtimes`, off by default): the inputs go to them.
 - `Mood().dry_run(1, "a great film", contract=model.version(1).contract)` calls `predict` once with no server (on an
   example of the input when none is given) and checks the answer as the platform will; it raises `InvalidAnswer` telling
   every problem.
