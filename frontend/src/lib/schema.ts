@@ -695,8 +695,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One collection
-         * @description A private collection of somebody else answers 404, as if it did not exist.
+         * One collection, with what it holds in order
+         * @description The items are references (`owner/name`) and notes: the page asks for each dataset or model itself, so it shows what the reader may see. A private collection of somebody else answers 404, as if it did not exist.
          */
         get: operations["get_collection_api_collections__owner___slug__get"];
         put?: never;
@@ -707,6 +707,48 @@ export interface paths {
         head?: never;
         /** Change a collection: its owner only (403 for somebody who can only read it) */
         patch: operations["change_collection_api_collections__owner___slug__patch"];
+        trace?: never;
+    };
+    "/api/collections/{owner}/{slug}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the whole order in one call
+         * @description The body names every item of the collection once, and nothing else (422 otherwise).
+         */
+        put: operations["order_items_api_collections__owner___slug__items_put"];
+        /**
+         * Put a dataset or a model at the end of a collection
+         * @description Its owner only. Something the person cannot see is refused (422), as one that is already there (409). Later, when it becomes private or is deleted, it stays in the list: the page shows it as missing.
+         */
+        post: operations["add_item_api_collections__owner___slug__items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{owner}/{slug}/items/{type}/{item_owner}/{item_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take an item out of a collection */
+        delete: operations["remove_item_api_collections__owner___slug__items__type___item_owner___item_name__delete"];
+        options?: never;
+        head?: never;
+        /** Write the note of an item, and/or move it to a place (0 is the first) */
+        patch: operations["change_item_api_collections__owner___slug__items__type___item_owner___item_name__patch"];
         trace?: never;
     };
     "/api/models": {
@@ -3011,6 +3053,55 @@ export interface components {
             visibility?: ("public" | "private") | null;
         };
         /**
+         * CollectionDetailOut
+         * @description One collection with what it holds, in order: only the references and the notes, never a copy of a dataset or a
+         *     model (the page asks for each, and so shows what its reader may see).
+         */
+        CollectionDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Owner */
+            owner: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "public" | "private";
+            /** Created By Username */
+            created_by_username: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Can Edit
+             * @default false
+             */
+            can_edit: boolean;
+            /**
+             * Items Count
+             * @default 0
+             */
+            items_count: number;
+            /** Items */
+            items?: components["schemas"]["CollectionItemOut"][];
+        };
+        /**
          * CollectionIn
          * @description A collection to make, in your own name. Its address is `{your name}/{slug}`, the slug is made from the title.
          */
@@ -3028,6 +3119,71 @@ export interface components {
              * @enum {string}
              */
             visibility: "public" | "private";
+        };
+        /**
+         * CollectionItemChange
+         * @description What to change in an item: its note (empty: no note) and/or its place (0 is the first).
+         */
+        CollectionItemChange: {
+            /** Note */
+            note?: string | null;
+            /** Position */
+            position?: number | null;
+        };
+        /**
+         * CollectionItemIn
+         * @description A dataset or a model to put at the end of a collection, as `owner/name`, with why it is there.
+         */
+        CollectionItemIn: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "dataset" | "model";
+            /** Ref */
+            ref: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** CollectionItemOut */
+        CollectionItemOut: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "dataset" | "model";
+            /** Ref */
+            ref: string;
+            /** Note */
+            note: string;
+            /** Position */
+            position: number;
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+        };
+        /** CollectionItemRef */
+        CollectionItemRef: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "dataset" | "model";
+            /** Ref */
+            ref: string;
+        };
+        /**
+         * CollectionOrderIn
+         * @description The whole order: every item of the collection once, nothing else.
+         */
+        CollectionOrderIn: {
+            /** Items */
+            items: components["schemas"]["CollectionItemRef"][];
         };
         /** CollectionOut */
         CollectionOut: {
@@ -3066,6 +3222,11 @@ export interface components {
              * @default false
              */
             can_edit: boolean;
+            /**
+             * Items Count
+             * @default 0
+             */
+            items_count: number;
         };
         /**
          * ColumnDescriptionIn
@@ -8892,7 +9053,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CollectionOut"];
+                    "application/json": components["schemas"]["CollectionDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -8924,7 +9085,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CollectionOut"];
+                    "application/json": components["schemas"]["CollectionDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -8990,7 +9151,151 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CollectionOut"];
+                    "application/json": components["schemas"]["CollectionDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_items_api_collections__owner___slug__items_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_item_api_collections__owner___slug__items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionItemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_item_api_collections__owner___slug__items__type___item_owner___item_name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                slug: string;
+                type: "dataset" | "model";
+                item_owner: string;
+                item_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_item_api_collections__owner___slug__items__type___item_owner___item_name__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                slug: string;
+                type: "dataset" | "model";
+                item_owner: string;
+                item_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionItemChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionItemOut"];
                 };
             };
             /** @description Validation Error */

@@ -11,11 +11,23 @@ from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 
-from app.models import Collection
+from app.config import settings
+from app.models import Collection, CollectionItem
 from app.repositories.collections import CollectionRepository
 from app.services.actor import Actor
+from app.services.dataset_access import DatasetAccess
 from app.services.datasets import namespace_of
-from app.services.errors import CollectionNotFound, DuplicateName, NotAllowed
+from app.services.errors import (
+    CollectionItemNotFound,
+    CollectionItemTaken,
+    CollectionNotFound,
+    DatasetNotFound,
+    DuplicateName,
+    InvalidCollectionItem,
+    ModelNotFound,
+    NotAllowed,
+)
+from app.services.model_access import ModelAccess
 
 SLUG_MAX = 100
 TRIES = 5
@@ -27,6 +39,9 @@ class CollectionView:
 
     collection: Collection
     can_edit: bool
+    # How many it holds, and (for one collection, not a list) which, in order.
+    count: int = 0
+    items: list[CollectionItem] | None = None
 
 
 def slugify(title: str) -> str:
@@ -50,12 +65,19 @@ def free_slug(base: str, taken: set[str]) -> str:
 
 
 class CollectionService:
-    def __init__(self, collections: CollectionRepository) -> None:
+    def __init__(self, collections: CollectionRepository, datasets: DatasetAccess, models: ModelAccess) -> None:
         self._collections = collections
+        self._datasets = datasets
+        self._models = models
 
     @staticmethod
-    def _view(actor: Actor, collection: Collection) -> CollectionView:
-        return CollectionView(collection, collection.created_by == actor.user_id)
+    def _view(
+        actor: Actor, collection: Collection, items: list[CollectionItem] | None = None, count: int | None = None
+    ) -> CollectionView:
+        found = len(items) if items is not None else 0
+        return CollectionView(
+            collection, collection.created_by == actor.user_id, found if count is None else count, items
+        )
 
     async def _readable(self, actor: Actor, owner: str, slug: str) -> Collection:
         """The collection, or CollectionNotFound: a private one that is not yours looks like it does not exist."""
@@ -96,7 +118,8 @@ class CollectionService:
         raise DuplicateName("A free address could not be found for this collection: try again")
 
     async def get(self, actor: Actor, owner: str, slug: str) -> CollectionView:
-        return self._view(actor, await self._readable(actor, owner, slug))
+        collection = await self._readable(actor, owner, slug)
+        return self._view(actor, collection, await self._collections.items_of(collection.id))
 
     async def list_page(
         self, actor: Actor, *, query: str | None, owner: str | None, limit: int, offset: int
@@ -104,7 +127,8 @@ class CollectionService:
         found, total = await self._collections.page(
             user_id=actor.user_id, query=query, owner=owner, limit=limit, offset=offset
         )
-        return [self._view(actor, c) for c in found], total
+        counts = await self._collections.counts([c.id for c in found])
+        return [self._view(actor, c, None, counts.get(c.id, 0)) for c in found], total
 
     async def update(self, actor: Actor, owner: str, slug: str, changes: dict[str, Any]) -> CollectionView:
         """Changes what is in `changes`. The address stays: a link to the collection must keep working."""
@@ -113,9 +137,102 @@ class CollectionService:
             setattr(collection, column, value.strip() if isinstance(value, str) else value)
         collection.updated_at = datetime.now(UTC)
         await self._collections.commit()
-        return self._view(actor, collection)
+        return self._view(actor, collection, await self._collections.items_of(collection.id))
 
     async def delete(self, actor: Actor, owner: str, slug: str) -> None:
         collection = await self._own(actor, owner, slug)
         await self._collections.delete(collection)
         await self._collections.commit()
+
+    # ---- the items
+
+    async def _check_visible(self, actor: Actor, type: str, ref: str) -> None:
+        """What goes in a collection is something the person can see: a private dataset or model of somebody else
+        looks like it does not exist. (Later, when it becomes private or is deleted, it stays: the page shows it as
+        missing.)"""
+        owner, _, name = ref.partition("/")
+        try:
+            if type == "dataset":
+                await self._datasets.get_readable(actor, owner, name)
+            else:
+                await self._models.get_readable(actor, owner, name)
+        except (DatasetNotFound, ModelNotFound):
+            raise InvalidCollectionItem(f"{ref} does not exist, or you cannot see it") from None
+
+    async def _touch(self, collection: Collection) -> None:
+        collection.updated_at = datetime.now(UTC)
+        await self._collections.commit()
+
+    async def add_item(self, actor: Actor, owner: str, slug: str, *, type: str, ref: str, note: str) -> CollectionItem:
+        """Puts a dataset or a model at the end. CollectionItemTaken when it is there, InvalidCollectionItem for one the
+        person cannot see or when the collection is full."""
+        collection = await self._own(actor, owner, slug)
+        items = await self._collections.items_of(collection.id)
+        if any(i.type == type and i.ref == ref for i in items):
+            raise CollectionItemTaken
+        if len(items) >= settings.COLLECTION_ITEMS_MAX:
+            raise InvalidCollectionItem(f"A collection holds at most {settings.COLLECTION_ITEMS_MAX} items")
+        await self._check_visible(actor, type, ref)
+        item = CollectionItem(collection_id=collection.id, type=type, ref=ref, position=len(items), note=note.strip())
+        self._collections.add_item(item)
+        collection.updated_at = datetime.now(UTC)
+        try:
+            await self._collections.commit()
+        except IntegrityError:  # the same item added at the same time: it is there
+            await self._collections.rollback()
+            raise CollectionItemTaken from None
+        return item
+
+    async def _held(self, collection: Collection, type: str, ref: str) -> tuple[CollectionItem, list[CollectionItem]]:
+        items = await self._collections.items_of(collection.id)
+        found = next((i for i in items if i.type == type and i.ref == ref), None)
+        if found is None:
+            raise CollectionItemNotFound
+        return found, items
+
+    async def update_item(
+        self,
+        actor: Actor,
+        owner: str,
+        slug: str,
+        type: str,
+        ref: str,
+        *,
+        note: str | None = None,
+        position: int | None = None,
+    ) -> CollectionItem:
+        """Writes the note of an item (empty: no note) and/or moves it to a place (0 is the first); the others keep
+        their order."""
+        collection = await self._own(actor, owner, slug)
+        item, items = await self._held(collection, type, ref)
+        if position is not None and position >= len(items):
+            raise InvalidCollectionItem(f"There are {len(items)} items: a place is from 0 to {len(items) - 1}")
+        if note is not None:
+            item.note = note.strip()
+        if position is not None:
+            items.remove(item)
+            items.insert(position, item)
+            for number, one in enumerate(items):
+                one.position = number
+        await self._touch(collection)
+        return item
+
+    async def remove_item(self, actor: Actor, owner: str, slug: str, type: str, ref: str) -> None:
+        collection = await self._own(actor, owner, slug)
+        item, items = await self._held(collection, type, ref)
+        await self._collections.delete_item(item)
+        for number, one in enumerate(i for i in items if i is not item):
+            one.position = number
+        await self._touch(collection)
+
+    async def reorder(self, actor: Actor, owner: str, slug: str, order: list[tuple[str, str]]) -> list[CollectionItem]:
+        """Replaces the whole order in one call: it must name every item once, and nothing else."""
+        collection = await self._own(actor, owner, slug)
+        items = await self._collections.items_of(collection.id)
+        by_key = {(i.type, i.ref): i for i in items}
+        if len(set(order)) != len(order) or set(order) != set(by_key):
+            raise InvalidCollectionItem("The order names every item of the collection once, and nothing else")
+        for number, key in enumerate(order):
+            by_key[key].position = number
+        await self._touch(collection)
+        return sorted(items, key=lambda i: i.position)

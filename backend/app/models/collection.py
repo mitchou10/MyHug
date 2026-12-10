@@ -1,13 +1,15 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Index, String, Text, UniqueConstraint, Uuid, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
 PUBLIC, PRIVATE = "public", "private"
 VISIBILITIES = (PUBLIC, PRIVATE)
+DATASET, MODEL = "dataset", "model"
+ITEM_TYPES = (DATASET, MODEL)
 
 
 class Collection(Base):
@@ -33,3 +35,23 @@ class Collection(Base):
     created_by_username: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CollectionItem(Base):
+    """A dataset or a model in a collection, as `owner/name`, with why it is there. A reference, never a copy: it is not
+    a foreign key, so an item that becomes private or is deleted stays in the list (the page shows it as missing)."""
+
+    __tablename__ = "collection_items"
+    __table_args__ = (
+        CheckConstraint(f"type IN ({', '.join(repr(t) for t in ITEM_TYPES)})", name="type"),
+        CheckConstraint("position >= 0", name="position"),
+        Index("ix_collection_items_collection_id_position", "collection_id", "position"),
+    )
+
+    collection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("collections.id", ondelete="CASCADE"), primary_key=True)
+    type: Mapped[str] = mapped_column(String(10), primary_key=True)
+    # `owner/name`, in lower case.
+    ref: Mapped[str] = mapped_column(String(201), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

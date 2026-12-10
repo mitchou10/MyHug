@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from app.schemas.dataset import Visibility
 from app.services.collections import CollectionView
@@ -61,7 +61,84 @@ class CollectionOut(BaseModel):
     updated_at: datetime
     # Whether the person who asks may change or delete it: its owner, nobody else.
     can_edit: bool = False
+    # How many datasets and models it holds.
+    items_count: int = 0
 
     @classmethod
     def of(cls, view: CollectionView) -> "CollectionOut":
-        return cls.model_validate(view.collection).model_copy(update={"can_edit": view.can_edit})
+        return cls.model_validate(view.collection).model_copy(
+            update={"can_edit": view.can_edit, "items_count": view.count}
+        )
+
+
+class CollectionDetailOut(CollectionOut):
+    """One collection with what it holds, in order: only the references and the notes, never a copy of a dataset or a
+    model (the page asks for each, and so shows what its reader may see)."""
+
+    items: list["CollectionItemOut"] = Field(default_factory=list)
+
+    @classmethod
+    def of(cls, view: CollectionView) -> "CollectionDetailOut":
+        base = CollectionOut.of(view)
+        return cls(**base.model_dump(), items=[CollectionItemOut.model_validate(i) for i in view.items or []])
+
+
+Ref = Annotated[
+    str,
+    BeforeValidator(lambda value: value.strip().lower() if isinstance(value, str) else value),
+    StringConstraints(pattern=r"^[a-z0-9._-]+/[a-z0-9._-]+$", max_length=201),
+]
+Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+ItemType = Literal["dataset", "model"]
+
+
+class CollectionItemIn(BaseModel):
+    """A dataset or a model to put at the end of a collection, as `owner/name`, with why it is there."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: ItemType
+    ref: Ref
+    note: Note = ""
+
+
+class CollectionItemChange(BaseModel):
+    """What to change in an item: its note (empty: no note) and/or its place (0 is the first)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    note: Note | None = None
+    position: int | None = Field(None, ge=0, le=10_000)
+
+    @model_validator(mode="after")
+    def something_to_change(self) -> "CollectionItemChange":
+        if not self.model_fields_set:
+            raise ValueError("Send at least one field to change")
+        if any(getattr(self, field) is None for field in self.model_fields_set):
+            raise ValueError("A field that is sent cannot be null")
+        return self
+
+
+class CollectionItemRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: ItemType
+    ref: Ref
+
+
+class CollectionOrderIn(BaseModel):
+    """The whole order: every item of the collection once, nothing else."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[CollectionItemRef] = Field(max_length=1000)
+
+
+class CollectionItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    type: ItemType
+    ref: str
+    note: str
+    position: int
+    added_at: datetime

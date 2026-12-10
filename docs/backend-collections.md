@@ -30,4 +30,24 @@ Table `collections`: `id`, `owner` (l'espace de noms: le nom de la personne), `s
 - Qui peut changer: le propriétaire seul. Un lecteur d'une collection publique reçoit **403**, une privée qui n'est pas la
   sienne **404**, un admin n'a pas plus de droits qu'un autre.
 
-Pas encore: les éléments (#213), les likes (#214), l'écran qui s'en sert (#215), le SDK (#216).
+## Les éléments (issue #213)
+
+Table `collection_items`: la collection, le `type` (`dataset` ou `model`), la référence `owner/name` (en minuscules), la
+`position` (0, 1, 2… sans trou), la `note` et la date d'ajout. Une référence est unique dans une collection (un jeu et un
+modèle peuvent porter le même nom). Ce n'est **pas** une clé étrangère: un jeu ou un modèle qui devient privé ou qui est
+supprimé reste dans la liste, et la page le montre comme manquant. Supprimer la collection supprime ses éléments.
+
+- Le **détail** d'une collection (`GET`, et ce que rendent `POST` et `PATCH`) donne `items` dans l'ordre: la référence et la
+  note, jamais une copie. La **liste** ne donne que `items_count`.
+- `POST …/items` `{type, ref, note?}` ajoute à la fin (201). Refusé (422) si la personne ne voit pas ce jeu ou ce modèle (le
+  privé d'un autre est comme s'il n'existait pas), si la collection est pleine (`COLLECTION_ITEMS_MAX`, 200), ou si la
+  référence est mal écrite; refusé (409) s'il y est déjà.
+- `PATCH …/items/{type}/{owner}/{name}` `{note?, position?}` écrit la note (vide: plus de note) et/ou déplace l'élément à une
+  place (0 est la première); les autres gardent leur ordre. 422 hors des places, 404 s'il n'est pas dans la collection.
+- `PUT …/items` `{items: [{type, ref}, …]}` remplace tout l'ordre d'un coup: il nomme chaque élément **une fois** et rien
+  d'autre (422 sinon, rien ne change).
+- `DELETE …/items/{type}/{owner}/{name}` l'enlève, les places se referment.
+- Le propriétaire seul y touche (403 pour un lecteur, admin compris; 404 pour la privée d'un autre). Chaque changement met la
+  collection en tête de la liste (`updated_at`).
+
+Pas encore: les likes (#214), l'écran qui s'en sert (#215), le SDK (#216).
