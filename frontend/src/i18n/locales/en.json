@@ -1400,13 +1400,15 @@
       "read": "Read",
       "write": "Read and write",
       "preannotator": "Preannotator only",
-      "trainer": "Trainer only"
+      "trainer": "Trainer only",
+      "model": "Model server only"
     },
     "scopeHint": {
       "read": "Read what you can read. Nothing can be changed.",
       "write": "Read, and change what you can change.",
       "preannotator": "Register, take the work and send the results of your preannotators. Nothing else: it reads nothing.",
-      "trainer": "Register, take the jobs and send the progress and the result of your trainers. Nothing else: it only gets the data of the jobs given to them."
+      "trainer": "Register, take the jobs and send the progress and the result of your trainers. Nothing else: it only gets the data of the jobs given to them.",
+      "model": "Register, take the calls and answer for the programs that serve your models. Nothing else: it only gets the inputs of the calls given to it, and it reads the versions and files of models to load them."
     },
     "expiry_one": "After {{count}} day",
     "expiry_other": "After {{count}} days",

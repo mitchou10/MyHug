@@ -16,7 +16,8 @@ Runtime = Annotated[str, Path(min_length=1, max_length=100)]
     "",
     summary="The runtimes of a model, with whether they are there",
     description="With `online`, only those that are (or are not) there: one that left stays listed, as offline. What "
-    "a runtime runs on and its limits are for the people who can edit the model.",
+    "a runtime runs on and its limits are for the people who can edit the model. What a runtime says of itself (its "
+    "versions, hardware, code version) is what its program declared: the platform checks none of it.",
 )
 async def list_runtimes(
     owner: str,
@@ -31,8 +32,10 @@ async def list_runtimes(
 @router.put(
     "/{runtime}",
     summary="Register: say that I am here and which versions I serve",
-    description="Only for the people who can edit the model. The same call twice changes nothing; a call after a "
-    "change replaces what it said, and brings back one that had left. A version that does not exist is refused.",
+    description="Only for the people who can edit the model, or anybody who can read it when the model lets programs "
+    "of other people serve it (`allow_external_runtimes`, off by default). The same call twice changes nothing; a call "
+    "after a change replaces what it said, and brings back one that had left. A version that does not exist is "
+    "refused.",
 )
 async def register(
     owner: str, name: str, runtime: Runtime, data: RuntimeIn, actor: ActorDep, service: ModelRuntimeServiceDep

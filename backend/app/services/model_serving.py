@@ -2,6 +2,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from app.config import settings
 from app.models import ModelEndpoint
 from app.models.model_endpoint import CUSTOM, MLFLOW
 from app.repositories.models import ModelRepository
@@ -156,6 +157,19 @@ class ModelServingService:
             raise NoEndpoint
         await self._models.commit()
 
+    async def _within_limits(self, actor: Actor, model_id) -> None:
+        """The calls that wait for a program are counted by person (over all the models, then on this one in a day) and
+        by model (a minute, a day). Past a limit: TooManyRequests, with a hint of when to come back."""
+        who, which = f"predict:{actor.user_id}", f"model:{model_id}"
+        for key, limit, seconds, retry in (
+            (who, self._rate, 60, 60),
+            (f"{who}:{which}:day", settings.MODEL_CALLS_PERSON_PER_DAY, 86400, 3600),
+            (f"{which}:minute", settings.MODEL_CALLS_PER_MINUTE, 60, 60),
+            (f"{which}:day", settings.MODEL_CALLS_PER_DAY, 86400, 3600),
+        ):
+            if not await self._limiter.allow(key, limit, seconds):
+                raise TooManyRequests(retry_after=retry)
+
     async def predict(
         self,
         actor: Actor,
@@ -176,8 +190,7 @@ class ModelServingService:
         BadEndpointAnswer."""
         model, _ = await self._access.get_readable(actor, owner, name)
         if await self._calls.online(model.id):
-            if not await self._limiter.allow(f"predict:{actor.user_id}", self._rate):
-                raise TooManyRequests
+            await self._within_limits(actor, model.id)
             return await self._calls.ask(actor, model, value, params or {}, version, wait)
         endpoint = await self._models.get_endpoint(model.id)
         if endpoint is None:

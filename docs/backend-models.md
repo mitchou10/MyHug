@@ -501,6 +501,32 @@ plateforme n'exécute rien. Même mécanique que les pré-annotateurs: l'attente
   Le balayage (`/internal/expire-uploads`) fait aussi ce ménage.
 - Les appels interactifs des pré-annotateurs ne changent pas.
 
+### La confiance, les limites (issue #274)
+
+Un runtime reçoit les entrées de ceux qui appellent le modèle et fait tourner du code que la plateforme ne contrôle pas.
+
+- **Un jeton `model`** n'atteint que `/api/models/{owner}/{name}/runtimes…` (enregistrer, signe de vie, `claim`, `result`,
+  `fail`) et, **en lecture seulement**, `…/versions…` et `…/files…` pour télécharger les poids. Ni les appels, ni les
+  datasets, ni les tâches, ni les jetons. Il agit comme son propriétaire: un runtime ne reçoit jamais que les appels de sa
+  file. Limite connue: la lecture des versions et des fichiers vaut pour tous les modèles que le propriétaire peut lire (la
+  portée est une règle de chemin, elle ne connaît pas le modèle servi).
+- **Qui fait tourner**: un éditeur du modèle, ou n'importe qui qui peut le lire quand le modèle l'autorise
+  (`allow_external_runtimes`, **faux par défaut**, changé par un éditeur avec `PATCH`): les entrées partent chez cette
+  personne. Un modèle privé n'est jamais servi par quelqu'un qui ne le voit pas (404). Couper l'interrupteur refuse tout de
+  suite `claim`, `result`, `fail` et le signe de vie de ces programmes (403); ils passent hors ligne après le délai habituel.
+- **Qui appelle**: ceux qui lisent le modèle (privé: ceux qui y ont accès); un appel se relit par celui qui l'a fait et par
+  les éditeurs. Les entrées ne sont jamais écrites dans les journaux et ne sont gardées que `MODEL_CALL_KEEP_SECONDS` après
+  la fin.
+- **Limites** (réglages, avec des défauts): taille de l'entrée (`SERVING_MAX_BODY_BYTES`) et de la réponse
+  (`SERVING_MAX_RESPONSE_BYTES`), file (`MODEL_CALL_QUEUE_MAX`), runtimes par modèle (`MODEL_RUNTIMES_MAX`), appels à la fois
+  par runtime (`max_calls`), bail et essais, et le débit: par personne toutes sources confondues (`SERVING_RATE_PER_MINUTE`),
+  par personne et par modèle par jour (`MODEL_CALLS_PERSON_PER_DAY`), par modèle par minute et par jour
+  (`MODEL_CALLS_PER_MINUTE`, `MODEL_CALLS_PER_DAY`). Au-delà: **429** avec `Retry-After` (une indication: 60 s pour une
+  minute, 3600 s pour un jour, 5 s pour une file pleine).
+- **Ce qu'un runtime dit de lui est déclaré**: ses versions, son matériel, la version de son code. La plateforme n'en
+  vérifie rien; seul le temps entre l'appel et la réponse (`took_ms`) est mesuré par elle.
+- Pas encore: l'interrupteur sur la page du modèle et l'avertissement « les entrées partent chez cette personne » (#273).
+
 ### Le SDK d'un runtime (issue #272)
 
 `myhug.ModelRuntime` + `serve_model(runtime)` (`await aserve_model(runtime)` en asyncio) sont le contrat côté programme, comme

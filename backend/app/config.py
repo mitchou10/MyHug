@@ -84,6 +84,12 @@ class Settings(BaseSettings):
     MODEL_CALL_QUEUE_SECONDS: int = 120
     MODEL_CALL_KEEP_SECONDS: int = 600
     MODEL_CALL_QUEUE_MAX: int = 100
+    # What may be asked of a model that takes calls, besides the rate of a person over all the models
+    # (SERVING_RATE_PER_MINUTE): by person and by model in a day, and by model in a minute and in a day. Past them, 429
+    # with a Retry-After.
+    MODEL_CALLS_PERSON_PER_DAY: int = 2000
+    MODEL_CALLS_PER_MINUTE: int = 300
+    MODEL_CALLS_PER_DAY: int = 20000
     TRAINER_MAX_JOBS: int = 16
     # Training jobs: how long a lease lasts without a heartbeat, how many tries a job has, how long it may run, the most
     # rows it holds, the jobs a task may have in a day, what has to be there to learn from (rows to train on, rows held

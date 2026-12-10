@@ -1,7 +1,19 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, Index, Integer, String, Text, UniqueConstraint, Uuid, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    func,
+)
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -49,6 +61,9 @@ class Model(Base):
     license: Mapped[str] = mapped_column(String(100), default="", server_default="")
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(50)), default=list, server_default="{}")
     visibility: Mapped[str] = mapped_column(String(10), default=PUBLIC, server_default=PUBLIC)
+    # Whether a program that somebody who cannot edit the model runs may serve it. The inputs of the calls go to that
+    # person, so it is off until an editor says otherwise.
+    allow_external_runtimes: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # The README, in markdown.
     card: Mapped[str] = mapped_column(Text, default="", server_default="")
     # Where the code of the model lives (a GitHub or GitLab repository), as a link for the page. The code that goes with

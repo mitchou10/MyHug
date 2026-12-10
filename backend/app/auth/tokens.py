@@ -5,6 +5,7 @@ owner has on the data (looked up at every call, so taking someone off a model ta
 it is never an administrator, a `read` token cannot change anything, and no token can manage tokens or the profile."""
 
 import hashlib
+import re
 import secrets
 
 from fastapi import HTTPException, Request, status
@@ -20,6 +21,12 @@ READS_BY_POST = ("/predict",)
 PREANNOTATOR_ROUTES = "/api/preannotators"
 # All a `trainer` token reaches: the routes of the trainers (and those check that they are its owner's).
 TRAINER_ROUTES = "/api/trainers"
+
+
+# All a `model` token reaches: the runtimes of a model (and those check that they are its owner's), and, to read, the
+# versions of a model with their files, which a runtime downloads to load the weights. Not its calls, nor a dataset.
+MODEL_RUNTIME_ROUTES = re.compile(r"^/api/models/[^/]+/[^/]+/runtimes(/|$)")
+MODEL_VERSION_ROUTES = re.compile(r"^/api/models/[^/]+/[^/]+/(versions|files)(/|$)")
 
 
 def generate() -> str:
@@ -46,5 +53,9 @@ def check_use(request: Request, scope: str) -> None:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "This token is only for trainers")
         if "dataset" in request.query_params:  # listing what others share on a dataset reads that dataset
             raise HTTPException(status.HTTP_403_FORBIDDEN, "This token cannot look at a dataset")
+    if scope == "model" and not (
+        MODEL_RUNTIME_ROUTES.match(path) or (request.method in SAFE_METHODS and MODEL_VERSION_ROUTES.match(path))
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This token is only for the programs that serve a model")
     if scope == "read" and request.method not in SAFE_METHODS and not path.endswith(READS_BY_POST):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This token is read only")

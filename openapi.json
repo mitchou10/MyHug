@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "app",
-    "version": "0.47.0"
+    "version": "0.48.0"
   },
   "paths": {
     "/api/auth/login": {
@@ -7963,7 +7963,7 @@
           "model runtimes"
         ],
         "summary": "The runtimes of a model, with whether they are there",
-        "description": "With `online`, only those that are (or are not) there: one that left stays listed, as offline. What a runtime runs on and its limits are for the people who can edit the model.",
+        "description": "With `online`, only those that are (or are not) there: one that left stays listed, as offline. What a runtime runs on and its limits are for the people who can edit the model. What a runtime says of itself (its versions, hardware, code version) is what its program declared: the platform checks none of it.",
         "operationId": "list_runtimes_api_models__owner___name__runtimes_get",
         "parameters": [
           {
@@ -8035,7 +8035,7 @@
           "model runtimes"
         ],
         "summary": "Register: say that I am here and which versions I serve",
-        "description": "Only for the people who can edit the model. The same call twice changes nothing; a call after a change replaces what it said, and brings back one that had left. A version that does not exist is refused.",
+        "description": "Only for the people who can edit the model, or anybody who can read it when the model lets programs of other people serve it (`allow_external_runtimes`, off by default). The same call twice changes nothing; a call after a change replaces what it said, and brings back one that had left. A version that does not exist is refused.",
         "operationId": "register_api_models__owner___name__runtimes__runtime__put",
         "parameters": [
           {
@@ -9291,7 +9291,8 @@
               "read",
               "write",
               "preannotator",
-              "trainer"
+              "trainer",
+              "model"
             ],
             "title": "Scope",
             "default": "read"
@@ -9316,7 +9317,7 @@
           "name"
         ],
         "title": "AccessTokenIn",
-        "description": "A token to make. `write` includes `read`. `preannotator` is for a program that preannotates: it can register,\ntake work and send results for its owner's preannotators, and do nothing else (not even read)."
+        "description": "A token to make. `write` includes `read`. `preannotator` is for a program that preannotates: it can register,\ntake work and send results for its owner's preannotators, and do nothing else (not even read). `model` is the same\nfor a program that serves a model: it reaches the runtimes of a model (register, heartbeat, take calls, answer) and\nreads the versions and files of models, and nothing else."
       },
       "AccessTokenOut": {
         "properties": {
@@ -9335,7 +9336,8 @@
               "read",
               "write",
               "preannotator",
-              "trainer"
+              "trainer",
+              "model"
             ],
             "title": "Scope"
           },
@@ -11697,7 +11699,8 @@
               "read",
               "write",
               "preannotator",
-              "trainer"
+              "trainer",
+              "model"
             ],
             "title": "Scope"
           },
@@ -15457,6 +15460,18 @@
             ],
             "title": "Visibility"
           },
+          "allow_external_runtimes": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow External Runtimes",
+            "description": "Let a program that somebody who cannot edit this model runs serve it. The inputs of the calls go to that person. Off by default; turning it off stops what such a program takes from the next call on"
+          },
           "card": {
             "anyOf": [
               {
@@ -15788,6 +15803,11 @@
             ],
             "title": "Visibility"
           },
+          "allow_external_runtimes": {
+            "type": "boolean",
+            "title": "Allow External Runtimes",
+            "default": false
+          },
           "code_url": {
             "anyOf": [
               {
@@ -16071,6 +16091,11 @@
               "private"
             ],
             "title": "Visibility"
+          },
+          "allow_external_runtimes": {
+            "type": "boolean",
+            "title": "Allow External Runtimes",
+            "default": false
           },
           "code_url": {
             "anyOf": [
@@ -17633,7 +17658,7 @@
           "backend_version": {
             "type": "string",
             "title": "Backend Version",
-            "default": "0.47.0"
+            "default": "0.48.0"
           }
         },
         "type": "object",
