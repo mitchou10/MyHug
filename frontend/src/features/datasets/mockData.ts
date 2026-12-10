@@ -14,6 +14,8 @@ export interface Dataset {
   sizeMb: number
   downloads: number
   likes: number
+  /** Do I like it? Only known for a dataset of the API. */
+  liked?: boolean
   updatedAt: string
   files: { path: string; sizeMb: number; rows?: number }[]
   columns: string[]
