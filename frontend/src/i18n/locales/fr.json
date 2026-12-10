@@ -403,6 +403,22 @@
         "timeseries_caption": {
           "title": "Série vers texte",
           "hint": "Décrire chaque série, ou certaines de ses parties."
+        },
+        "image_rating": {
+          "title": "Note d'image",
+          "hint": "Donner à chaque image une note sur une échelle : qualité, pertinence, esthétique…"
+        },
+        "audio_rating": {
+          "title": "Note de son",
+          "hint": "Donner à chaque son une note sur une échelle : qualité, clarté, naturel…"
+        },
+        "video_rating": {
+          "title": "Note de vidéo",
+          "hint": "Donner à chaque vidéo une note sur une échelle : qualité, pertinence, intérêt…"
+        },
+        "timeseries_rating": {
+          "title": "Note de série",
+          "hint": "Donner à chaque série une note sur une échelle : qualité, niveau d'anomalie, utilité…"
         }
       },
       "labelName": "Nom du label",
@@ -999,6 +1015,9 @@
           "notScored": "Non noté: la plateforme ne note pas encore ce type de tâche",
           "scoredBy": "calculée par la plateforme sur les lignes tenues de côté"
         }
+      },
+      "rating": {
+        "hint": "Choisir un nombre de {{min}} à {{max}}. L'accord entre annotateurs se mesure à la distance entre leurs nombres."
       }
     },
     "loading": "Chargement…",

@@ -7,6 +7,8 @@ import type { Scale } from '../store'
  */
 export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints'
   | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'video_tracking' | 'timeseries_segments'
+  | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating'
+  | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating'
 
 /** The tasks that read a whole row of a table, not one column of text. */
 export const isTabular = (type: ApiTaskType) => type === 'row_label' || type === 'regression' || type === 'cell_review'
@@ -22,12 +24,14 @@ export const isRegional = (type: ApiTaskType) => type.endsWith('_segments') || t
 export const isTracking = (type: ApiTaskType) => type === 'video_tracking'
 /** The tasks that choose one label (or several) for the element, and the ones that describe it. */
 export const isChoosing = (type: ApiTaskType) => type.endsWith('_classification')
+/** The tasks that give a number on a scale to the element. */
+export const isRating = (type: ApiTaskType) => type.endsWith('_rating')
 export const isCaptioning = (type: ApiTaskType) => type.endsWith('_caption')
 /** The tasks whose rows are images, sounds, videos or series, not rows of a table. */
 /** The tasks on images a model can propose an answer for: a label, a text, questions, shapes or points. */
-export const isProposableImage = (type: ApiTaskType) => type === 'image_classification' || type === 'image_caption' || type === 'image_vqa' || type === 'image_detection' || type === 'image_segmentation' || type === 'image_polyline' || type === 'image_keypoints'
+export const isProposableImage = (type: ApiTaskType) => type === 'image_classification' || type === 'image_caption' || type === 'image_vqa' || type === 'image_detection' || type === 'image_segmentation' || type === 'image_polyline' || type === 'image_keypoints' || type === 'image_rating'
 /** The tasks on sounds, videos and series a model can propose an answer for: a label, a text, or stretches of time. */
-export const isProposableTimed = (type: ApiTaskType) => ['audio_classification', 'audio_caption', 'audio_segments', 'audio_transcription', 'video_classification', 'video_caption', 'video_segments', 'video_tracking', 'timeseries_classification', 'timeseries_caption', 'timeseries_segments'].includes(type)
+export const isProposableTimed = (type: ApiTaskType) => ['audio_classification', 'audio_caption', 'audio_segments', 'audio_transcription', 'video_classification', 'video_caption', 'video_segments', 'video_tracking', 'timeseries_classification', 'timeseries_caption', 'timeseries_segments', 'audio_rating', 'video_rating', 'timeseries_rating'].includes(type)
 export const isElement = (type: ApiTaskType) => isImage(type) || isTimed(type)
 /** The tasks where shapes are drawn on the image: boxes and polygons (detection), regions (segmentation), lines. */
 export const isShapes = (type: ApiTaskType) => type === 'image_detection' || type === 'image_segmentation' || type === 'image_polyline'
@@ -58,7 +62,7 @@ export interface ApiTask {
   status: 'open' | 'closed'
   /** The column of the text: empty for a task on a table. */
   textColumn: string
-  /** A regression: the numbers that may be given. */
+  /** A regression or a rating: the numbers that may be given. */
   scale: Scale | null
   /** A classification of images: an image may have several labels. */
   multiple: boolean
