@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import String, case, cast, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.models import (
@@ -15,6 +15,7 @@ from app.models import (
     AnnotationTask,
     AnnotationTrack,
     ColumnAnnotation,
+    Dataset,
     ImageKeypoint,
     ImageObject,
     QaPair,
@@ -22,6 +23,7 @@ from app.models import (
     TrackKeyframe,
 )
 from app.repositories.base import Repository
+from app.repositories.datasets import _like_pattern, visible_to
 
 
 class AnnotationRepository(Repository):
@@ -40,6 +42,80 @@ class AnnotationRepository(Repository):
             .order_by(AnnotationTask.created_at, AnnotationTask.id)
         )
         return list(result.scalars())
+
+    async def page_tasks(
+        self,
+        *,
+        user_id: str,
+        is_admin: bool,
+        columnar: tuple[str, ...],
+        query: str | None,
+        task_type: str | None,
+        dataset: tuple[str, str] | None,
+        created_by_me: bool,
+        status: str | None,
+        sort: str,
+        limit: int | None,
+        offset: int,
+    ) -> tuple[list[tuple[AnnotationTask, Dataset]], int]:
+        """The tasks of the datasets the person may see, with their dataset: a page of them, and how many there are.
+
+        `status` is what can be told without counting rows: `closed`, `todo` (open, nothing of mine submitted) or
+        `started` (open, something of mine submitted: the ones to measure against their rows). `sort` is `updated`
+        (the latest changed first) or `progress` (the fewest rows I submitted first). `limit=None` gives them all."""
+        mine_rows = (
+            select(func.count())
+            .where(
+                Annotation.task_id == AnnotationTask.id,
+                Annotation.annotator == user_id,
+                Annotation.status == "submitted",
+            )
+            .scalar_subquery()
+        )
+        mine_columns = (
+            select(func.count())
+            .where(ColumnAnnotation.task_id == AnnotationTask.id, ColumnAnnotation.annotator == user_id)
+            .scalar_subquery()
+        )
+        submitted = case((AnnotationTask.type.in_(columnar), mine_columns), else_=mine_rows)
+        conditions = [visible_to(user_id, is_admin)]
+        if task_type:
+            conditions.append(AnnotationTask.type == task_type)
+        if dataset:
+            conditions.append(Dataset.owner == dataset[0])
+            conditions.append(Dataset.name == dataset[1])
+        if created_by_me:
+            conditions.append(AnnotationTask.created_by == user_id)
+        if status == "closed":
+            conditions.append(AnnotationTask.status == "closed")
+        elif status in ("todo", "started"):
+            conditions.append(AnnotationTask.status != "closed")
+            conditions.append(submitted == 0 if status == "todo" else submitted > 0)
+        if query:
+            pattern = _like_pattern(query.strip())
+            address = Dataset.owner + "/" + Dataset.name
+            conditions.append(
+                or_(*(cast(c, String).ilike(pattern, escape="\\") for c in (AnnotationTask.name, address)))
+            )
+        order = (
+            (submitted.asc(), AnnotationTask.updated_at.desc(), AnnotationTask.id.desc())
+            if sort == "progress"
+            else (AnnotationTask.updated_at.desc(), AnnotationTask.id.desc())
+        )
+        found = (
+            select(AnnotationTask, Dataset).join(Dataset, Dataset.id == AnnotationTask.dataset_id).where(*conditions)
+        )
+        found = found.order_by(*order).offset(offset)
+        if limit is not None:
+            found = found.limit(limit)
+        rows = await self._db.execute(found)
+        total = await self._db.execute(
+            select(func.count())
+            .select_from(AnnotationTask)
+            .join(Dataset, Dataset.id == AnnotationTask.dataset_id)
+            .where(*conditions)
+        )
+        return [(task, dataset_row) for task, dataset_row in rows.all()], total.scalar_one()
 
     async def name_taken(self, dataset_id: uuid.UUID, name: str, *, except_id: uuid.UUID | None = None) -> bool:
         query = (

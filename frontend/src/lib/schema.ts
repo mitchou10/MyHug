@@ -1080,6 +1080,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tasks of annotation of every dataset I can see, and where I stand on each */
+        get: operations["list_all_tasks_api_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets/{owner}/{name}/tasks": {
         parameters: {
             query?: never;
@@ -5483,6 +5500,17 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** Page[TaskSummaryOut] */
+        Page_TaskSummaryOut_: {
+            /** Items */
+            items: components["schemas"]["TaskSummaryOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** PairIn */
         PairIn: {
             /** Question */
@@ -6553,6 +6581,61 @@ export interface components {
              * @description Replaces the tracks of a task of regions. The regions of a removed track go to the first one.
              */
             tracks?: string[] | null;
+        };
+        /** TaskProgressOut */
+        TaskProgressOut: {
+            /**
+             * Total
+             * @description Rows in the latest version of the dataset
+             */
+            total: number;
+            /**
+             * Mine Submitted
+             * @description Rows the person who asks answered and submitted
+             */
+            mine_submitted: number;
+            /** Annotators */
+            annotators: number;
+        };
+        /**
+         * TaskSummaryOut
+         * @description A task of the list of every task: the same as in the list of a dataset, and how far people got.
+         */
+        TaskSummaryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Dataset
+             * @description `owner/name` of the dataset
+             */
+            dataset: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Status */
+            status: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Labels */
+            labels: components["schemas"]["LabelOut"][];
+            /** Created By Username */
+            created_by_username: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Can Annotate */
+            can_annotate: boolean;
+            progress: components["schemas"]["TaskProgressOut"];
         };
         /** TrackIn */
         TrackIn: {
@@ -10321,6 +10404,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["app__schemas__model__CallOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_all_tasks_api_tasks_get: {
+        parameters: {
+            query?: {
+                /** @description Looked for in the name of the task and its dataset */
+                q?: string | null;
+                /** @description Only the tasks of this kind */
+                type?: string | null;
+                /** @description Only this dataset, `owner/name` */
+                dataset?: string | null;
+                /** @description Only the tasks I made */
+                mine?: boolean;
+                /** @description `closed` if the task is; else `todo` when I submitted nothing, `done` when I submitted every row, `doing` in between */
+                status?: ("todo" | "doing" | "done" | "closed") | null;
+                /** @description The latest changed, or the fewest rows I submitted first */
+                sort?: "updated" | "progress";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_TaskSummaryOut_"];
                 };
             };
             /** @description Validation Error */

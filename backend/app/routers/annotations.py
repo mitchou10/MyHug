@@ -4,7 +4,9 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response, status
 
+from app.config import settings
 from app.routers.deps import ActorDep, AnnotationAgreementServiceDep, AnnotationExportServiceDep, AnnotationServiceDep
+from app.schemas import Page
 from app.schemas.agreement import AgreementOut, DisagreementsOut
 from app.schemas.annotation import (
     AnswerIn,
@@ -17,10 +19,54 @@ from app.schemas.annotation import (
     TaskIn,
     TaskOut,
     TaskPatch,
+    TaskSummaryOut,
 )
 from app.services.annotations import AnswerBody
 
 router = APIRouter(tags=["annotation"])
+
+
+@router.get("/api/tasks", summary="The tasks of annotation of every dataset I can see, and where I stand on each")
+async def list_all_tasks(
+    actor: ActorDep,
+    service: AnnotationServiceDep,
+    q: Annotated[
+        str | None, Query(max_length=200, description="Looked for in the name of the task and its dataset")
+    ] = None,
+    type: Annotated[str | None, Query(max_length=30, description="Only the tasks of this kind")] = None,
+    dataset: Annotated[
+        str | None,
+        Query(
+            max_length=201, pattern=r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description="Only this dataset, `owner/name`"
+        ),
+    ] = None,
+    mine: Annotated[bool, Query(description="Only the tasks I made")] = False,
+    status: Annotated[
+        Literal["todo", "doing", "done", "closed"] | None,
+        Query(
+            description="`closed` if the task is; else `todo` when I submitted nothing, `done` when I submitted every "
+            "row, `doing` in between"
+        ),
+    ] = None,
+    sort: Annotated[
+        Literal["updated", "progress"], Query(description="The latest changed, or the fewest rows I submitted first")
+    ] = "updated",
+    limit: Annotated[int, Query(ge=1, le=settings.PAGE_SIZE_MAX)] = 12,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Page[TaskSummaryOut]:
+    owner_and_name = tuple(dataset.lower().split("/")) if dataset else None
+    found, total = await service.list_tasks(
+        actor,
+        query=q,
+        task_type=type,
+        dataset=owner_and_name,  # ty: ignore[invalid-argument-type]
+        created_by_me=mine,
+        status=status,
+        sort=sort,
+        limit=limit,
+        offset=offset,
+    )
+    return Page(items=[TaskSummaryOut.of(s) for s in found], total=total, limit=limit, offset=offset)
 
 
 @router.get("/api/datasets/{owner}/{name}/tasks", summary="The tasks of annotation of a dataset")
