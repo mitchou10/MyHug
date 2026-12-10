@@ -387,6 +387,52 @@ serve_trainer(Mood())  # `await aserve_trainer(Mood())` with asyncio
 `examples/train_text_classifier.py` (TF-IDF and a linear model) and `examples/train_regression.py` run with nothing to
 install; to wrap a GPU training (a fine-tuned encoder, GLiNER, an image classifier) keep the same few lines.
 
+## Serving a model
+
+A model that answers calls is a program like the others: the platform runs no inference, the program **comes to take** the
+calls (it needs no open port: a GPU box behind a firewall, a laptop, a cluster with no address). You write `predict`;
+`serve_model` registers the program as a runtime of the model, says it is there with a heartbeat, asks for calls, calls
+`predict`, sends the answer or the reason of the failure, and leaves on a signal.
+
+```python
+from myhug import ModelRuntime, serve_model
+
+
+class Mood(ModelRuntime):
+    name = "ada/mood"  # the model: `owner/name`
+    versions = ("latest",)  # numbers of the model, or `latest`
+    max_calls = 4  # the most calls it takes at once, each in a thread of its own
+
+    def load(self, version, directory):  # optional: the files of a version, downloaded under `directory`
+        self.weights[version] = read(directory / "weights.json")
+
+    def predict(self, version, inputs, params):  # one call: the input of the contract, the output of the contract
+        return {"label": classify(self.weights[version], inputs["text"])}
+
+
+serve_model(Mood())  # `await aserve_model(Mood())` with asyncio
+```
+
+- `inputs` follows the input of the contract of the version (#197): an object with one value for each field. `params` are
+  what the call set, completed by the defaults of the contract. The platform checks both before the call is queued, and
+  checks the answer: one that does not follow the output of the contract fails the call and the caller never gets it.
+- **The files** of a version are downloaded (resumed, checked) the first time a call for it arrives, and `load(version,
+  directory)` is called once for each version, so one version is served as well as several. A program with no `load`
+  downloads nothing.
+- A call that raises fails with the reason, which the caller reads; the others go on. A call that took too long goes back
+  to the queue when its lease ends (the heartbeat renews it while the program lives), and the answer is then refused.
+  A server that is busy or away is waited for.
+- `runtime_name` says how the program is called among the runtimes of the model (by default its class and the machine, so
+  two programs do not replace each other); registering again replaces what it said before.
+- Limits and trust of a runtime (a token that reads only its calls) are #274: until then it runs with the token of the
+  person who registers it, who must be able to edit the model.
+- `Mood().dry_run(1, "a great film", contract=model.version(1).contract)` calls `predict` once with no server (on an
+  example of the input when none is given) and checks the answer as the platform will; it raises `InvalidAnswer` telling
+  every problem.
+- Not here yet: a trainer that serves what it made (#162) still registers as a preannotator, not as a runtime.
+
+`examples/serve_model.py` runs with nothing to install.
+
 ## What the core does
 
 - **Errors are exceptions** (`myhug.errors`): `AuthenticationError`, `PermissionDenied`, `NotFound`, `Conflict`,

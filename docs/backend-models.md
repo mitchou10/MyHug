@@ -501,6 +501,25 @@ plateforme n'exécute rien. Même mécanique que les pré-annotateurs: l'attente
   Le balayage (`/internal/expire-uploads`) fait aussi ce ménage.
 - Les appels interactifs des pré-annotateurs ne changent pas.
 
+### Le SDK d'un runtime (issue #272)
+
+`myhug.ModelRuntime` + `serve_model(runtime)` (`await aserve_model(runtime)` en asyncio) sont le contrat côté programme, comme
+pour un pré-annotateur ou un entraîneur: `predict(version, inputs, params)` à écrire, `load(version, directory)` en option.
+
+- `serve_model` enregistre (`PUT …/runtimes/{runtime}`, le nom est `runtime_name`, sinon la classe et la machine), envoie le
+  signe de vie, fait `claim` en boucle (le serveur tient la question quelques secondes: pas d'attente de plus côté SDK quand
+  la file est vide), lance `predict` pour chaque appel dans un fil à lui (`max_calls` à la fois; en asyncio, `predict` et
+  `load` tournent dans des threads pour que le signe de vie continue), puis envoie `result` ou `fail` et part par `DELETE`.
+- Les fichiers d'une version sont téléchargés (`Model.download`, repris, vérifiés) au premier appel qui la demande, si
+  `load` est écrit; il est appelé une fois par version. Une réponse qui n'est pas du JSON fait échouer l'appel avec la raison.
+- Une réponse refusée par la plateforme (422) compte `failed`; un appel repris après la fin de son bail (404) compte `lost`;
+  un 409 (le runtime est parti) fait un nouvel enregistrement.
+- `dry_run(version, inputs, contract=…)` appelle `predict` une fois sans serveur, sur un exemple de l'entrée du contrat si
+  aucune n'est donnée, et vérifie la réponse avec les mêmes règles que `check_answer` du backend (`InvalidAnswer`, tous les
+  problèmes d'un coup).
+- Pas fait ici: un entraîneur qui sert ce qu'il a fait (#162) reste un pré-annotateur et non un runtime; `training_job_id`
+  reste donc à remplir.
+
 ## Les évaluations (issues #49 et #74)
 
 Une **évaluation** dit comment une version d'un modèle se comporte sur une partie d'un dataset, pour une de ses tâches.
