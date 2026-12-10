@@ -365,6 +365,13 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       // A dataset that is private and not yours does not exist, as far as you can tell.
       if (!s || !canSee(s)) return fail(404, 'This dataset does not exist')
       const rest = one[3] ?? ''
+      if (rest === '/like' && (method === 'PUT' || method === 'DELETE')) {
+        if (!user) return fail(401, 'Not authenticated')
+        const like = method === 'PUT'
+        if (like !== s.wire.liked) s.wire.likes += like ? 1 : -1
+        s.wire.liked = like
+        return new Reply(200, { liked: like, likes: s.wire.likes })
+      }
       if (rest === '' && method === 'PATCH') {
         if (!canEdit(s)) return fail(403, 'You cannot change this dataset')
         Object.assign(s.wire, body())

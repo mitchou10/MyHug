@@ -17,7 +17,7 @@ import { formatCount, formatSize } from '../format'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
-import { useDatasetFiles, useDatasetOrDemo, useDatasetSample } from '../api/datasets'
+import { useDatasetFiles, useDatasetOrDemo, useDatasetSample, useLikeDataset } from '../api/datasets'
 import { Pager } from '../components/Pager'
 import { fileUrl } from '../components/viewers/files'
 
@@ -56,6 +56,7 @@ export function DatasetDetailPage() {
   const found = useDatasetOrDemo(owner, name)
   const [tab, setTab] = useState('card')
   const rows = useDatasetSample(owner, name, null, 50, !!found.dataset?.fromApi)
+  const like = useLikeDataset({ owner: owner ?? '', name: name ?? '' })
   if (found.isLoading) return <Container className="max-w-6xl py-6"><Skeleton className="h-64 rounded-xl" /></Container>
   if (found.failed) return found.error instanceof ApiError && found.error.status === 404 ? <NotFoundPage /> : <Container className="py-6"><ErrorNotice error={found.error} /></Container>
   if (!found.dataset) return <NotFoundPage />
@@ -83,7 +84,7 @@ export function DatasetDetailPage() {
         </div>
         <div className="flex gap-2">
           <AddToCollection type="dataset" reference={`${d.owner}/${d.name}`} />
-          <Button variant="outline"><Heart />{formatCount(d.likes)}</Button>
+          <Button variant={d.liked ? 'default' : 'outline'} aria-pressed={d.fromApi ? !!d.liked : undefined} disabled={!d.fromApi || like.isPending} onClick={() => like.mutate(!d.liked)}><Heart />{formatCount(d.likes)}</Button>
           <Button onClick={() => setTab('files')}><Download />{t('datasets.download')}</Button>
         </div>
       </div>

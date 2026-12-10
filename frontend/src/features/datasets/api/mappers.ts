@@ -17,6 +17,7 @@ export function toDataset(wire: WireDatasetSummary | WireDataset): Dataset {
     sizeMb: wire.size_bytes / 1024 ** 2,
     downloads: wire.downloads,
     likes: wire.likes,
+    liked: wire.liked,
     updatedAt: wire.updated_at.slice(0, 10),
     // The files of a version are its splits: one entry each, with the rows it holds.
     files: (full.splits ?? []).map((s) => ({ path: `data/${s.name}`, sizeMb: 0, rows: s.rows })),

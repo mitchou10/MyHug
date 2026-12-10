@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '@/lib/api'
 import { getDataset, type Dataset } from '../mockData'
 import { base, keys, type DatasetFilters } from './keys'
@@ -41,6 +41,18 @@ export function useDataset(owner: string | undefined, name: string | undefined) 
     queryFn: async (): Promise<Dataset> => toDataset(await api<WireDataset>(base(owner!, name!))),
     enabled: !!owner && !!name,
     retry: false,
+  })
+}
+
+/** Like or unlike: the count and the heart come back from the server, so they are never guessed. */
+export function useLikeDataset(dataset: Pick<Dataset, 'owner' | 'name'>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (like: boolean) => api<{ liked: boolean; likes: number }>(`${base(dataset.owner, dataset.name)}/like`, { method: like ? 'PUT' : 'DELETE' }),
+    onSuccess: (answer) => {
+      client.setQueryData(keys.one(dataset.owner, dataset.name), (old: Dataset | undefined) => old && { ...old, ...answer })
+      void client.invalidateQueries({ queryKey: keys.lists })
+    },
   })
 }
 
