@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.69.0](https://github.com/mitchou10/MyHug/compare/v0.68.0...v0.69.0) (2026-12-10)
+
+
+### Features
+
+* **collections:** add, remove, reorder and annotate the items of a collection ([1f20510](https://github.com/mitchou10/MyHug/commit/1f20510b449977b5808136461f37b040c0d71f1a)), closes [#213](https://github.com/mitchou10/MyHug/issues/213)
+* **collections:** create, list, read, edit and delete a collection ([71483e0](https://github.com/mitchou10/MyHug/commit/71483e0af6c2c12a6355e9b066bf38a1f1b3355b)), closes [#212](https://github.com/mitchou10/MyHug/issues/212)
+* **collections:** like a collection and sort the list by likes ([a649917](https://github.com/mitchou10/MyHug/commit/a649917bdff1d07d3de53a14c98fabb1fe295388)), closes [#214](https://github.com/mitchou10/MyHug/issues/214)
+* **collections:** the frontend uses the API and drops the in-memory store ([ae775f7](https://github.com/mitchou10/MyHug/commit/ae775f7723b002368bd9da09ee3dc73b45dcc2e2)), closes [#215](https://github.com/mitchou10/MyHug/issues/215)
+* **sdk:** client.collections, blocking and asyncio ([bee92d4](https://github.com/mitchou10/MyHug/commit/bee92d4b6a306613cbba5413688301653ce9335d)), closes [#216](https://github.com/mitchou10/MyHug/issues/216)
+
 ## [0.68.0](https://github.com/mitchou10/MyHug/compare/v0.67.0...v0.68.0) (2026-12-10)
 
 
