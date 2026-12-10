@@ -59,6 +59,7 @@
     "toggle": "Afficher ou masquer la barre latérale",
     "adminFeedback": "Gérer les retours",
     "datasets": "Datasets",
+    "annotations": "Annotations",
     "models": "Modèles",
     "collections": "Collections",
     "tokens": "Jetons d'accès"
@@ -1383,6 +1384,29 @@
       "allowExternal": "Laisser les programmes d'autres personnes servir ce modèle.",
       "allowExternalHint": "Les entrées des appels partent chez la personne qui fait tourner le programme, et la plateforme ne contrôle pas son code. Désactivé par défaut; le couper les arrête aussitôt.",
       "externalAllowed": "Des programmes d'autres personnes peuvent servir ce modèle: les entrées des appels partent chez elles."
+    }
+  },
+  "annotations": {
+    "title": "Annotations",
+    "subtitle": "Toutes les tâches d'annotation des datasets que vous voyez, et où vous en êtes sur chacune.",
+    "search": "Rechercher une tâche…",
+    "type": "Type de tâche",
+    "anyType": "Tous les types",
+    "mine": "Créées par moi",
+    "none": "Aucune tâche ne correspond.",
+    "progress": "{{done}} / {{total}} lignes faites",
+    "by_one": "par {{user}}, {{count}} annotateur",
+    "by_other": "par {{user}}, {{count}} annotateurs",
+    "status": {
+      "all": "Toutes",
+      "todo": "À faire",
+      "doing": "En cours",
+      "done": "Terminées",
+      "closed": "Fermées"
+    },
+    "sort": {
+      "updated": "Récentes",
+      "progress": "Les moins avancées"
     }
   },
   "collections": {

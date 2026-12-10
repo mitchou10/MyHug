@@ -6,6 +6,7 @@
  */
 import type { WireDataset, WirePage } from '@/features/datasets/api/wire'
 import type { WireAnswer, WireColumnDescription, WireLabel, WireProgress, WirePlan, WirePreannotator, WireProposal, WireRun, WireSchemaColumn, WireTask, WireTrainer, WireTraining } from '@/features/datasets/annotation/api/wire'
+import type { WireTaskSummary } from '@/features/annotations/api/wire'
 import { Reply, type FakeUser } from './fakeFeedbackApi'
 
 const T = '2026-11-01T09:00:00Z'
@@ -278,6 +279,29 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
     const body = () => JSON.parse(String(init.body)) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!['/api/datasets', '/api/tasks', '/api/preannotations', '/api/proposals', '/api/preannotators', '/api/trainers', '/api/trainings'].some((p) => path.startsWith(p))) return undefined
     if (!user) return fail(401, 'Not authenticated')
+
+    // Every task I can see, with how far people got: what `GET /api/tasks` gives (the contract the screen was written against).
+    if (path === '/api/tasks' && method === 'GET') {
+      const progressOf = (t: StoredTask): WireTaskSummary['progress'] => {
+        const mine = [...t.answers.values()].filter((a) => a.status === 'submitted').length
+        return { total: Object.values(datasetOf(t).rows).reduce((sum, r) => sum + r.length, 0), mine_submitted: mine, annotators: t.answers.size ? 1 : 0 }
+      }
+      const q = params.get('q')?.trim().toLowerCase()
+      const rank = (t: StoredTask) => { const p = progressOf(t); return p.total ? p.mine_submitted / p.total : 0 }
+      const statusOf = (t: StoredTask) => { const p = progressOf(t); return t.wire.status === 'closed' ? 'closed' : p.mine_submitted <= 0 ? 'todo' : p.total > 0 && p.mine_submitted >= p.total ? 'done' : 'doing' }
+      const found = stored
+        .filter((t) => canSee(datasetOf(t)))
+        .filter((t) => !q || `${t.wire.name} ${t.wire.dataset}`.toLowerCase().includes(q))
+        .filter((t) => !params.get('type') || t.wire.type === params.get('type'))
+        .filter((t) => !params.get('dataset') || t.wire.dataset === params.get('dataset'))
+        .filter((t) => !params.get('status') || statusOf(t) === params.get('status'))
+        .filter((t) => params.get('mine') !== 'true' || t.wire.created_by_username === user.username)
+        .sort((a, b) => (params.get('sort') === 'progress' ? rank(a) - rank(b) : b.wire.created_at.localeCompare(a.wire.created_at)))
+      const limit = Number(params.get('limit') ?? 12)
+      const offset = Number(params.get('offset') ?? 0)
+      const page: WirePage<WireTaskSummary> = { items: found.slice(offset, offset + limit).map((t) => ({ ...taskView(t), progress: progressOf(t) })), total: found.length, limit, offset }
+      return new Reply(200, page)
+    }
 
     const outlined = path.match(/^\/api\/tasks\/([^/]+)\/(interactive|rows\/[^/]+\/\d+\/suggest)$/)
     if (outlined) {

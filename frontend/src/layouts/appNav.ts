@@ -1,4 +1,4 @@
-import { Box, Database, KeyRound, Library, Home, Inbox, type LucideIcon } from 'lucide-react'
+import { Box, ClipboardList, Database, KeyRound, Library, Home, Inbox, type LucideIcon } from 'lucide-react'
 
 interface NavEntry {
   /** The translation `appNav.<key>`. */
@@ -11,6 +11,7 @@ interface NavEntry {
 export const APP_NAV: NavEntry[] = [
   { key: 'home', to: '/app', icon: Home },
   { key: 'datasets', to: '/datasets', icon: Database },
+  { key: 'annotations', to: '/annotations', icon: ClipboardList },
   { key: 'models', to: '/models', icon: Box },
   { key: 'collections', to: '/collections', icon: Library },
   { key: 'tokens', to: '/tokens', icon: KeyRound },
