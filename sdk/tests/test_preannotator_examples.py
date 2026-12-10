@@ -54,6 +54,19 @@ def test_the_images() -> None:
     assert shapes.dry_run(several, [tall])[0].payload["labels"] == ["label:tall"]
 
 
+def test_the_ratings() -> None:
+    from myhug import Image, Item
+    from myhug._preannotator import check
+
+    pixels = load("rate_images").Pixels()
+    task = pixels.task("image_rating")
+    task.config.update({"min": 1, "max": 5, "step": 1})
+    big, small = Image("https://x/a.png", width=2000, height=1000), Image("https://x/b.png", width=100, height=100)
+    got = pixels.dry_run(task, [big, small, Image("https://x/c.png")])
+    assert [g.payload.get("value") for g in got] == [5, 1, None] and got[2].error == "The image has no size"
+    assert check(task, Item("r"), task.value(6)) == "The number lies within the scale: 1 to 5"
+
+
 def test_the_shapes() -> None:
     from myhug import Image
 

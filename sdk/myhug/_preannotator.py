@@ -39,7 +39,12 @@ TASK_TYPES = (
     "timeseries_classification",
     "timeseries_caption",
     "timeseries_segments",
+    "image_rating",
+    "audio_rating",
+    "video_rating",
+    "timeseries_rating",
 )
+RATING = ("image_rating", "audio_rating", "video_rating", "timeseries_rating")
 INTERACTIVE_TYPES = ("image_detection", "image_segmentation")  # what a click can outline
 CHOOSING = ("image_classification", "audio_classification", "video_classification", "timeseries_classification")
 CAPTIONING = ("image_caption", "audio_caption", "video_caption", "timeseries_caption")
@@ -539,7 +544,7 @@ class PredictTask:
         return Result({"column": body}, confidence)
 
     def value(self, number: float, *, confidence: float | None = None) -> Result:
-        """`regression`: the number."""
+        """`regression` or a rating (`image_rating`, `audio_rating`...): the number, on the scale of the task."""
         return Result({"value": number}, confidence)
 
     def entities(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
@@ -691,10 +696,18 @@ def check(task: PredictTask, item: Item, result: Result) -> str | None:
         return _check_shapes(task, payload, known)
     elif task.type == "image_keypoints":
         return _check_keypoints(payload, known)
-    elif task.type == "regression":
+    elif task.type == "regression" or task.type in RATING:
         number = payload.get("value")
         if isinstance(number, bool) or not isinstance(number, int | float) or not math.isfinite(number):
             return "A number is needed: use task.value(x)"
+        low, high = task.config.get("min"), task.config.get("max")
+        if (
+            task.type in RATING
+            and isinstance(low, int | float)
+            and isinstance(high, int | float)
+            and not low <= number <= high
+        ):
+            return f"The number lies within the scale: {low} to {high}"
     elif task.type == "ner":
         return _check_spans(payload.get("spans"), known, item)
     elif task.type == "qa":
