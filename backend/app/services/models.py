@@ -37,6 +37,7 @@ class ModelView:
     # Whether a runtime of it is there, and which versions the runtimes that are there serve.
     online: bool = False
     served: list[int] = field(default_factory=list)
+    has_runtimes: bool = False
 
 
 def check_code_url(url: str, hosts: list[str]) -> str:
@@ -79,6 +80,7 @@ class ModelService:
             trained,
             served is not None,
             served or [],
+            model.id in await self._models.with_runtimes([model.id]),
         )
 
     async def create(self, actor: Actor, *, name: str, **fields: Any) -> ModelView:

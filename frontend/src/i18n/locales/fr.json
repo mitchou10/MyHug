@@ -1090,6 +1090,25 @@
         "slow": "Le modèle a mis trop de temps à répondre.",
         "failed": "Une erreur est survenue. Réessayez.",
         "network": "Le serveur est injoignable. Réessayez."
+      },
+      "hintContract": "Remplissez ce que cette version prend et voyez sa réponse.",
+      "version": "Version",
+      "params": "Réglages",
+      "default": "par défaut: {{value}}",
+      "notValid": "« {{field}} » n'est pas valide.",
+      "queued": "En attente qu'un programme le prenne…",
+      "running": "Un programme répond…",
+      "callFailed": "L'appel a échoué: {{reason}}",
+      "from": "Par v{{n}}.",
+      "offline": "Aucun programme qui sert ce modèle n'est là en ce moment: rien n'est appelé tant qu'aucun n'est revenu.",
+      "kinds": {
+        "text": "texte",
+        "number": "nombre",
+        "image": "image (adresse)",
+        "audio": "son (adresse)",
+        "video": "vidéo (adresse)",
+        "series": "série (JSON)",
+        "table": "lignes (JSON)"
       }
     },
     "eval": {
@@ -1337,10 +1356,33 @@
       "servesHint": "Un programme sert {{versions}}",
       "served": "servie",
       "standsOn": {
+        "weights": "fichiers",
+        "code": "dépôt",
         "endpoint": "endpoint seulement",
         "served": "servie seulement"
       },
-      "standsOnHint": "Pas de fichier : on ne fait que l'appeler, on ne peut pas la télécharger"
+      "standsOnHint": {
+        "weights": "Des fichiers dans le stockage: on peut les télécharger",
+        "code": "Un dépôt, épinglé à un commit une fois lu par la plateforme",
+        "endpoint": "Pas de fichier: la plateforme appelle son endpoint, on ne peut pas la télécharger",
+        "served": "Pas de fichier: seul un programme qui la sert répond, on ne peut pas la télécharger"
+      },
+      "onlyOnline": "En ligne",
+      "servedBy": "servie par {{names}}"
+    },
+    "runtimes": {
+      "title": "Programmes qui le servent",
+      "serves": "sert {{versions}}",
+      "left": "Parti",
+      "since": "là depuis le {{date}}",
+      "lastSeen": "vu pour la dernière fois le {{date}}",
+      "code": "code {{version}}",
+      "calls_one": "{{count}} appel pris",
+      "calls_other": "{{count}} appels pris",
+      "declared": "Ce qu'un programme dit de lui (versions, matériel, code) est déclaré: la plateforme n'en vérifie rien.",
+      "allowExternal": "Laisser les programmes d'autres personnes servir ce modèle.",
+      "allowExternalHint": "Les entrées des appels partent chez la personne qui fait tourner le programme, et la plateforme ne contrôle pas son code. Désactivé par défaut; le couper les arrête aussitôt.",
+      "externalAllowed": "Des programmes d'autres personnes peuvent servir ce modèle: les entrées des appels partent chez elles."
     }
   },
   "collections": {

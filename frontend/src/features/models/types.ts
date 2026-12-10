@@ -34,6 +34,10 @@ export interface Model {
   /** Whether a program that serves it is there, and which versions the ones that are there serve. */
   online: boolean
   servedVersions: number[]
+  /** Whether any program is registered for it, there or not: a model with none is neither online nor offline. */
+  hasRuntimes: boolean
+  /** Whether a program that somebody who cannot edit the model runs may serve it (the inputs go to that person). */
+  allowExternalRuntimes: boolean
   downloads: number
   likes: number
   liked: boolean
@@ -137,14 +141,44 @@ export interface Member {
 }
 
 /** What the filters of the list send to the API. */
+/** A program that serves a model, as it said it is: what it runs on and how many calls it took are what it declared and what was counted. */
+export interface ModelRuntime {
+  name: string
+  owner: string
+  /** What it asked for (`latest` stays `latest`), and the numbers it serves now. */
+  versions: (number | string)[]
+  serves: number[]
+  online: boolean
+  left: boolean
+  registeredAt: string
+  lastSeenAt: string
+  /** Only for the people who can edit the model. */
+  hardware: { kind: string; gpus: number | null; memoryGb: number | null; gpuMemoryGb: number | null } | null
+  maxCalls: number | null
+  codeVersion: string | null
+  calls: number | null
+}
+
+/** A call to a model: waiting for a program, being answered, done or failed. */
+export interface ModelCall {
+  id: string
+  status: 'queued' | 'running' | 'done' | 'failed'
+  version: number | null
+  output: unknown
+  error: string | null
+  tookMs: number | null
+}
+
 export interface ModelFilters {
   q: string
+  /** Only the models that a program serves right now. */
+  online: boolean
   modality: Modality | null
   task: TaskType | null
   sort: 'downloads' | 'likes' | 'updated'
 }
 
-export const NO_FILTERS: ModelFilters = { q: '', modality: null, task: null, sort: 'downloads' }
+export const NO_FILTERS: ModelFilters = { q: '', online: false, modality: null, task: null, sort: 'downloads' }
 
 /** One metric of a task, as the platform defines it (`GET /api/metrics`). */
 export interface Metric {

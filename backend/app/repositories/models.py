@@ -34,6 +34,8 @@ class ModelRow:
     # Whether a runtime of it is there, and the numbers of the versions the runtimes that are there serve.
     online: bool = False
     served: list[int] = field(default_factory=list)
+    # Whether it has any runtime, there or not: a model with none says nothing of being offline.
+    has_runtimes: bool = False
 
 
 def runtime_online(seconds: int) -> ColumnElement[bool]:
@@ -78,6 +80,13 @@ class LinkRow:
 
 
 class ModelRepository(Repository):
+    async def with_runtimes(self, model_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+        """The models, among these, that have a runtime (one that left stays listed, offline)."""
+        if not model_ids:
+            return set()
+        found = await self._db.execute(select(ModelRuntime.model_id).where(ModelRuntime.model_id.in_(model_ids)))
+        return set(found.scalars())
+
     async def presence(self, model_ids: list[uuid.UUID], seconds: int) -> dict[uuid.UUID, list[int]]:
         """For each model that has a runtime that is there, the numbers of the versions those runtimes serve (`latest`
         worked out, a version that is gone left out). A model with none is not in the answer."""
@@ -368,7 +377,15 @@ class ModelRepository(Repository):
         ids = [m.id for m, _ in found]
         trained = await self.trained_on(ids, user_id, is_admin)
         served = await self.presence(ids, online_seconds)
+        having = await self.with_runtimes(ids)
         return [
-            ModelRow(model, was_liked, trained.get(model.id, []), model.id in served, served.get(model.id, []))
+            ModelRow(
+                model,
+                was_liked,
+                trained.get(model.id, []),
+                model.id in served,
+                served.get(model.id, []),
+                model.id in having,
+            )
             for model, was_liked in found
         ], total.scalar_one()

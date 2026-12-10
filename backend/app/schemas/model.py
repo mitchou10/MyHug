@@ -134,6 +134,8 @@ class ModelSummaryOut(BaseModel):
     # Whether a program that serves it is there, and which versions the ones that are there serve.
     online: bool = False
     served_versions: list[int] = Field(default_factory=list)
+    # Whether it has any program registered, there or not: a model with none is neither online nor offline.
+    has_runtimes: bool = False
     downloads: int
     likes: int = Field(validation_alias="likes_count")
     liked: bool = False
@@ -153,6 +155,7 @@ class ModelSummaryOut(BaseModel):
                 "trained_on": row.trained_on,
                 "online": row.online,
                 "served_versions": row.served,
+                "has_runtimes": row.has_runtimes,
             }
         )
 
@@ -179,6 +182,7 @@ class ModelOut(ModelSummaryOut):
                 "trained_on": view.trained_on,
                 "online": view.online,
                 "served_versions": view.served,
+                "has_runtimes": view.has_runtimes,
             }
         )
 

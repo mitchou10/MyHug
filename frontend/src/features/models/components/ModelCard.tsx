@@ -25,6 +25,7 @@ export function ModelCard({ model: m }: { model: Model }) {
             <Badge variant="secondary">{mainTask(m, t)}</Badge>
             {m.inputs.map((i) => <Badge key={i} variant="outline">{t(`datasets.modalities.${i}`)}</Badge>)}
             {m.visibility === 'private' && <Badge variant="outline">{t('models.private')}</Badge>}
+            {m.hasRuntimes && <Badge variant={m.online ? 'default' : 'outline'} data-testid="presence">{m.online ? t('models.presence.online') : t('models.presence.offline')}</Badge>}
           </div>
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
             <span>{m.version ? `v${m.version}` : t('models.noVersion')}</span>

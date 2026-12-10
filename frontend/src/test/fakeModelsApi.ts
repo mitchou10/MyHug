@@ -4,7 +4,7 @@
  * the upload in parts (announce, sign, send to the storage, complete, resume, give up). The screens are tested against
  * it, the real backend against its own tests.
  */
-import type { WireAliasMove, WireEvaluation, WireFile, WireMember, WireModel, WirePage, WireTaskMetrics, WireUpload, WireVersion } from '@/features/models/api/wire'
+import type { WireAliasMove, WireCall, WireEvaluation, WireFile, WireMember, WireModel, WirePage, WireRuntime, WireTaskMetrics, WireUpload, WireVersion } from '@/features/models/api/wire'
 import { Reply, type FakeUser } from './fakeFeedbackApi'
 
 const T = '2026-11-01T09:00:00Z'
@@ -22,6 +22,8 @@ interface Stored {
   evaluations: WireEvaluation[]
   aliases?: Record<string, number>
   moves?: WireAliasMove[]
+  runtimes: WireRuntime[]
+  calls: WireCall[]
 }
 
 /** The metrics of a few tasks, as `GET /api/metrics` lists them (the platform defines them all, in one place). */
@@ -67,15 +69,23 @@ interface StoredUpload {
 export interface FakeModelsApi {
   handle: (url: string, init?: RequestInit) => Reply | undefined
   models: Stored[]
+  /** The calls a model was given, newest last. */
+  callsOf: (address: string) => WireCall[]
   uploads: StoredUpload[]
   /** Answers a call instead of the server (a failure, a slow call...): nothing, and the server answers as it should. */
   intercept: ((url: string, init?: RequestInit) => Reply | undefined) | null
   /** Puts an evaluation in a model, as the server would hold it. */
   addEvaluation: (address: string, seed: SeedEvaluation) => WireEvaluation
+  /** Puts a program in a model, as the server would list it (and the model says it has some, and is online when it is). */
+  addRuntime: (address: string, seed: Partial<WireRuntime> & Pick<WireRuntime, 'name'>) => WireRuntime
+  /** Moves a call of a model along, as the program that serves it would. */
+  moveCall: (address: string, call: string, changes: Partial<WireCall>) => void
   /** The next `count` parts sent to the storage are refused. */
   refuseParts: (count: number) => void
   /** How the relay answers (default: two labels for a text). */
   predict: (input: unknown) => Reply | unknown
+  /** What was sent to the queue of a model that a program serves: the input, the settings, the version asked for. */
+  predicted: { input: unknown; params: unknown; version: unknown }[]
   /** The addresses the browser sent parts to, in order. */
   sentParts: string[]
   /** What the API answers when an upload is announced, instead of accepting it. */
@@ -86,7 +96,7 @@ let counter = 0
 
 const build = (seed: SeedModel): WireModel => ({
   id: `model-${++counter}`, description: '', tasks: ['classification'], inputs: ['text'], library: '', languages: [], license: 'mit',
-  tags: [], visibility: 'public', allow_external_runtimes: false, code_url: null, parameters: null, trained_on: [], online: false, served_versions: [], downloads: 0, likes: 0, liked: false, version: 0,
+  tags: [], visibility: 'public', allow_external_runtimes: false, code_url: null, parameters: null, trained_on: [], online: false, served_versions: [], has_runtimes: false, downloads: 0, likes: 0, liked: false, version: 0,
   size_bytes: 0, created_by: 'u-0', created_by_username: seed.owner, created_at: T, updated_at: T, card: '', can_edit: false, serving: null,
   ...seed,
 })
@@ -98,13 +108,13 @@ function evaluationView(e: WireEvaluation, editor: boolean): WireEvaluation {
 }
 
 export function createFakeModelsApi(user: FakeUser | null, seed: SeedModel[] = [], options: { partSize?: number } = {}): FakeModelsApi {
-  const models: Stored[] = seed.map((s) => ({ model: build(s), versions: [], members: [], evaluations: [] }))
+  const models: Stored[] = seed.map((s) => ({ model: build(s), versions: [], members: [], evaluations: [], runtimes: [], calls: [] }))
   const uploads: StoredUpload[] = []
   const sentParts: string[] = []
   let refused = 0
   const partSize = options.partSize ?? 4
   const api: FakeModelsApi = {
-    handle, models, uploads, sentParts, announcement: null, intercept: null,
+    handle, models, predicted: [], callsOf: (address) => find(...(address.split('/') as [string, string]))!.calls, uploads, sentParts, announcement: null, intercept: null,
     addEvaluation: (address, seed) => {
       const [owner, name] = address.split('/')
       const stored = find(owner, name)!
@@ -115,6 +125,19 @@ export function createFakeModelsApi(user: FakeUser | null, seed: SeedModel[] = [
       }
       stored.evaluations.push(evaluation)
       return evaluation
+    },
+    addRuntime: (address, seed) => {
+      const stored = find(...(address.split('/') as [string, string]))!
+      const runtime: WireRuntime = { owner: 'ada', versions: ['latest'], serves: [], online: true, left: false, registered_at: T, last_seen_at: T, hardware: null, max_calls: null, max_input_bytes: null, code_version: null, calls: null, ...seed }
+      stored.runtimes.push(runtime)
+      stored.model.has_runtimes = true
+      stored.model.online = stored.runtimes.some((r) => r.online && !r.left)
+      stored.model.served_versions = [...new Set(stored.runtimes.filter((r) => r.online && !r.left).flatMap((r) => r.serves))].sort()
+      return runtime
+    },
+    moveCall: (address, call, changes) => {
+      const found = find(...(address.split('/') as [string, string]))!.calls.find((c) => c.id === call)!
+      Object.assign(found, changes)
     },
     refuseParts: (count) => { refused = count },
     predict: () => [{ label: 'positive', score: 0.8 }, { label: 'negative', score: 0.2 }],
@@ -199,7 +222,7 @@ export function createFakeModelsApi(user: FakeUser | null, seed: SeedModel[] = [
       const found = models
         .filter(canSee)
         .map((s) => view(s))
-        .filter((m) => (!q || `${m.owner}/${m.name} ${m.description} ${m.tags.join(' ')}`.toLowerCase().includes(q)) && (!params.get('modality') || m.inputs.includes(params.get('modality')!)) && (!params.get('task') || m.tasks.includes(params.get('task')!)))
+        .filter((m) => (!q || `${m.owner}/${m.name} ${m.description} ${m.tags.join(' ')}`.toLowerCase().includes(q)) && (!params.get('modality') || m.inputs.includes(params.get('modality')!)) && (!params.get('task') || m.tasks.includes(params.get('task')!)) && (params.get('online') !== 'true' || m.online))
         .sort((a, b) => (sort === 'likes' ? b.likes - a.likes : sort === 'updated' ? b.updated_at.localeCompare(a.updated_at) : b.downloads - a.downloads))
       const page: WirePage<WireModel> = { items: found.slice(offset, offset + limit), total: found.length, limit, offset }
       return new Reply(200, page)
@@ -207,7 +230,7 @@ export function createFakeModelsApi(user: FakeUser | null, seed: SeedModel[] = [
     if (path === '/api/models' && method === 'POST') {
       const data = body()
       if (find(user!.username, data.name)) return fail(409, 'A model with this name already exists')
-      const stored: Stored = { model: build({ ...data, owner: user!.username, name: data.name } as SeedModel), versions: [], members: [], evaluations: [] }
+      const stored: Stored = { model: build({ ...data, owner: user!.username, name: data.name } as SeedModel), versions: [], members: [], evaluations: [], runtimes: [], calls: [] }
       models.push(stored)
       return new Reply(201, view(stored))
     }
@@ -225,7 +248,20 @@ export function createFakeModelsApi(user: FakeUser | null, seed: SeedModel[] = [
         models.splice(models.indexOf(stored), 1)
         return new Reply(204)
       }
+      if (method === 'PATCH') {
+        if (!canEdit(stored)) return fail(403, 'You cannot change this model')
+        Object.assign(stored.model, body())
+        return new Reply(200, view(stored))
+      }
       return new Reply(200, view(stored))
+    }
+    if (rest === '/runtimes' && method === 'GET') {
+      return new Reply(200, stored.runtimes.map((r) => (canEdit(stored) ? r : { ...r, hardware: null, max_calls: null, max_input_bytes: null, code_version: null, calls: null })))
+    }
+    const call = rest.match(/^\/calls\/([^/]+)$/)
+    if (call && method === 'GET') {
+      const found = stored.calls.find((c) => c.id === call[1])
+      return found ? new Reply(200, found) : fail(404, 'This call does not exist')
     }
     if (rest === '/evaluations' && method === 'GET') {
       return new Reply(200, [...stored.evaluations].reverse().map((e) => evaluationView(e, canEdit(stored))))
@@ -331,6 +367,13 @@ export function createFakeModelsApi(user: FakeUser | null, seed: SeedModel[] = [
       return new Reply(204)
     }
     if (rest === '/predict' && method === 'POST') {
+      if (stored.model.online && stored.runtimes.length) {
+        // A program is there: the call waits in the queue, and a test moves it along (`moveCall`).
+        const queued: WireCall = { id: `call-${++counter}`, status: 'queued', version: body().version ?? (stored.model.served_versions ?? []).at(-1) ?? 1, output: null, error: null, took_ms: null, ran_ms: null, created_at: T, finished_at: null }
+        stored.calls.push(queued)
+        api.predicted.push({ input: body().input, params: body().params, version: body().version })
+        return new Reply(202, { ...queued, input: body().input, params: body().params ?? {} })
+      }
       if (!stored.model.serving) return fail(409, 'This model is not served')
       const answer = api.predict(body().input)
       return answer instanceof Reply ? answer : new Reply(200, { output: answer, took_ms: 12 })

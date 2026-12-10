@@ -501,6 +501,23 @@ plateforme n'exécute rien. Même mécanique que les pré-annotateurs: l'attente
   Le balayage (`/internal/expire-uploads`) fait aussi ce ménage.
 - Les appels interactifs des pré-annotateurs ne changent pas.
 
+### L'app (issue #273)
+
+- **Présence**: un badge en ligne / hors ligne sur les cartes et la page d'un modèle **qui a un programme enregistré**
+  (`has_runtimes`): un modèle sans programme n'affiche rien. Le filtre « En ligne » de la liste envoie `online=true`.
+- **Les programmes** (page du modèle, onglet fiche): pour chacun, les versions qu'il sert, depuis quand il est là (ou quand
+  on l'a vu pour la dernière fois), et, pour ceux qui peuvent éditer le modèle, le matériel déclaré, la version du code et le
+  nombre d'appels pris (`calls` de `RuntimeOut`, compté sur `model_calls.runtime_id`: un appel repris après son bail n'est
+  plus compté pour lui). Tout ce que le programme dit de lui est donné comme **déclaré**. L'interrupteur
+  `allow_external_runtimes` est ici, avec l'avertissement que les entrées partent chez l'autre personne.
+- **Les versions** disent sur quoi elles reposent (fichiers, dépôt, endpoint, servie seulement) et par quel programme en ligne
+  elles sont servies.
+- **Essayer**: un modèle servi par un programme est appelé par la file. Le formulaire vient du contrat de la version choisie
+  (un champ par entrée, les réglages avec leurs défauts); l'appel affiche « en attente d'un programme », « un programme
+  répond », puis la réponse avec la version qui l'a donnée et le temps mesuré (la page relit `GET …/calls/{id}` chaque
+  seconde). Un modèle dont tous les programmes sont hors ligne le dit et ne met rien en file; sans contrat, la saisie reste un
+  texte ou du JSON; un modèle qui n'a qu'un endpoint se comporte comme avant.
+
 ### La confiance, les limites (issue #274)
 
 Un runtime reçoit les entrées de ceux qui appellent le modèle et fait tourner du code que la plateforme ne contrôle pas.

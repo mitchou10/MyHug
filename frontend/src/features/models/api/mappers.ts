@@ -1,7 +1,7 @@
 import type { TaskType } from '../../datasets/annotation/store'
 import type { Modality } from '../../datasets/mockData'
-import type { CodeRef, CodeState, Contract, ContractField, Hardware, Member, Model, ModelFile, ModelVersion, Provenance, TrainedOn, TrainedOnDataset, VersionStatus } from '../types'
-import type { WireCode, WireContractField, WireFile, WireMember, WireModel, WireModelSummary, WireTrainedOn, WireTrainedOnDataset, WireVersion } from './wire'
+import type { CodeRef, CodeState, Contract, ContractField, Hardware, Member, Model, ModelFile, ModelRuntime, ModelVersion, Provenance, TrainedOn, TrainedOnDataset, VersionStatus } from '../types'
+import type { WireCode, WireContractField, WireRuntime, WireFile, WireMember, WireModel, WireModelSummary, WireTrainedOn, WireTrainedOnDataset, WireVersion } from './wire'
 
 export function toModel(wire: WireModelSummary | WireModel): Model {
   const full = wire as Partial<WireModel>
@@ -23,6 +23,8 @@ export function toModel(wire: WireModelSummary | WireModel): Model {
     trainedOn: wire.trained_on ?? [],
     online: wire.online ?? false,
     servedVersions: wire.served_versions ?? [],
+    hasRuntimes: wire.has_runtimes ?? false,
+    allowExternalRuntimes: wire.allow_external_runtimes ?? false,
     downloads: wire.downloads,
     likes: wire.likes,
     liked: wire.liked,
@@ -118,4 +120,19 @@ export const toTrainedOn = (l: WireTrainedOn): TrainedOn => ({
 export const toTrainedOnDataset = (l: WireTrainedOnDataset): TrainedOnDataset => ({
   model: l.model, version: l.version, label: l.label ?? null, description: l.description, tasks: l.tasks, datasetVersion: l.dataset_version,
   split: l.split ?? null, task: l.task ?? null, rows: l.rows ?? null, role: l.role, createdAt: l.created_at,
+})
+
+export const toRuntime = (r: WireRuntime): ModelRuntime => ({
+  name: r.name,
+  owner: r.owner,
+  versions: r.versions,
+  serves: r.serves,
+  online: r.online,
+  left: r.left,
+  registeredAt: r.registered_at,
+  lastSeenAt: r.last_seen_at,
+  hardware: r.hardware ? { kind: r.hardware.kind ?? 'cpu', gpus: r.hardware.gpus ?? null, memoryGb: r.hardware.memory_gb ?? null, gpuMemoryGb: r.hardware.gpu_memory_gb ?? null } : null,
+  maxCalls: r.max_calls ?? null,
+  codeVersion: r.code_version || null,
+  calls: r.calls ?? null,
 })

@@ -19,6 +19,7 @@ import { useDeleteModel, useLike, useModel } from '../api/models'
 import { EvaluationsSection } from '../components/EvaluationsSection'
 import { FilesTab } from '../components/FilesTab'
 import { MembersDialog } from '../components/MembersDialog'
+import { RuntimesPanel } from '../components/RuntimesPanel'
 import { ModelWidget } from '../components/ModelWidget'
 import { UploadDialog } from '../components/UploadDialog'
 import { VersionsTab } from '../components/VersionsTab'
@@ -101,7 +102,7 @@ function Detail({ m }: { m: Model }) {
         <Tabs defaultValue={tab ?? 'card'}>
           <TabsList>
             <TabsTrigger value="card">{t('models.tabs.card')}</TabsTrigger>
-            {m.serving && <TabsTrigger value="try">{t('models.tabs.try')}</TabsTrigger>}
+            {(m.serving || m.hasRuntimes) && <TabsTrigger value="try">{t('models.tabs.try')}</TabsTrigger>}
             <TabsTrigger value="eval">{t('models.tabs.eval')}</TabsTrigger>
             <TabsTrigger value="versions">{t('models.tabs.versions')}</TabsTrigger>
             <TabsTrigger value="files">{t('models.tabs.files')}</TabsTrigger>
@@ -127,6 +128,7 @@ function Detail({ m }: { m: Model }) {
                 <a href={m.codeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm break-all underline-offset-2 hover:underline">{m.codeUrl}<ExternalLink className="size-3" /></a>
               </section>
             )}
+            <RuntimesPanel model={m} />
             <section className="space-y-2">
               <h2 className="text-sm font-medium">{t('models.card.limits')}</h2>
               <p className="text-sm text-muted-foreground">{t('models.card.limitsText')}</p>
@@ -139,7 +141,7 @@ function Detail({ m }: { m: Model }) {
             )}
           </TabsContent>
 
-          {m.serving && <TabsContent value="try" className="mt-4"><ModelWidget key={m.id} model={m} serving={m.serving} /></TabsContent>}
+          {(m.serving || m.hasRuntimes) && <TabsContent value="try" className="mt-4"><ModelWidget key={m.id} model={m} serving={m.serving} /></TabsContent>}
 
           <TabsContent value="eval" className="mt-4 space-y-6">
             <EvaluationsSection model={m} />
