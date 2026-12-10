@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.jobs import Jobs, NoJobs
 from app.repositories.annotations import AnnotationRepository
+from app.repositories.collections import CollectionRepository
 from app.repositories.dataset_derivatives import DatasetDerivativeRepository
 from app.repositories.dataset_uploads import DatasetUploadRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
@@ -27,6 +28,7 @@ from app.repositories.trainings import TrainingRepository
 from app.services.annotation_agreement import AnnotationAgreementService
 from app.services.annotation_export import AnnotationExportService
 from app.services.annotations import AnnotationService
+from app.services.collections import CollectionService
 from app.services.column_annotations import ColumnAnnotationService
 from app.services.dataset_access import DatasetAccess
 from app.services.dataset_derivatives import DatasetDerivatives
@@ -216,6 +218,10 @@ def build_storage_garbage(db: AsyncSession, store: ObjectStore) -> StorageGarbag
         max_deletions=settings.STORAGE_GC_MAX_DELETIONS,
         check_rows=settings.STORAGE_GC_CHECK_ROWS,
     )
+
+
+def build_collections(db: AsyncSession) -> CollectionService:
+    return CollectionService(CollectionRepository(db))
 
 
 def build_models(db: AsyncSession, store: ObjectStore) -> ModelService:

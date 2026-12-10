@@ -9,6 +9,7 @@ from app.routers import (
     admin_feedback,
     admin_feedback_references,
     annotations,
+    collections,
     column_annotations,
     dataset_members,
     dataset_models,
@@ -72,6 +73,7 @@ app.include_router(emit.router)
 app.include_router(datasets.router)
 app.include_router(dataset_members.router)
 app.include_router(dataset_uploads.router)
+app.include_router(collections.router)
 app.include_router(models.router)
 app.include_router(dataset_models.router)
 app.include_router(model_versions.router)

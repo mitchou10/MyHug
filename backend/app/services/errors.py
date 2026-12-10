@@ -193,6 +193,13 @@ class DerivativeNotFound(ServiceError):
     message = "This copy does not exist"
 
 
+# ---- collections
+class CollectionNotFound(ServiceError):
+    """Also used for a private collection that is not the user's: it must look like it does not exist."""
+
+    message = "This collection does not exist"
+
+
 # ---- models
 class ModelNotFound(ServiceError):
     """Also used for a private model the user may not see: it must look like it does not exist."""
