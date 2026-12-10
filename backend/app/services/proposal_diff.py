@@ -463,7 +463,7 @@ def effort(
     """How much of the proposal was redone. Never more than 1, and 0 only when `same` is true."""
     if same(proposal, answer):
         return 0.0
-    if task_type == "regression":
+    if task_type == "regression" or task_type.endswith("_rating"):
         low, high = scale or (0.0, 1.0)
         if proposal.get("value") is None or answer.get("value") is None or high <= low:
             return 1.0

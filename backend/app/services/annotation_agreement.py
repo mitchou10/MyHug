@@ -11,7 +11,7 @@ from app.repositories.annotations import AnnotationRepository
 from app.services import agreement
 from app.services.actor import Actor
 from app.services.agreement import Answer, Consensus, Item
-from app.services.annotations import AnnotationService, AnswerView
+from app.services.annotations import SCALED, AnnotationService, AnswerView
 from app.services.dataset_access import EDITORS
 from app.services.errors import InvalidTask, NotAllowed
 
@@ -28,7 +28,7 @@ def kind_of(task: AnnotationTask) -> str | None:
         *(f"{m}_classification" for m in ("audio", "video", "timeseries")),
     ):
         return agreement.MULTI if task.config.get("multiple") else agreement.NOMINAL
-    if task.type == "regression":
+    if task.type in SCALED:
         return agreement.INTERVAL
     if task.type in ("ner", "audio_segments", "video_segments", "timeseries_segments"):
         return agreement.REGIONS

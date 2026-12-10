@@ -356,3 +356,14 @@ questions-réponses (`qa`), décrites en fin de section.
 - `status` est ce que la personne a fait: `closed` si la tâche l'est; sinon `todo` (rien de soumis), `done` (toutes les lignes soumises) ou `doing` entre les deux. La base tranche `closed` et `todo`; pour `doing` et `done`, seules les tâches où la personne a soumis quelque chose sont comptées contre leurs lignes (jamais les autres).
 - Tri: `updated` (les dernières modifiées) ou `progress` (le moins de lignes soumises par moi d'abord, en nombre et non en pourcentage).
 - Pagination comme ailleurs: `limit` (50 au plus), `offset`, `total`.
+
+## Les notes d'un élément (issue #248)
+
+Quatre types de tâche: `image_rating`, `audio_rating`, `video_rating`, `timeseries_rating`. Une personne donne **un nombre sur l'échelle de la tâche** à une image, un son, une vidéo ou une série entière (la qualité d'une voix, la netteté d'une image).
+
+- **Création:** comme une régression, la tâche porte `scale` (`min`, `max`, `step`, `unit`, `min_label`, `max_label`), obligatoire; elle n'a pas de labels. `PATCH` change l'échelle, les notes déjà données restent. Les lignes sont les éléments du dataset (une image, un son, une vidéo ou une série par ligne), comme pour les autres tâches sur éléments.
+- **Réponse:** `{ "value": 4 }`, dans l'échelle (refusée sinon), arrondie à six décimales; le champ est libre, pas seulement les multiples du pas. Une réponse soumise sans nombre est refusée. Rien d'autre (label, légende, paire) n'est accepté.
+- **Proposition d'un modèle:** même charge `{ "value": 4 }`; le préannotateur déclare le type dans `task_types`. L'effort de correction est la distance sur l'échelle, divisée par sa largeur.
+- **Accord entre annotateurs:** alpha de Krippendorff avec la distance entre deux nombres (et non un accord sur des labels).
+- **Export:** `jsonl` (par défaut) ou `csv`, une ligne par élément noté: `split`, `row_index`, `path`, `value`, `annotator`, `reason`. Une réponse donnée à un élément qui a changé depuis n'est pas exportée.
+- La migration `a3d9e7f16c28` ajoute les quatre types à la contrainte de `annotation_tasks.type`. Les modèles ne peuvent pas encore déclarer ces tâches: c'est #246.

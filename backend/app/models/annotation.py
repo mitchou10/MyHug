@@ -43,17 +43,21 @@ TASK_TYPES = (
     "image_classification",
     "image_caption",
     "image_vqa",
+    "image_rating",
     "audio_classification",
     "audio_segments",
     "audio_transcription",
     "audio_caption",
+    "audio_rating",
     "video_classification",
     "video_segments",
     "video_tracking",
     "video_caption",
+    "video_rating",
     "timeseries_classification",
     "timeseries_segments",
     "timeseries_caption",
+    "timeseries_rating",
 )
 DRAFT, SUBMITTED = "draft", "submitted"
 ANSWER_STATUSES = (DRAFT, SUBMITTED)
