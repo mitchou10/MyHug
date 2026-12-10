@@ -10287,7 +10287,8 @@
             "enum": [
               "krippendorff_alpha",
               "region_f1",
-              "transcription_f1"
+              "transcription_f1",
+              "text_similarity"
             ],
             "title": "Measure"
           },
@@ -12776,6 +12777,17 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
           }
         },
         "type": "object",
@@ -19702,6 +19714,17 @@
                 "type": "null"
               }
             ]
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
           }
         },
         "type": "object",
@@ -20948,10 +20971,11 @@
               "audio_transcription",
               "video_segments",
               "video_tracking",
-              "timeseries_segments"
+              "timeseries_segments",
+              "text_to_text"
             ],
             "title": "Type",
-            "description": "The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element. Others will come."
+            "description": "The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element; for a text, the text a person writes for the row (`text_to_text`). Others will come."
           },
           "tracks": {
             "anyOf": [
@@ -21024,6 +21048,47 @@
               }
             ],
             "description": "For a regression or a rating, and only for them"
+          },
+          "reference_column": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Column",
+            "description": "A text to text task only: a column with a reference text, shown next to the source to compare"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction",
+            "description": "A text to text task only: what is asked, shown above each row"
+          },
+          "max_answers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Answers",
+            "description": "A text to text task only: how many texts a row takes (1 when not given)"
           }
         },
         "additionalProperties": false,
@@ -21173,6 +21238,19 @@
               }
             ],
             "description": "Changes the scale of a regression or a rating: the values given stay"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction",
+            "description": "Changes what a text to text task asks"
           },
           "tracks": {
             "anyOf": [

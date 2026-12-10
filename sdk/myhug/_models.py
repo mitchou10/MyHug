@@ -69,6 +69,7 @@ class Measure(StrEnum):
     krippendorff_alpha = "krippendorff_alpha"
     region_f1 = "region_f1"
     transcription_f1 = "transcription_f1"
+    text_similarity = "text_similarity"
 
 
 class AgreementOut(BaseModel):
@@ -3081,6 +3082,7 @@ class Type5(StrEnum):
     video_segments = "video_segments"
     video_tracking = "video_tracking"
     timeseries_segments = "timeseries_segments"
+    text_to_text = "text_to_text"
 
 
 class Tracks1Item(RootModel[str]):
@@ -3122,6 +3124,41 @@ class TextColumn(RootModel[str]):
     ]
 
 
+class ReferenceColumn(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="A text to text task only: a column with a reference text, shown next to the source to compare",
+            max_length=200,
+            min_length=1,
+            title="Reference Column",
+        ),
+    ]
+
+
+class Instruction(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="A text to text task only: what is asked, shown above each row",
+            max_length=1000,
+            title="Instruction",
+        ),
+    ]
+
+
+class MaxAnswers(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="A text to text task only: how many texts a row takes (1 when not given)",
+            ge=1,
+            le=5,
+            title="Max Answers",
+        ),
+    ]
+
+
 class TaskIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3130,7 +3167,7 @@ class TaskIn(BaseModel):
     type: Annotated[
         Type5,
         Field(
-            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element. Others will come.",
+            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element; for a text, the text a person writes for the row (`text_to_text`). Others will come.",
             title="Type",
         ),
     ]
@@ -3174,6 +3211,27 @@ class TaskIn(BaseModel):
         ScaleIn | None,
         Field(description="For a regression or a rating, and only for them"),
     ] = None
+    reference_column: Annotated[
+        ReferenceColumn | None,
+        Field(
+            description="A text to text task only: a column with a reference text, shown next to the source to compare",
+            title="Reference Column",
+        ),
+    ] = None
+    instruction: Annotated[
+        Instruction | None,
+        Field(
+            description="A text to text task only: what is asked, shown above each row",
+            title="Instruction",
+        ),
+    ] = None
+    max_answers: Annotated[
+        MaxAnswers | None,
+        Field(
+            description="A text to text task only: how many texts a row takes (1 when not given)",
+            title="Max Answers",
+        ),
+    ] = None
 
 
 class TaskMetricsOut(BaseModel):
@@ -3203,6 +3261,17 @@ class Status3(StrEnum):
     closed = "closed"
 
 
+class Instruction1(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="Changes what a text to text task asks",
+            max_length=1000,
+            title="Instruction",
+        ),
+    ]
+
+
 class Tracks2Item(RootModel[str]):
     root: Annotated[str, Field(max_length=100, min_length=1)]
 
@@ -3229,6 +3298,10 @@ class TaskPatch(BaseModel):
         Field(
             description="Changes the scale of a regression or a rating: the values given stay"
         ),
+    ] = None
+    instruction: Annotated[
+        Instruction1 | None,
+        Field(description="Changes what a text to text task asks", title="Instruction"),
     ] = None
     tracks: Annotated[
         Tracks2 | None,
@@ -4151,6 +4224,7 @@ class ConsensusOut(BaseModel):
     median: Annotated[float | None, Field(title="Median")]
     std: Annotated[float | None, Field(title="Std")]
     items: Annotated[list[MergedOut], Field(title="Items")]
+    text: Annotated[str | None, Field(title="Text")] = None
 
 
 class DatasetOut(BaseModel):
@@ -4931,6 +5005,7 @@ class RowOut(BaseModel):
     image: ImageOut | None
     media: MediaOut | None = None
     series: SeriesOut | None = None
+    reference: Annotated[str | None, Field(title="Reference")] = None
 
 
 class AppSchemasAnnotationRowsOut(BaseModel):

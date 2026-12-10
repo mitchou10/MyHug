@@ -24,6 +24,7 @@ from app.services.annotations import (
     MAX_CAPTIONS,
     MAX_FORMATS,
     MAX_TEXT,
+    MAX_WRITTEN,
     AnnotationService,
     AnswerBody,
     AnswerView,
@@ -57,6 +58,7 @@ from app.services.proposal_diff import payload_of
 
 # The kinds of task a model can propose an answer for: the ones that are answered row by row.
 PROPOSABLE = (
+    "text_to_text",
     "classification",
     "ner",
     "qa",
@@ -524,6 +526,7 @@ class PreannotationService:
             "cell_review": "cells",
             "image_classification": "labels" if task.config.get("multiple") else "label_id",
             "image_caption": "captions",
+            "text_to_text": "captions",
             "image_vqa": "pairs",
             "image_rating": "value",
             "image_detection": "objects",
@@ -562,7 +565,14 @@ class PreannotationService:
             raise InvalidRun("A proposal asks at least one question")
         if body.labels is not None and (not body.labels or any(i not in labels for i in body.labels)):
             raise InvalidRun("An image has at least one label, and they are labels of the task")
-        if body.captions is not None:
+        if body.captions is not None and task.type == "text_to_text":
+            kept = [c.strip() for c in body.captions if c.strip()]
+            most = int(task.config.get("max_answers") or 1)
+            if not kept or len(kept) != len(body.captions) or len(kept) > most:
+                raise InvalidRun(f"A proposal holds 1 to {most} texts that say something")
+            if any(len(c) > MAX_WRITTEN for c in kept):
+                raise InvalidRun(f"A text has at most {MAX_WRITTEN} characters")
+        elif body.captions is not None:
             kept = [c.strip() for c in body.captions if c.strip()]
             if not kept or len(kept) != len(body.captions) or len(kept) > MAX_CAPTIONS:
                 raise InvalidRun(

@@ -34,6 +34,8 @@ def kind_of(task: AnnotationTask) -> str | None:
         return agreement.REGIONS
     if task.type == "audio_transcription":
         return agreement.TRANSCRIPTION
+    if task.type == "text_to_text":
+        return agreement.TEXT
     return None
 
 
@@ -114,6 +116,7 @@ class AnnotationAgreementService:
         ids = [a.id for group in chosen.values() for a in group]
         choices = await self._annotations.choices_of(ids) if kind == agreement.MULTI else {}
         spans = await self._annotations.spans_of(ids) if task.type == "ner" else {}
+        captions = await self._annotations.captions_of(ids) if kind == agreement.TEXT else {}
         regions = (
             await self._annotations.regions_of(ids)
             if kind in (agreement.REGIONS, agreement.TRANSCRIPTION) and task.type != "ner"
@@ -128,6 +131,8 @@ class AnnotationAgreementService:
                     said = Answer(a.annotator, labels=frozenset(c.label_id for c in choices.get(a.id, [])))
                 elif kind == agreement.INTERVAL:
                     said = Answer(a.annotator, value=float(a.value) if a.value is not None else None)
+                elif kind == agreement.TEXT:
+                    said = Answer(a.annotator, texts=tuple(c.text for c in captions.get(a.id, [])))
                 elif task.type == "ner":
                     items = tuple(Item(s.start_char, s.end_char, s.label_id) for s in spans.get(a.id, []))
                     said = Answer(a.annotator, items=items)

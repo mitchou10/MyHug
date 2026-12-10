@@ -94,6 +94,9 @@ async def create_task(owner: str, name: str, data: TaskIn, actor: ActorDep, serv
         multiple=data.multiple,
         max_points=data.max_points,
         tracks=data.tracks,
+        reference_column=data.reference_column,
+        instruction=data.instruction,
+        max_answers=data.max_answers,
     )
     return TaskOut.from_view(view)
 
@@ -112,6 +115,7 @@ async def update_task(task_id: uuid.UUID, data: TaskPatch, actor: ActorDep, serv
         status=data.status,
         scale=data.scale.to_input() if data.scale else None,
         tracks=data.tracks,
+        instruction=data.instruction,
     )
     return TaskOut.from_view(view)
 

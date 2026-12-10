@@ -2393,7 +2393,7 @@ export interface components {
              * Measure
              * @enum {string}
              */
-            measure: "krippendorff_alpha" | "region_f1" | "transcription_f1";
+            measure: "krippendorff_alpha" | "region_f1" | "transcription_f1" | "text_similarity";
             /** Value */
             value: number | null;
             /** Rows Answered */
@@ -3412,6 +3412,8 @@ export interface components {
             std: number | null;
             /** Items */
             items: components["schemas"]["MergedOut"][];
+            /** Text */
+            text?: string | null;
         };
         /** ContractColumn */
         ContractColumn: {
@@ -6006,6 +6008,8 @@ export interface components {
             image: components["schemas"]["ImageOut"] | null;
             media?: components["schemas"]["MediaOut"] | null;
             series?: components["schemas"]["SeriesOut"] | null;
+            /** Reference */
+            reference?: string | null;
         };
         /**
          * RunIn
@@ -6490,10 +6494,10 @@ export interface components {
             name: string;
             /**
              * Type
-             * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element. Others will come.
+             * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element; for a text, the text a person writes for the row (`text_to_text`). Others will come.
              * @enum {string}
              */
-            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa" | "image_rating" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints" | "audio_classification" | "audio_caption" | "audio_rating" | "video_classification" | "video_caption" | "video_rating" | "timeseries_classification" | "timeseries_caption" | "timeseries_rating" | "audio_segments" | "audio_transcription" | "video_segments" | "video_tracking" | "timeseries_segments";
+            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa" | "image_rating" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints" | "audio_classification" | "audio_caption" | "audio_rating" | "video_classification" | "video_caption" | "video_rating" | "timeseries_classification" | "timeseries_caption" | "timeseries_rating" | "audio_segments" | "audio_transcription" | "video_segments" | "video_tracking" | "timeseries_segments" | "text_to_text";
             /**
              * Tracks
              * @description A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)
@@ -6522,6 +6526,21 @@ export interface components {
             labels?: components["schemas"]["LabelIn"][];
             /** @description For a regression or a rating, and only for them */
             scale?: components["schemas"]["ScaleIn"] | null;
+            /**
+             * Reference Column
+             * @description A text to text task only: a column with a reference text, shown next to the source to compare
+             */
+            reference_column?: string | null;
+            /**
+             * Instruction
+             * @description A text to text task only: what is asked, shown above each row
+             */
+            instruction?: string | null;
+            /**
+             * Max Answers
+             * @description A text to text task only: how many texts a row takes (1 when not given)
+             */
+            max_answers?: number | null;
         };
         /** TaskMetricsOut */
         TaskMetricsOut: {
@@ -6576,6 +6595,11 @@ export interface components {
             status?: ("open" | "closed") | null;
             /** @description Changes the scale of a regression or a rating: the values given stay */
             scale?: components["schemas"]["ScaleIn"] | null;
+            /**
+             * Instruction
+             * @description Changes what a text to text task asks
+             */
+            instruction?: string | null;
             /**
              * Tracks
              * @description Replaces the tracks of a task of regions. The regions of a removed track go to the first one.

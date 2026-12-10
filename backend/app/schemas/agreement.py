@@ -11,7 +11,7 @@ from app.services.annotation_agreement import Disagreement, Disagreements, Repor
 class AgreementOut(BaseModel):
     """How much the annotators of a task agree, counted over the rows more than one of them answered."""
 
-    measure: Literal["krippendorff_alpha", "region_f1", "transcription_f1"]
+    measure: Literal["krippendorff_alpha", "region_f1", "transcription_f1", "text_similarity"]
     # 1 is a perfect agreement, 0 what chance would give. Null when nothing can be compared (one annotator, or every
     # answer the same so that there is nothing to tell apart).
     value: float | None
@@ -69,6 +69,7 @@ class ConsensusOut(BaseModel):
     median: float | None
     std: float | None
     items: list[MergedOut]
+    text: str | None = None
 
     @classmethod
     def of(cls, consensus: Consensus) -> "ConsensusOut":
@@ -82,6 +83,7 @@ class ConsensusOut(BaseModel):
             median=consensus.median,
             std=consensus.std,
             items=[MergedOut.of(m) for m in consensus.items],
+            text=consensus.text,
         )
 
 

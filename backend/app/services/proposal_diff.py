@@ -8,6 +8,8 @@ import math
 from difflib import SequenceMatcher
 from typing import Any
 
+from app.services.agreement import word_distance
+
 GRID = 64  # a shape is compared on a grid of GRID x GRID cells of the image
 LINE_TOLERANCE = 0.025  # lines match when their points are this close on average (a fraction of the image)
 POINT_TOLERANCE = 0.02  # a keypoint is kept when it moved by less than this (a fraction of the image)
@@ -239,6 +241,17 @@ def _captions_effort(proposed: list[str], given: list[str]) -> float:
     total = float(abs(len(proposed) - len(given)))
     for p, g in zip(proposed, given, strict=False):
         total += 1 - SequenceMatcher(None, p.strip(), g.strip()).ratio()
+    return total / size
+
+
+def _texts_effort(proposed: list[str], given: list[str]) -> float:
+    """The texts of a text to text task in the same order: each is as far as its words differ (the edit distance on
+    words over the longer text); one added or removed counts 1."""
+    size = max(len(proposed), len(given))
+    if size == 0:
+        return 0.0
+    total = float(abs(len(proposed) - len(given)))
+    total += sum(word_distance(p, g) for p, g in zip(proposed, given, strict=False))
     return total / size
 
 
@@ -488,6 +501,8 @@ def effort(
         score = _tracks_effort(proposal.get("tracks") or [], answer.get("tracks") or [])
     elif task_type == "column_schema":
         score = _column_effort(proposal.get("column"), answer.get("column"))
+    elif task_type == "text_to_text":
+        score = _texts_effort(proposal.get("captions") or [], answer.get("captions") or [])
     elif task_type.endswith("_caption"):
         score = _captions_effort(proposal.get("captions") or [], answer.get("captions") or [])
     elif task_type.endswith("_classification") and (proposal.get("labels") or answer.get("labels")):

@@ -83,6 +83,7 @@ IMPLEMENTED = (
     "audio_transcription",
     "video_segments",
     "timeseries_segments",
+    "text_to_text",
 )
 # The tasks on an image: the rows are the image files of the dataset.
 GEOMETRIC = ("image_detection", "image_segmentation", "image_polyline")
@@ -142,7 +143,13 @@ TABULAR = ("row_label", "regression", "cell_review")
 
 # The task that describes the columns of a table: it has no rows to answer.
 COLUMNAR = ("column_schema",)
-TEXTUAL = ("classification", "ner", "qa")
+TEXTUAL = ("classification", "ner", "qa", "text_to_text")
+# A text to text task: the person writes the text a row should give, up to MAX_TEXTS of them (stored as the captions
+# of the answer: texts in a list).
+TEXT_TO_TEXT = "text_to_text"
+MAX_TEXTS = 5
+MAX_WRITTEN = 20_000
+MAX_INSTRUCTION = 1000
 # Who may answer: the people who may edit, and the members given the role of annotator.
 ANNOTATORS = (*EDITORS, ANNOTATOR)
 
@@ -411,6 +418,8 @@ class RowToAnnotate:
     # A sound or a video, or a series: what to play or draw.
     media: MediaRef | None = None
     series: SeriesRef | None = None
+    # A text to text task: the reference text of the row, when the task has a column of references.
+    reference: str | None = None
 
 
 @dataclass(frozen=True)
@@ -455,6 +464,14 @@ def _tracks(names: list[str]) -> list[str]:
     if len({n.lower() for n in cleaned}) != len(cleaned):
         raise InvalidTask("Two tracks have the same name")
     return cleaned
+
+
+def _instruction(given: str | None) -> str:
+    """What is asked of a text to text task, in a few lines shown above each row."""
+    text = (given or "").strip()
+    if len(text) > MAX_INSTRUCTION:
+        raise InvalidTask(f"An instruction has at most {MAX_INSTRUCTION} characters")
+    return text
 
 
 def _list_of_text(values: Any, what: str, most: int) -> list[str]:
@@ -661,6 +678,9 @@ class AnnotationService:
         multiple: bool = False,
         max_points: int | None = None,
         tracks: list[str] | None = None,
+        reference_column: str | None = None,
+        instruction: str | None = None,
+        max_answers: int | None = None,
     ) -> TaskView:
         dataset = await self._access.get_editable(actor, owner, name)
         if type not in TASK_TYPES or type not in IMPLEMENTED:
@@ -693,6 +713,8 @@ class AnnotationService:
             columns = await self._text_columns(dataset)
             if type in TEXTUAL and text_column not in columns:
                 raise InvalidTask(f"The dataset has no column {text_column!r}")
+            if reference_column is not None and reference_column not in columns:
+                raise InvalidTask(f"The dataset has no column {reference_column!r}")
         if type in (*TABULAR, *COLUMNAR) and text_column is not None:
             raise InvalidTask("A task on a table reads the whole row: it has no text column")
         if multiple and type not in CHOOSING:
@@ -703,8 +725,23 @@ class AnnotationService:
             raise InvalidTask(f"A shape has between 3 and {MAX_POINTS_LIMIT} points at most")
         if scale is not None and type not in SCALED:
             raise InvalidTask("Only a regression or a rating has a scale")
+        if type != TEXT_TO_TEXT and (
+            reference_column is not None or instruction is not None or max_answers is not None
+        ):
+            raise InvalidTask("Only a text to text task has an instruction, a reference column or several answers")
+        if reference_column is not None and reference_column == text_column:
+            raise InvalidTask("The reference is another column than the source")
+        if max_answers is not None and not 1 <= max_answers <= MAX_TEXTS:
+            raise InvalidTask(f"A row has between 1 and {MAX_TEXTS} answers")
         cleaned = self._checked_labels(type, labels)
         config: dict[str, Any] = {"text_column": text_column} if type in TEXTUAL else {}
+        if type == TEXT_TO_TEXT:
+            config = {
+                "text_column": text_column,
+                "reference_column": reference_column,
+                "instruction": _instruction(instruction),
+                "max_answers": max_answers or 1,
+            }
         if type in CHOOSING:
             config = {"multiple": multiple}
         if tracks is not None and type not in REGIONAL:
@@ -740,7 +777,7 @@ class AnnotationService:
     def _checked_labels(type: str, labels: list[LabelInput]) -> list[tuple[LabelInput, dict[str, Any]]]:
         """The labels of a new task with what each one is given. Questions have none, and only an extraction of
         entities has kinds, types of value, formats and examples."""
-        if type in ("qa", "regression", "image_vqa", *RATING, *CAPTIONING) and labels:
+        if type in ("qa", "regression", "image_vqa", "text_to_text", *RATING, *CAPTIONING) and labels:
             raise InvalidTask("A task of this kind has no labels")
         if (
             type
@@ -786,6 +823,7 @@ class AnnotationService:
         status: str | None,
         scale: ScaleInput | None = None,
         tracks: list[str] | None = None,
+        instruction: str | None = None,
     ) -> TaskView:
         task, dataset = await self._editable(actor, task_id)
         if name is not None:
@@ -802,6 +840,10 @@ class AnnotationService:
             if task.type not in SCALED:
                 raise InvalidTask("Only a regression or a rating has a scale")
             task.config = _scale_config(scale)
+        if instruction is not None:
+            if task.type != TEXT_TO_TEXT:
+                raise InvalidTask("Only a text to text task has an instruction")
+            task.config = {**task.config, "instruction": _instruction(instruction)}
         if tracks is not None:
             if task.type not in REGIONAL:
                 raise InvalidTask("Only a task of regions has tracks")
@@ -972,8 +1014,17 @@ class AnnotationService:
         views = await self._views(
             await self._annotations.mine_in(task.id, actor.user_id, page.split, offset, offset + len(page.rows))
         )
+        names = [c.name for c in page.columns]
+        reference = task.config.get("reference_column") if task.type == TEXT_TO_TEXT else None
+        ref = names.index(reference) if reference in names else None
         rows = [
-            RowToAnnotate(page.split, offset + i, str(row[column] or ""), views.get(offset + i))
+            RowToAnnotate(
+                page.split,
+                offset + i,
+                str(row[column] or ""),
+                views.get(offset + i),
+                reference=str(row[ref] or "") if ref is not None else None,
+            )
             for i, row in enumerate(page.rows)
         ]
         return RowsToAnnotate(page.split, page.splits, page.total, rows)
@@ -1378,7 +1429,7 @@ class AnnotationService:
                 raise InvalidTask(
                     "An answer on an element holds labels, descriptions, questions, shapes, points or a rating"
                 )
-        elif body.labels is not None or body.captions is not None:
+        elif body.labels is not None or (body.captions is not None and task.type != TEXT_TO_TEXT):
             raise InvalidTask(
                 "Only an answer on an image, a sound, a video or a series holds several labels or descriptions"
             )
@@ -1439,6 +1490,10 @@ class AnnotationService:
                 label_id = body.label_id
             elif status == SUBMITTED:
                 raise InvalidTask("A submitted answer needs a label")
+        elif task.type == TEXT_TO_TEXT:
+            if body.label_id is not None or body.spans is not None or body.pairs is not None:
+                raise InvalidTask("A text to text task is answered with texts")
+            captions = self._texts(task, body.captions, status)
         elif task.type == "ner":
             if body.label_id is not None or body.pairs is not None:
                 raise InvalidTask("An extraction is answered with passages")
@@ -1705,6 +1760,19 @@ class AnnotationService:
             raise InvalidTask("Describe the image")
         if len(kept) > MAX_CAPTIONS or any(len(c) > MAX_CAPTION for c in kept):
             raise InvalidTask(f"An image has at most {MAX_CAPTIONS} descriptions of {MAX_CAPTION} characters")
+        return [AnnotationCaption(position=n, text=c) for n, c in enumerate(kept)]
+
+    @staticmethod
+    def _texts(task: AnnotationTask, given: list[str] | None, status: str) -> list[AnnotationCaption]:
+        """What is written for a row: the texts, as many as the task allows (one when it says nothing), none empty."""
+        kept = [c.strip() for c in given or [] if c.strip()]
+        if not kept and status == SUBMITTED:
+            raise InvalidTask("Write the text of the row")
+        most = int(task.config.get("max_answers") or 1)
+        if len(kept) > most:
+            raise InvalidTask(f"This task takes {most} text{'s' if most > 1 else ''} for a row")
+        if any(len(c) > MAX_WRITTEN for c in kept):
+            raise InvalidTask(f"A text has at most {MAX_WRITTEN} characters")
         return [AnnotationCaption(position=n, text=c) for n, c in enumerate(kept)]
 
     async def active_proposals(

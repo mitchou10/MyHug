@@ -367,3 +367,16 @@ Quatre types de tâche: `image_rating`, `audio_rating`, `video_rating`, `timeser
 - **Accord entre annotateurs:** alpha de Krippendorff avec la distance entre deux nombres (et non un accord sur des labels).
 - **Export:** `jsonl` (par défaut) ou `csv`, une ligne par élément noté: `split`, `row_index`, `path`, `value`, `annotator`, `reason`. Une réponse donnée à un élément qui a changé depuis n'est pas exportée.
 - La migration `a3d9e7f16c28` ajoute les quatre types à la contrainte de `annotation_tasks.type`. Les modèles ne peuvent pas encore déclarer ces tâches: c'est #246.
+
+## Texte vers texte (issue #240)
+
+Un type de tâche, `text_to_text`: pour chaque ligne, la personne **écrit le texte que la ligne devrait donner** (traduction, résumé, réécriture, réponse à une consigne) ou corrige celui qu'un modèle a proposé.
+
+- **Création:** `text_column` est la source (obligatoire, comme `qa`). Facultatifs: `reference_column` (une autre colonne, montrée à côté de la source pour comparer; ce n'est pas une réponse), `instruction` (1000 caractères au plus, montrée au-dessus de chaque ligne) et `max_answers` (de 1 à 5, 1 par défaut: combien de textes une ligne prend). Pas de labels. Ces trois champs sont refusés aux autres types. Ils sont rangés dans `config`. `PATCH` change `instruction`.
+- **Lignes:** `GET /api/tasks/{id}/rows` donne la source dans `text` et, quand la tâche a une colonne de références, `reference`.
+- **Réponse:** `{ "captions": ["...", "..."] }` — la liste de textes, comme pour une description d'image (c'est le même stockage, `annotation_captions`). Chaque texte est nettoyé, aucun n'est vide, 20 000 caractères au plus, `max_answers` au plus. Un brouillon peut être vide. Rien d'autre (label, nombre, passages, paires) n'est accepté. La première est la **cible**; les suivantes sont d'autres réponses acceptables.
+- **Proposition d'un modèle:** même charge `{ "captions": [...] }`; le préannotateur déclare `text_to_text` dans `task_types`. L'effort de correction est la distance d'édition **sur les mots** (sur la longueur du texte le plus long), texte par texte dans l'ordre; un texte ajouté ou retiré compte 1.
+- **Accord entre annotateurs:** `text_similarity`, une **similarité** de textes et non un accord sur des labels: pour deux personnes, 1 moins la distance d'édition sur les mots (sur le texte le plus long); quand une personne a écrit plusieurs textes, chacun est rapproché du plus proche de l'autre côté, dans les deux sens. La valeur de la tâche est la moyenne des lignes comparées. Le consensus d'une ligne est le texte le plus proche de tous les autres (`consensus.text`).
+- **Export:** `jsonl` (par défaut) ou `csv`, une ligne par ligne répondue: `split`, `row_index`, `source`, `reference` (jsonl: seulement si la tâche a une colonne de références), `target`, `answers`, `annotator`, `reason`. Une réponse donnée à une source qui a changé depuis n'est pas exportée.
+- **Hors périmètre:** noter les textes (BLEU, ROUGE, un modèle): plus tard, comme une évaluation.
+- La migration `b4e0f8a27d39` ajoute le type à la contrainte de `annotation_tasks.type`. Les modèles ne peuvent pas encore le déclarer: c'est #246.
