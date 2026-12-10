@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.51.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.50.0...frontend-v0.51.0) (2026-12-10)
+
+
+### Features
+
+* **annotation:** rate an image, a sound, a video or a series, on the backend ([8484cae](https://github.com/mitchou10/MyHug/commit/8484cae098d246b1d282513fe74c378a46066c18))
+* **annotation:** rate an image, a sound, a video or a series, on the screen ([b012784](https://github.com/mitchou10/MyHug/commit/b012784bb7266c4bf0962e42b7fbd6f1b872d9b2))
+* **annotations:** a page with every task of annotation and where the person stands ([80531b4](https://github.com/mitchou10/MyHug/commit/80531b47106328858d2388075675b8049e69d511))
+* **annotations:** list every task of every dataset the person can see ([62f12f8](https://github.com/mitchou10/MyHug/commit/62f12f8fe109ca4ce988b2ce74e74beae1039afe))
+
+
+### Bug Fixes
+
+* **annotations:** the badge of a status is singular, the filter keeps the plural ([d9df5be](https://github.com/mitchou10/MyHug/commit/d9df5be949f7041821671d9d1f13ec39d2d4315f))
+
 ## [0.50.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.49.0...frontend-v0.50.0) (2026-12-10)
 
 

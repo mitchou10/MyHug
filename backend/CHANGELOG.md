@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.51.0](https://github.com/mitchou10/MyHug/compare/backend-v0.50.0...backend-v0.51.0) (2026-12-10)
+
+
+### Features
+
+* **annotation:** rate an image, a sound, a video or a series, on the backend ([8484cae](https://github.com/mitchou10/MyHug/commit/8484cae098d246b1d282513fe74c378a46066c18))
+* **annotations:** list every task of every dataset the person can see ([62f12f8](https://github.com/mitchou10/MyHug/commit/62f12f8fe109ca4ce988b2ce74e74beae1039afe))
+
 ## [0.50.0](https://github.com/mitchou10/MyHug/compare/backend-v0.49.0...backend-v0.50.0) (2026-12-10)
 
 
