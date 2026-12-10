@@ -58,6 +58,7 @@ TASK_TYPES = (
     "timeseries_segments",
     "timeseries_caption",
     "timeseries_rating",
+    "text_to_text",
 )
 DRAFT, SUBMITTED = "draft", "submitted"
 ANSWER_STATUSES = (DRAFT, SUBMITTED)

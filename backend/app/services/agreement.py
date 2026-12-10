@@ -2,7 +2,7 @@
 who answered one row (or all the rows of a task) and give back numbers. Nothing is read from the database here, and no
 number is made up: what is not defined (one annotator, no variation at all) is `None`.
 
-Four kinds of answer are known:
+Six kinds of answer are known:
 
 - `nominal`: one label (a classification, a label of a row). Agreement of a row: the share of the pairs of annotators
   that chose the same label. Of a task: Krippendorff's alpha, which works with any number of annotators and with rows
@@ -14,7 +14,11 @@ Four kinds of answer are known:
 - `regions` (stretches of time or of text): a label for each. Two stretches are the same if they overlap enough
   (intersection over union at least `threshold`); the agreement of two annotators is an F-measure where a pair counts
   for 1 when the labels are the same, 0 when they are not. `transcription` is the same, but a pair counts for what is
-  left of the text after the word error rate (1 - WER) when the speaker is the same, 0 when it is not."""
+  left of the text after the word error rate (1 - WER) when the speaker is the same, 0 when it is not.
+- `text`: texts written for a row (a translation, a summary). The agreement of two annotators is how alike their texts
+  are: one minus the edit distance on words over the length of the longer text. When an annotator wrote several texts,
+  each text is matched with the closest one of the other (both ways, then the mean). No label agreement is meant: it
+  is a similarity."""
 
 import statistics
 from collections import Counter
@@ -24,7 +28,8 @@ from itertools import combinations
 from typing import Any
 
 NOMINAL, MULTI, INTERVAL, REGIONS, TRANSCRIPTION = "nominal", "multi", "interval", "regions", "transcription"
-KINDS = (NOMINAL, MULTI, INTERVAL, REGIONS, TRANSCRIPTION)
+TEXT = "text"
+KINDS = (NOMINAL, MULTI, INTERVAL, REGIONS, TRANSCRIPTION, TEXT)
 DEFAULT_THRESHOLD = 0.5
 
 
@@ -48,6 +53,7 @@ class Answer:
     labels: frozenset[Hashable] = frozenset()
     value: float | None = None
     items: tuple[Item, ...] = ()
+    texts: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -78,6 +84,8 @@ class Consensus:
     std: float | None = None
     # `regions` and `transcription`
     items: tuple[Merged, ...] = ()
+    # `text`: the text of the annotators that is the closest to all the others.
+    text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -123,6 +131,31 @@ def wer(reference: str, hypothesis: str) -> float:
         for j, other in enumerate(hyp, start=1):
             previous, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, previous + (word != other))
     return row[len(hyp)] / len(ref)
+
+
+def word_distance(a: str, b: str) -> float:
+    """How far two texts are, from 0 (the same words) to 1: the edit distance on words over the longer text."""
+    x, y = a.split(), b.split()
+    if not x and not y:
+        return 0.0
+    row = list(range(len(y) + 1))
+    for i, word in enumerate(x, start=1):
+        previous, row[0] = row[0], i
+        for j, other in enumerate(y, start=1):
+            previous, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, previous + (word != other))
+    return row[len(y)] / max(len(x), len(y))
+
+
+def text_similarity(a: tuple[str, ...], b: tuple[str, ...]) -> float:
+    """How alike what two annotators wrote is, from 0 to 1: each text is matched with the closest of the other side,
+    both ways, and the scores are averaged. Nothing written by both is the same; by one of them only is 0."""
+    if not a and not b:
+        return 1.0
+    if not a or not b:
+        return 0.0
+    ab = [max(1 - word_distance(x, y) for y in b) for x in a]
+    ba = [max(1 - word_distance(y, x) for x in a) for y in b]
+    return (sum(ab) + sum(ba)) / (len(ab) + len(ba))
 
 
 # ---- Krippendorff's alpha
@@ -289,6 +322,11 @@ def judge(
             return Judgement(None, consensus)
         agreement = max(0.0, 1 - deviation / (span / 2)) if span else (1.0 if deviation == 0 else None)
         return Judgement(agreement, consensus)
+    if kind == TEXT:
+        said = [a.texts[0] for a in answers if a.texts]
+        close = min(said, key=lambda t: (sum(word_distance(t, o) for o in said), t), default=None)
+        scores = [text_similarity(a.texts, b.texts) for a, b in pairs]
+        return Judgement(sum(scores) / len(scores) if scores else None, Consensus(count, text=close))
     scores = [pair_f1(kind, a.items, b.items, threshold) for a, b in pairs]
     agreement = sum(scores) / len(scores) if scores else None
     return Judgement(agreement, Consensus(count, items=merge(kind, answers, threshold, order)))
@@ -320,6 +358,8 @@ def summarize(
     if kind == INTERVAL:
         value = alpha([[a.value for a in r if a.value is not None] for r in compared], interval=True)
         return Summary("krippendorff_alpha", value, len(compared), mean)
+    if kind == TEXT:
+        return Summary("text_similarity", mean, len(compared), mean)
     errors = [
         w
         for r in compared

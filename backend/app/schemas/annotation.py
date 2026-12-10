@@ -135,11 +135,13 @@ class TaskIn(BaseModel):
         "video_segments",
         "video_tracking",
         "timeseries_segments",
+        "text_to_text",
     ] = Field(
         description="The kind of answer: a label, passages marked with labels, questions with their answers, a label "
         "for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, "
         "segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating "
-        "(a number on the scale of the task) of the whole element. "
+        "(a number on the scale of the task) of the whole element; for a text, the text a person writes "
+        "for the row (`text_to_text`). "
         "Others will come."
     )
     tracks: list[Name] | None = Field(
@@ -164,6 +166,18 @@ class TaskIn(BaseModel):
         default_factory=list, max_length=200, description="None for questions and answers, and for a regression"
     )
     scale: ScaleIn | None = Field(None, description="For a regression or a rating, and only for them")
+    reference_column: str | None = Field(
+        None,
+        min_length=1,
+        max_length=200,
+        description="A text to text task only: a column with a reference text, shown next to the source to compare",
+    )
+    instruction: str | None = Field(
+        None, max_length=1000, description="A text to text task only: what is asked, shown above each row"
+    )
+    max_answers: int | None = Field(
+        None, ge=1, le=5, description="A text to text task only: how many texts a row takes (1 when not given)"
+    )
 
 
 class TaskPatch(BaseModel):
@@ -174,6 +188,7 @@ class TaskPatch(BaseModel):
     scale: ScaleIn | None = Field(
         None, description="Changes the scale of a regression or a rating: the values given stay"
     )
+    instruction: str | None = Field(None, max_length=1000, description="Changes what a text to text task asks")
     tracks: list[Name] | None = Field(
         None,
         max_length=16,
@@ -769,6 +784,8 @@ class RowOut(BaseModel):
     # A task on sounds or videos: the sound or the video of the row. A task on series: the series.
     media: MediaOut | None = None
     series: SeriesOut | None = None
+    # A text to text task with a column of references: the reference of the row.
+    reference: str | None = None
 
 
 class RowsOut(BaseModel):
@@ -802,6 +819,7 @@ class RowsOut(BaseModel):
                     else None,
                     media=MediaOut(**vars(r.media)) if r.media else None,
                     series=SeriesOut(**vars(r.series)) if r.series else None,
+                    reference=r.reference,
                 )
                 for r in page.rows
             ],

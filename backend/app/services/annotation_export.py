@@ -8,10 +8,18 @@ from dataclasses import dataclass
 
 from app.models import Annotation, AnnotationTask, Dataset
 from app.repositories.annotations import AnnotationRepository
-from app.services import agreement, image_exports, rating_exports, timed_exports, tracking_exports
+from app.services import agreement, image_exports, rating_exports, text_exports, timed_exports, tracking_exports
 from app.services.actor import Actor
 from app.services.annotation_agreement import AnnotationAgreementService
-from app.services.annotations import IMAGES, RATING, REGIONAL, TRACKING, AnnotationService, fingerprint
+from app.services.annotations import (
+    IMAGES,
+    RATING,
+    REGIONAL,
+    TEXT_TO_TEXT,
+    TRACKING,
+    AnnotationService,
+    fingerprint,
+)
 from app.services.dataset_access import EDITORS
 from app.services.errors import InvalidTask, NotAllowed
 from app.services.image_exports import FORMATS, PIXELS, Landmark, Shape, Shot
@@ -67,6 +75,7 @@ class AnnotationExportService:
             FORMATS.get(task_type)
             or timed_exports.FORMATS.get(task_type)
             or rating_exports.FORMATS.get(task_type)
+            or text_exports.FORMATS.get(task_type)
             or tracking_exports.FORMATS.get(task_type, ())
         )
 
@@ -87,6 +96,8 @@ class AnnotationExportService:
             raise InvalidTask("The consensus is for the stretches of a sound, a video or a series, and of everybody")
         if task.type in RATING:
             return await self._ratings(task, dataset, fmt, annotator)
+        if task.type == TEXT_TO_TEXT:
+            return await self._texts(actor, task, dataset, fmt, annotator)
         if task.type in REGIONAL:
             return await self._regions(task, dataset, fmt, annotator, consensus, threshold)
         if task.type in TRACKING:
@@ -201,6 +212,54 @@ class AnnotationExportService:
             )
         ext, content_type = CONTENT_TYPES[fmt]
         return Export(f"{_slug(task.name)}.{ext}", content_type, rating_exports.build(fmt, ratings))
+
+    async def _texts(
+        self, actor: Actor, task: AnnotationTask, dataset: Dataset, fmt: str | None, annotator: str | None
+    ) -> Export:
+        """The texts written for the rows: the answer of one annotator for each row (the first one given, or the one of
+        `annotator`), for the row as it is now (an answer given to a source that changed is left out)."""
+        allowed = self.formats(task.type)
+        fmt = fmt or allowed[0]
+        if fmt not in allowed:
+            raise InvalidTask(f"This task is exported as {', '.join(allowed)}")
+        chosen = sorted(
+            self._one_per_image(await self._annotations.submitted_of(task.id), annotator),
+            key=lambda x: (x.split, x.row_index),
+        )
+        captions = await self._annotations.captions_of([a.id for a in chosen])
+        page = 100
+        wanted = task.config.get("reference_column")
+        # The rows of each window of a split, read once: the cells, the place of the source and of the reference.
+        windows: dict[tuple[str, int], tuple[list[list[object]], int | None, int | None]] = {}
+        written: list[text_exports.Written] = []
+        for a in chosen:
+            texts = [c.text for c in captions.get(a.id, [])]
+            key = (a.split, a.row_index // page)
+            if not texts:
+                continue
+            if key not in windows:
+                names, rows, column = await self._tasks.window(actor, task, dataset, a.split, key[1] * page, page)
+                windows[key] = (rows, column, names.index(wanted) if wanted in names else None)
+            rows, column, reference = windows[key]
+            at = a.row_index - key[1] * page
+            if at >= len(rows) or column is None:
+                continue
+            source = str(rows[at][column] or "")
+            if a.text_sha256 != fingerprint(source):
+                continue
+            written.append(
+                text_exports.Written(
+                    a.split,
+                    a.row_index,
+                    source,
+                    str(rows[at][reference] or "") if wanted is not None and reference is not None else None,
+                    texts,
+                    a.annotator_username,
+                    a.reason,
+                )
+            )
+        ext, content_type = CONTENT_TYPES[fmt]
+        return Export(f"{_slug(task.name)}.{ext}", content_type, text_exports.build(fmt, written))
 
     async def _regions(
         self,
