@@ -12,7 +12,7 @@ import { Reply, type FakeUser } from './fakeFeedbackApi'
 const T = '2026-11-01T09:00:00Z'
 const fail = (status: number, detail: string) => new Reply(status, { detail })
 
-const TEXTUAL = ['classification', 'ner', 'qa']
+const TEXTUAL = ['classification', 'ner', 'qa', 'text_to_text']
 const TABULAR = ['row_label', 'regression', 'cell_review']
 const COLUMNAR = ['column_schema']
 const GEOMETRIC = ['image_detection', 'image_segmentation', 'image_polyline']
@@ -31,7 +31,7 @@ const configOf = (task: SeedTask): Record<string, unknown> =>
     : CHOOSING.includes(task.type ?? '') ? { multiple: task.multiple ?? false }
       : REGIONAL.includes(task.type ?? '') ? { tracks: task.tracks ?? ['Track 1'] }
       : GEOMETRIC.includes(task.type ?? '') ? { max_points: task.maxPoints ?? 500 }
-      : [...TABULAR, ...COLUMNAR, ...IMAGES].includes(task.type ?? '') ? {} : { text_column: task.textColumn ?? 'text' }
+      : [...TABULAR, ...COLUMNAR, ...IMAGES].includes(task.type ?? '') ? {} : { text_column: task.textColumn ?? 'text', ...(task.type === 'text_to_text' ? { reference_column: task.referenceColumn ?? null, instruction: task.instruction ?? '', max_answers: task.maxAnswers ?? 1 } : {}) }
 
 const scaleError = (s: { min?: unknown; max?: unknown; step?: unknown } | undefined) =>
   !s || typeof s.min !== 'number' || typeof s.max !== 'number' || s.min >= s.max || ((s.step ?? 1) as number) <= 0 ? 'The scale is not valid' : null
@@ -85,7 +85,11 @@ export interface SeedDataset {
 export interface SeedTask {
   dataset: string
   name: string
-  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints' | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating' | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'video_tracking' | 'timeseries_segments'
+  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints' | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating' | 'text_to_text' | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'video_tracking' | 'timeseries_segments'
+  /** A text to text task: what is asked, the column to compare with, and how many texts a row takes. */
+  instruction?: string
+  referenceColumn?: string
+  maxAnswers?: number
   /** A classification of images: an image may have several labels. */
   multiple?: boolean
   maxPoints?: number
@@ -269,6 +273,10 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
   }
   const splitsOf = (s: StoredDataset) => Object.keys(s.rows)
   const pick = (s: StoredDataset, wanted: string | null) => (wanted && s.rows[wanted] ? wanted : splitsOf(s).includes('train') ? 'train' : splitsOf(s)[0])
+  const referenceOf = (t: StoredTask, s: StoredDataset, row: unknown[]) => {
+    const column = (t.wire.config as { reference_column?: string | null }).reference_column
+    return column ? String(row[s.wire.columns!.findIndex((c) => c.name === column)] ?? '') : null
+  }
   const textOf = (t: StoredTask, s: StoredDataset, row: unknown[]) => String(row[s.wire.columns!.findIndex((c) => c.name === (t.wire.config as { text_column: string }).text_column)] ?? '')
 
   function handle(url: string, init: RequestInit = {}): Reply | undefined {
@@ -394,13 +402,13 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         if (!IMAGES.includes(data.type) && ['image', 'audio', 'video', 'timeseries'].includes(s.wire.modality as string)) return fail(422, 'A dataset of media is annotated with tasks on media')
         if (TEXTUAL.includes(data.type) && !s.wire.columns!.some((c) => c.name === data.text_column)) return fail(422, `The dataset has no column '${data.text_column}'`)
         if (![...TEXTUAL, ...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type)) return fail(422, 'Unknown kind of task')
-        if (['qa', 'regression', 'image_vqa', ...CAPTIONING, ...RATING].includes(data.type) && data.labels?.length) return fail(422, 'A task of this kind has no labels')
+        if (['qa', 'regression', 'image_vqa', 'text_to_text', ...CAPTIONING, ...RATING].includes(data.type) && data.labels?.length) return fail(422, 'A task of this kind has no labels')
         if (['row_label', 'cell_review', 'column_schema', ...CHOOSING, ...GEOMETRIC, 'image_keypoints', 'audio_segments', 'video_segments', 'video_tracking', 'timeseries_segments'].includes(data.type) && !data.labels?.length) return fail(422, 'A task of this kind needs labels')
         if (data.max_points !== undefined && (!GEOMETRIC.includes(data.type) || data.max_points < 3 || data.max_points > 5000)) return fail(422, 'A shape has between 3 and 5000 points at most')
         if (data.multiple && !CHOOSING.includes(data.type)) return fail(422, 'Only a classification of images can allow several labels')
         if ([...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type) && data.text_column) return fail(422, 'A task on a table has no text column')
         if ((data.type === 'regression' || RATING.includes(data.type)) && scaleError(data.scale)) return fail(422, 'The scale is not valid')
-        const wire = api.addTask({ dataset: `${s.wire.owner}/${s.wire.name}`, name: data.name, type: data.type, textColumn: data.text_column, multiple: data.multiple, maxPoints: data.max_points, tracks: data.tracks, scale: data.scale && { ...data.scale, min_label: data.scale.min_label ?? null, max_label: data.scale.max_label ?? null }, labels: [], createdBy: user.username })
+        const wire = api.addTask({ dataset: `${s.wire.owner}/${s.wire.name}`, name: data.name, type: data.type, textColumn: data.text_column, instruction: data.instruction, referenceColumn: data.reference_column, maxAnswers: data.max_answers, multiple: data.multiple, maxPoints: data.max_points, tracks: data.tracks, scale: data.scale && { ...data.scale, min_label: data.scale.min_label ?? null, max_label: data.scale.max_label ?? null }, labels: [], createdBy: user.username })
         const task = stored.find((t) => t.wire.id === wire.id)!
         task.wire.labels = (data.labels as (Partial<WireLabel> & { name: string })[]).map((l, position) => labelOf(uuid(), position, l))
         return new Reply(201, taskView(task))
@@ -520,6 +528,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       const data = body()
       if (data.name) task.wire.name = data.name
       if (data.status) task.wire.status = data.status
+      if (typeof data.instruction === 'string' && task.wire.type === 'text_to_text') task.wire.config = { ...task.wire.config, instruction: data.instruction }
       if (data.scale) {
         if (!(task.wire.type === 'regression' || RATING.includes(task.wire.type)) || scaleError(data.scale)) return fail(422, 'The scale is not valid')
         task.wire.config = { step: 1, unit: null, min_label: null, max_label: null, ...data.scale }
@@ -657,7 +666,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         return new Reply(200, { split, splits: splitsOf(dataset), total: picked.length, columns, rows })
       }
       if (params.get('filter') && params.get('filter') !== 'all') return fail(422, 'Only the rows of a table can be filtered and sorted')
-      const rows = all.slice(offset, offset + limit).map((row, i) => ({ row_index: offset + i, text: textOf(task, dataset, row), values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: proposalOf(task, split, offset + i), image: null }))
+      const rows = all.slice(offset, offset + limit).map((row, i) => ({ row_index: offset + i, text: textOf(task, dataset, row), reference: referenceOf(task, dataset, row), values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: proposalOf(task, split, offset + i), image: null }))
       return new Reply(200, { split, splits: splitsOf(dataset), total: all.length, columns: [], rows })
     }
 
@@ -683,7 +692,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (type !== 'cell_review' && data.cells) return fail(422, 'Only a review of cells is answered with cells')
       if (!['qa', 'image_vqa'].includes(type) && data.pairs) return fail(422, 'This task has no questions')
       if (!CHOOSING.includes(type) && data.labels) return fail(422, 'Only an answer on an image holds several labels')
-      if (!CAPTIONING.includes(type) && data.captions) return fail(422, 'Only an answer on an image holds descriptions')
+      if (!CAPTIONING.includes(type) && type !== 'text_to_text' && data.captions) return fail(422, 'Only an answer on an image holds descriptions')
       if (!GEOMETRIC.includes(type) && data.objects) return fail(422, 'Only a task of shapes is answered with shapes')
       if (type !== 'image_keypoints' && data.keypoints) return fail(422, 'Only a task of keypoints is answered with points')
       const inText = (r: { start: number; end: number }) => Number.isInteger(r.start) && Number.isInteger(r.end) && r.start >= 0 && r.end > r.start && r.end <= text.length
@@ -768,6 +777,12 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
           keypoints.push({ instance: k.instance, label_id: k.label_id, x: k.x, y: k.y, occluded: k.occluded ?? false })
         }
         keypoints.sort((a, b) => a.instance - b.instance || task.wire.labels.findIndex((l) => l.id === a.label_id) - task.wire.labels.findIndex((l) => l.id === b.label_id))
+      }
+      if (type === 'text_to_text') {
+        const given = ((data.captions ?? []) as string[]).map((c) => c.trim()).filter(Boolean)
+        if (!given.length && (data.status ?? 'submitted') === 'submitted') return fail(422, 'Write the text of the row')
+        if (given.length > Number((task.wire.config as { max_answers?: number }).max_answers ?? 1)) return fail(422, 'This task takes fewer texts for a row')
+        captions.push(...given)
       }
       if (CAPTIONING.includes(type)) {
         const given = ((data.captions ?? []) as string[]).map((c) => c.trim()).filter(Boolean)

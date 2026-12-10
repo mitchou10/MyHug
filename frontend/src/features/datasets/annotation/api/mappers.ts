@@ -27,6 +27,9 @@ export const toTask = (wire: WireTask): ApiTask => ({
   status: wire.status as ApiTask['status'],
   textColumn: String((wire.config as { text_column?: unknown }).text_column ?? ''),
   scale: scaleOf(wire.config as Record<string, unknown>),
+  instruction: String((wire.config as { instruction?: unknown }).instruction ?? ''),
+  referenceColumn: String((wire.config as { reference_column?: unknown }).reference_column ?? ''),
+  maxAnswers: Number((wire.config as { max_answers?: unknown }).max_answers ?? 1),
   multiple: Boolean((wire.config as { multiple?: unknown }).multiple),
   maxPoints: Number((wire.config as { max_points?: unknown }).max_points ?? 500),
   tracks: ((wire.config as { tracks?: unknown }).tracks as string[] | undefined) ?? [],
@@ -124,7 +127,7 @@ export const toRows = (wire: WireRows): ApiRows => ({
   total: wire.total,
   left: wire.left ?? null,
   columns: wire.columns,
-  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, values: r.values, mine: r.mine && toAnswer(r.mine), proposal: r.proposal && toProposal(r.proposal), image: r.image, media: r.media ? toMedia(r.media) : null, series: r.series ? toSeries(r.series) : null })),
+  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, reference: r.reference ?? null, values: r.values, mine: r.mine && toAnswer(r.mine), proposal: r.proposal && toProposal(r.proposal), image: r.image, media: r.media ? toMedia(r.media) : null, series: r.series ? toSeries(r.series) : null })),
 })
 
 export const toProgress = (wire: WireProgress): ApiProgress => ({

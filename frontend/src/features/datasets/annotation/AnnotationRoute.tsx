@@ -8,7 +8,8 @@ import { ClassificationWorkspace } from './ClassificationWorkspace'
 import { ExtractionWorkspace } from './ExtractionWorkspace'
 import { ColumnsWorkspace } from './ColumnsWorkspace'
 import { TableWorkspace } from './TableWorkspace'
-import { isColumnar, isElement, isTabular } from './api/types'
+import { isColumnar, isElement, isTabular, isWriting } from './api/types'
+import { TextToTextWorkspace } from './text-to-text/TextToTextWorkspace'
 import { ImageAnswerWorkspace } from './ImageAnswerWorkspace'
 import { AnnotationWorkspace } from './AnnotationWorkspace'
 import { AudioWorkspace } from './AudioWorkspace'
@@ -32,6 +33,7 @@ export function AnnotationRoute() {
     const task = apiTask.data
     if (isColumnar(task.type)) return <ColumnsWorkspace owner={d.owner} name={d.name} task={task} />
     if (isElement(task.type)) return <ImageAnswerWorkspace owner={d.owner} name={d.name} task={task} />
+    if (isWriting(task.type)) return <TextToTextWorkspace owner={d.owner} name={d.name} task={task} />
     if (isTabular(task.type)) return <TableWorkspace owner={d.owner} name={d.name} task={task} />
     return task.type === 'classification'
       ? <ClassificationWorkspace owner={d.owner} name={d.name} task={task} />

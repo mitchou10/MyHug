@@ -7,8 +7,7 @@ import type { Scale } from '../store'
  */
 export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints'
   | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'video_tracking' | 'timeseries_segments'
-  | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating'
-  | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating'
+  | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating' | 'text_to_text'
 
 /** The tasks that read a whole row of a table, not one column of text. */
 export const isTabular = (type: ApiTaskType) => type === 'row_label' || type === 'regression' || type === 'cell_review'
@@ -26,6 +25,8 @@ export const isTracking = (type: ApiTaskType) => type === 'video_tracking'
 export const isChoosing = (type: ApiTaskType) => type.endsWith('_classification')
 /** The tasks that give a number on a scale to the element. */
 export const isRating = (type: ApiTaskType) => type.endsWith('_rating')
+/** The task where a person writes the text a row should give (a translation, a summary…). */
+export const isWriting = (type: ApiTaskType) => type === 'text_to_text'
 export const isCaptioning = (type: ApiTaskType) => type.endsWith('_caption')
 /** The tasks whose rows are images, sounds, videos or series, not rows of a table. */
 /** The tasks on images a model can propose an answer for: a label, a text, questions, shapes or points. */
@@ -64,6 +65,10 @@ export interface ApiTask {
   textColumn: string
   /** A regression or a rating: the numbers that may be given. */
   scale: Scale | null
+  /** A text to text task: what is asked, a column of references to compare with (empty when none), and how many texts a row takes. */
+  instruction: string
+  referenceColumn: string
+  maxAnswers: number
   /** A classification of images: an image may have several labels. */
   multiple: boolean
   /** A task of shapes: the most points in one shape. */
@@ -144,7 +149,7 @@ export interface ApiAnswer {
 export interface ApiProposal { id: string; runId: string; confidence: number | null; answer: ApiAnswer }
 
 /** A row to annotate: its text, or for a table its cells (in the order of the columns of the page). */
-export interface ApiRow { rowIndex: number; text: string; values: unknown[]; mine: ApiAnswer | null; proposal: ApiProposal | null; image: ApiImage | null; media: ApiMedia | null; series: ApiSeries | null }
+export interface ApiRow { rowIndex: number; text: string; reference: string | null; values: unknown[]; mine: ApiAnswer | null; proposal: ApiProposal | null; image: ApiImage | null; media: ApiMedia | null; series: ApiSeries | null }
 
 /** The image of a row: where to fetch it, and its size in pixels (none when the file is not a readable PNG, JPEG or WebP). */
 export interface ApiImage { path: string; url: string; width: number | null; height: number | null }
