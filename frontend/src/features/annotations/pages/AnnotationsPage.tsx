@@ -50,8 +50,8 @@ export function AnnotationsPage() {
           </select>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant={filters.status === null ? 'default' : 'outline'} className="rounded-full" aria-pressed={filters.status === null} onClick={() => set({ status: null })}>{t('annotations.status.all')}</Button>
-          {STATUSES.map((s) => <Button key={s} size="sm" variant={filters.status === s ? 'default' : 'outline'} className="rounded-full" aria-pressed={filters.status === s} onClick={() => set({ status: filters.status === s ? null : s })}>{t(`annotations.status.${s}`)}</Button>)}
+          <Button size="sm" variant={filters.status === null ? 'default' : 'outline'} className="rounded-full" aria-pressed={filters.status === null} onClick={() => set({ status: null })}>{t('annotations.filter.all')}</Button>
+          {STATUSES.map((s) => <Button key={s} size="sm" variant={filters.status === s ? 'default' : 'outline'} className="rounded-full" aria-pressed={filters.status === s} onClick={() => set({ status: filters.status === s ? null : s })}>{t(`annotations.filter.${s}`)}</Button>)}
           <span className="mx-1 h-4 w-px bg-border" />
           <Button size="sm" variant={filters.mine ? 'default' : 'outline'} className="rounded-full" aria-pressed={filters.mine} onClick={() => set({ mine: !filters.mine })}>{t('annotations.mine')}</Button>
           <div className="ml-auto flex gap-1">
