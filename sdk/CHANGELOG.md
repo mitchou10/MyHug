@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.39.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.38.0...sdk-v0.39.0) (2026-12-10)
+
+
+### Features
+
+* **annotation:** rate an image, a sound, a video or a series, on the backend ([8484cae](https://github.com/mitchou10/MyHug/commit/8484cae098d246b1d282513fe74c378a46066c18))
+* **annotations:** list every task of every dataset the person can see ([62f12f8](https://github.com/mitchou10/MyHug/commit/62f12f8fe109ca4ce988b2ce74e74beae1039afe))
+* **sdk:** a preannotator can rate an image, a sound, a video or a series ([a57d298](https://github.com/mitchou10/MyHug/commit/a57d2983297a377c1e679424b5a9e157314eb4ae))
+
 ## [0.38.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.37.0...sdk-v0.38.0) (2026-12-10)
 
 
