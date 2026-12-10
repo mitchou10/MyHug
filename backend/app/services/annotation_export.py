@@ -8,10 +8,10 @@ from dataclasses import dataclass
 
 from app.models import Annotation, AnnotationTask, Dataset
 from app.repositories.annotations import AnnotationRepository
-from app.services import agreement, image_exports, timed_exports, tracking_exports
+from app.services import agreement, image_exports, rating_exports, timed_exports, tracking_exports
 from app.services.actor import Actor
 from app.services.annotation_agreement import AnnotationAgreementService
-from app.services.annotations import IMAGES, REGIONAL, TRACKING, AnnotationService, fingerprint
+from app.services.annotations import IMAGES, RATING, REGIONAL, TRACKING, AnnotationService, fingerprint
 from app.services.dataset_access import EDITORS
 from app.services.errors import InvalidTask, NotAllowed
 from app.services.image_exports import FORMATS, PIXELS, Landmark, Shape, Shot
@@ -66,6 +66,7 @@ class AnnotationExportService:
         return (
             FORMATS.get(task_type)
             or timed_exports.FORMATS.get(task_type)
+            or rating_exports.FORMATS.get(task_type)
             or tracking_exports.FORMATS.get(task_type, ())
         )
 
@@ -84,6 +85,8 @@ class AnnotationExportService:
             raise NotAllowed
         if consensus and (task.type not in REGIONAL or annotator is not None):
             raise InvalidTask("The consensus is for the stretches of a sound, a video or a series, and of everybody")
+        if task.type in RATING:
+            return await self._ratings(task, dataset, fmt, annotator)
         if task.type in REGIONAL:
             return await self._regions(task, dataset, fmt, annotator, consensus, threshold)
         if task.type in TRACKING:
@@ -159,6 +162,45 @@ class AnnotationExportService:
             for path, data in files:
                 archive.writestr(f"{base}/{path}", data)
         return Export(f"{base}-{fmt}.zip", "application/zip", out.getvalue())
+
+    async def _ratings(self, task: AnnotationTask, dataset: Dataset, fmt: str | None, annotator: str | None) -> Export:
+        """The numbers given to the images, sounds, videos and series: the answer of one annotator for each element
+        (the first one given, or the one of `annotator`), for the element as it is now."""
+        allowed = self.formats(task.type)
+        fmt = fmt or allowed[0]
+        if fmt not in allowed:
+            raise InvalidTask(f"This task is exported as {', '.join(allowed)}")
+        kind = task.type.split("_")[0]
+        elements: dict[str, list[tuple[str, str]]] = {}  # split -> (what to call the element, what an answer saw of it)
+        if kind == "image":
+            _, files = await self._images.latest(dataset)
+            for split, items in files.items():
+                elements[split] = [(f.path, f.sha256 or f.storage_key) for f in items]
+        else:
+            _, found = await self._timed.latest(dataset, kind)
+            for split, items in found.items():
+                elements[split] = [
+                    (e.series.key if e.series is not None else e.file.path, e.fingerprint) for e in items
+                ]
+        ratings = []
+        for a in sorted(
+            self._one_per_image(await self._annotations.submitted_of(task.id), annotator),
+            key=lambda x: (x.split, x.row_index),
+        ):
+            known = elements.get(a.split, [])
+            if (
+                a.value is None
+                or not 0 <= a.row_index < len(known)
+                or a.text_sha256 != fingerprint(known[a.row_index][1])
+            ):
+                continue
+            ratings.append(
+                rating_exports.Rating(
+                    a.split, a.row_index, known[a.row_index][0], float(a.value), a.annotator_username, a.reason
+                )
+            )
+        ext, content_type = CONTENT_TYPES[fmt]
+        return Export(f"{_slug(task.name)}.{ext}", content_type, rating_exports.build(fmt, ratings))
 
     async def _regions(
         self,

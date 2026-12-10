@@ -3062,16 +3062,20 @@ class Type5(StrEnum):
     image_classification = "image_classification"
     image_caption = "image_caption"
     image_vqa = "image_vqa"
+    image_rating = "image_rating"
     image_detection = "image_detection"
     image_segmentation = "image_segmentation"
     image_polyline = "image_polyline"
     image_keypoints = "image_keypoints"
     audio_classification = "audio_classification"
     audio_caption = "audio_caption"
+    audio_rating = "audio_rating"
     video_classification = "video_classification"
     video_caption = "video_caption"
+    video_rating = "video_rating"
     timeseries_classification = "timeseries_classification"
     timeseries_caption = "timeseries_caption"
+    timeseries_rating = "timeseries_rating"
     audio_segments = "audio_segments"
     audio_transcription = "audio_transcription"
     video_segments = "video_segments"
@@ -3126,7 +3130,7 @@ class TaskIn(BaseModel):
     type: Annotated[
         Type5,
         Field(
-            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. Others will come.",
+            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element. Others will come.",
             title="Type",
         ),
     ]
@@ -3167,7 +3171,8 @@ class TaskIn(BaseModel):
         ),
     ] = None
     scale: Annotated[
-        ScaleIn | None, Field(description="For a regression, and only for it")
+        ScaleIn | None,
+        Field(description="For a regression or a rating, and only for them"),
     ] = None
 
 
@@ -3221,7 +3226,9 @@ class TaskPatch(BaseModel):
     status: Annotated[Status3 | None, Field(title="Status")] = None
     scale: Annotated[
         ScaleIn | None,
-        Field(description="Changes the scale of a regression: the values given stay"),
+        Field(
+            description="Changes the scale of a regression or a rating: the values given stay"
+        ),
     ] = None
     tracks: Annotated[
         Tracks2 | None,
@@ -4754,7 +4761,8 @@ class AppSchemasAnnotationAnswerIn(BaseModel):
     label_id: Annotated[UUID | None, Field(title="Label Id")] = None
     reason: Annotated[Reason | None, Field(title="Reason")] = None
     value: Annotated[
-        float | None, Field(description="The number of a regression", title="Value")
+        float | None,
+        Field(description="The number of a regression or a rating", title="Value"),
     ] = None
     spans: Annotated[Spans | None, Field(title="Spans")] = None
     pairs: Annotated[Pairs | None, Field(title="Pairs")] = None

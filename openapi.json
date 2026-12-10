@@ -5971,7 +5971,7 @@
           "annotation"
         ],
         "summary": "Export the answers on the images, sounds, videos and series of a task",
-        "description": "Only the people who can edit the dataset. The server makes the file from the answers it holds: one answer for each image (the first one given, or the one of `annotator`), only the ones submitted on the image as it is now. Coordinates are in pixels where the format asks for it. Formats by task: image_classification `parquet` or `jsonl`; image_caption and image_vqa `jsonl`; image_detection `coco`, `yolo` or `voc`; image_segmentation `coco` or `masks` (PNG, 0 is the background); image_polyline `geojson`; image_keypoints `coco`. Stretches of a sound, a video or a series: audio_segments `csv`, `rttm` or `json`; audio_transcription `vtt`, `srt`, `rttm`, `csv` or `json`; video_segments and timeseries_segments `csv` or `json`. They come in seconds (in places for a series); with `consensus` they are the stretches that more than half of the annotators marked (`iou` says how much two must overlap to be the same one). The first format is the default. A format of several files comes as a zip.",
+        "description": "Only the people who can edit the dataset. The server makes the file from the answers it holds: one answer for each image (the first one given, or the one of `annotator`), only the ones submitted on the image as it is now. Coordinates are in pixels where the format asks for it. Formats by task: image_classification `parquet` or `jsonl`; image_caption and image_vqa `jsonl`; the ratings (image_rating and the like) `jsonl` or `csv`, a line for each element; image_detection `coco`, `yolo` or `voc`; image_segmentation `coco` or `masks` (PNG, 0 is the background); image_polyline `geojson`; image_keypoints `coco`. Stretches of a sound, a video or a series: audio_segments `csv`, `rttm` or `json`; audio_transcription `vtt`, `srt`, `rttm`, `csv` or `json`; video_segments and timeseries_segments `csv` or `json`. They come in seconds (in places for a series); with `consensus` they are the stretches that more than half of the annotators marked (`iou` says how much two must overlap to be the same one). The first format is the default. A format of several files comes as a zip.",
         "operationId": "export_task_api_tasks__task_id__export_get",
         "parameters": [
           {
@@ -20930,16 +20930,20 @@
               "image_classification",
               "image_caption",
               "image_vqa",
+              "image_rating",
               "image_detection",
               "image_segmentation",
               "image_polyline",
               "image_keypoints",
               "audio_classification",
               "audio_caption",
+              "audio_rating",
               "video_classification",
               "video_caption",
+              "video_rating",
               "timeseries_classification",
               "timeseries_caption",
+              "timeseries_rating",
               "audio_segments",
               "audio_transcription",
               "video_segments",
@@ -20947,7 +20951,7 @@
               "timeseries_segments"
             ],
             "title": "Type",
-            "description": "The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. Others will come."
+            "description": "The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element. Others will come."
           },
           "tracks": {
             "anyOf": [
@@ -21019,7 +21023,7 @@
                 "type": "null"
               }
             ],
-            "description": "For a regression, and only for it"
+            "description": "For a regression or a rating, and only for them"
           }
         },
         "additionalProperties": false,
@@ -21168,7 +21172,7 @@
                 "type": "null"
               }
             ],
-            "description": "Changes the scale of a regression: the values given stay"
+            "description": "Changes the scale of a regression or a rating: the values given stay"
           },
           "tracks": {
             "anyOf": [
@@ -23069,7 +23073,7 @@
               }
             ],
             "title": "Value",
-            "description": "The number of a regression"
+            "description": "The number of a regression or a rating"
           },
           "spans": {
             "anyOf": [

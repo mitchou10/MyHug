@@ -116,16 +116,20 @@ class TaskIn(BaseModel):
         "image_classification",
         "image_caption",
         "image_vqa",
+        "image_rating",
         "image_detection",
         "image_segmentation",
         "image_polyline",
         "image_keypoints",
         "audio_classification",
         "audio_caption",
+        "audio_rating",
         "video_classification",
         "video_caption",
+        "video_rating",
         "timeseries_classification",
         "timeseries_caption",
+        "timeseries_rating",
         "audio_segments",
         "audio_transcription",
         "video_segments",
@@ -134,7 +138,8 @@ class TaskIn(BaseModel):
     ] = Field(
         description="The kind of answer: a label, passages marked with labels, questions with their answers, a label "
         "for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, "
-        "segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. "
+        "segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating "
+        "(a number on the scale of the task) of the whole element. "
         "Others will come."
     )
     tracks: list[Name] | None = Field(
@@ -158,7 +163,7 @@ class TaskIn(BaseModel):
     labels: list[LabelIn] = Field(
         default_factory=list, max_length=200, description="None for questions and answers, and for a regression"
     )
-    scale: ScaleIn | None = Field(None, description="For a regression, and only for it")
+    scale: ScaleIn | None = Field(None, description="For a regression or a rating, and only for them")
 
 
 class TaskPatch(BaseModel):
@@ -166,7 +171,9 @@ class TaskPatch(BaseModel):
 
     name: Name | None = None
     status: Literal["open", "closed"] | None = None
-    scale: ScaleIn | None = Field(None, description="Changes the scale of a regression: the values given stay")
+    scale: ScaleIn | None = Field(
+        None, description="Changes the scale of a regression or a rating: the values given stay"
+    )
     tracks: list[Name] | None = Field(
         None,
         max_length=16,
@@ -353,7 +360,7 @@ class AnswerIn(BaseModel):
 
     label_id: uuid.UUID | None = None
     reason: str | None = Field(None, max_length=2000)
-    value: float | None = Field(None, allow_inf_nan=False, description="The number of a regression")
+    value: float | None = Field(None, allow_inf_nan=False, description="The number of a regression or a rating")
     spans: list[SpanIn] | None = Field(None, max_length=500)
     pairs: list[PairIn] | None = Field(None, max_length=50)
     cells: list[CellIn] | None = Field(None, max_length=1000, description="A review of cells: the cells flagged")

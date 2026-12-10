@@ -64,17 +64,21 @@ IMPLEMENTED = (
     "image_classification",
     "image_caption",
     "image_vqa",
+    "image_rating",
     "image_detection",
     "image_segmentation",
     "image_polyline",
     "image_keypoints",
     "audio_classification",
     "audio_caption",
+    "audio_rating",
     "video_classification",
     "video_caption",
+    "video_rating",
     "video_tracking",
     "timeseries_classification",
     "timeseries_caption",
+    "timeseries_rating",
     "audio_segments",
     "audio_transcription",
     "video_segments",
@@ -82,7 +86,9 @@ IMPLEMENTED = (
 )
 # The tasks on an image: the rows are the image files of the dataset.
 GEOMETRIC = ("image_detection", "image_segmentation", "image_polyline")
-IMAGES = ("image_classification", "image_caption", "image_vqa", *GEOMETRIC, "image_keypoints")
+# A number on the scale of the task, for a whole image, sound, video or series.
+RATING = ("image_rating", "audio_rating", "video_rating", "timeseries_rating")
+IMAGES = ("image_classification", "image_caption", "image_vqa", "image_rating", *GEOMETRIC, "image_keypoints")
 # The tasks that mark stretches of a sound, a video or a series, on the tracks of the task.
 REGIONAL = ("audio_segments", "audio_transcription", "video_segments", "timeseries_segments")
 MAX_TRACKS = 16
@@ -99,6 +105,9 @@ TIMED = (
     "video_caption",
     "timeseries_classification",
     "timeseries_caption",
+    "audio_rating",
+    "video_rating",
+    "timeseries_rating",
     *REGIONAL,
     "video_tracking",
 )
@@ -112,6 +121,8 @@ CHOOSING = ("image_classification", "audio_classification", "video_classificatio
 CAPTIONING = ("image_caption", "audio_caption", "video_caption", "timeseries_caption")
 # The tasks whose rows are not rows of a table: images, sounds, videos, series.
 ELEMENTS = (*IMAGES, *TIMED)
+# The tasks answered with a number on a scale of the task: a regression on a table, a rating of an element.
+SCALED = ("regression", *RATING)
 MAX_CAPTIONS = 10
 MAX_CAPTION = 2000
 # Shapes: how many on an image, and how many points in one (a task may choose a lower or a higher limit).
@@ -690,8 +701,8 @@ class AnnotationService:
             raise InvalidTask("Only a task of shapes has a limit of points")
         if max_points is not None and not 3 <= max_points <= MAX_POINTS_LIMIT:
             raise InvalidTask(f"A shape has between 3 and {MAX_POINTS_LIMIT} points at most")
-        if scale is not None and type != "regression":
-            raise InvalidTask("Only a regression has a scale")
+        if scale is not None and type not in SCALED:
+            raise InvalidTask("Only a regression or a rating has a scale")
         cleaned = self._checked_labels(type, labels)
         config: dict[str, Any] = {"text_column": text_column} if type in TEXTUAL else {}
         if type in CHOOSING:
@@ -702,9 +713,9 @@ class AnnotationService:
             config = {"tracks": _tracks(tracks or ["Track 1"])}
         if type in GEOMETRIC:
             config = {"max_points": max_points or MAX_POINTS}
-        if type == "regression":
+        if type in SCALED:
             if scale is None:
-                raise InvalidTask("A regression needs its scale")
+                raise InvalidTask("A regression or a rating needs its scale")
             config = _scale_config(scale)
         task = AnnotationTask(
             dataset_id=dataset.id,
@@ -729,7 +740,7 @@ class AnnotationService:
     def _checked_labels(type: str, labels: list[LabelInput]) -> list[tuple[LabelInput, dict[str, Any]]]:
         """The labels of a new task with what each one is given. Questions have none, and only an extraction of
         entities has kinds, types of value, formats and examples."""
-        if type in ("qa", "regression", "image_vqa", *CAPTIONING) and labels:
+        if type in ("qa", "regression", "image_vqa", *RATING, *CAPTIONING) and labels:
             raise InvalidTask("A task of this kind has no labels")
         if (
             type
@@ -788,8 +799,8 @@ class AnnotationService:
             task.status = status
         if scale is not None:
             # The values already given stay as they are, even outside of the new scale.
-            if task.type != "regression":
-                raise InvalidTask("Only a regression has a scale")
+            if task.type not in SCALED:
+                raise InvalidTask("Only a regression or a rating has a scale")
             task.config = _scale_config(scale)
         if tracks is not None:
             if task.type not in REGIONAL:
@@ -1363,8 +1374,10 @@ class AnnotationService:
         if task.type not in TRACKING and body.tracks is not None:
             raise InvalidTask("Only a task of tracking is answered with tracks")
         if task.type in ELEMENTS:
-            if body.spans is not None or body.value is not None or body.cells is not None:
-                raise InvalidTask("An answer on an element holds labels, descriptions, questions, shapes or points")
+            if body.spans is not None or (body.value is not None and task.type not in RATING) or body.cells is not None:
+                raise InvalidTask(
+                    "An answer on an element holds labels, descriptions, questions, shapes, points or a rating"
+                )
         elif body.labels is not None or body.captions is not None:
             raise InvalidTask(
                 "Only an answer on an image, a sound, a video or a series holds several labels or descriptions"
@@ -1373,8 +1386,8 @@ class AnnotationService:
             raise InvalidTask("Only a task of shapes is answered with shapes")
         if task.type != "image_keypoints" and body.keypoints is not None:
             raise InvalidTask("Only a task of keypoints is answered with points")
-        if task.type != "regression" and body.value is not None:
-            raise InvalidTask("Only a regression is answered with a number")
+        if task.type not in SCALED and body.value is not None:
+            raise InvalidTask("Only a regression or a rating is answered with a number")
         if task.type != "cell_review" and body.cells is not None:
             raise InvalidTask("Only a review of cells is answered with cells")
         if task.type in GEOMETRIC:
@@ -1434,6 +1447,10 @@ class AnnotationService:
             if body.label_id is not None or body.spans is not None:
                 raise InvalidTask("Questions are answered with pairs")
             pairs = self._pairs(body.pairs or [], text)
+        elif task.type in RATING:
+            if body.label_id is not None or body.labels is not None or body.pairs is not None or body.captions:
+                raise InvalidTask("A rating is answered with a number")
+            value = self._checked_value(task, body.value, status)
         elif task.type == "regression":
             if body.label_id is not None or body.spans is not None or body.pairs is not None:
                 raise InvalidTask("A regression is answered with a number")
@@ -1742,7 +1759,7 @@ class AnnotationService:
         if run is None:  # cannot be: a run is never deleted while its proposals are
             raise ProposalNotFound
         same = proposal_diff.same(proposal.payload, given)
-        scale = (float(task.config["min"]), float(task.config["max"])) if task.type == "regression" else None
+        scale = (float(task.config["min"]), float(task.config["max"])) if task.type in SCALED else None
         self._proposals.add_decision(
             ProposalDecision(
                 proposal_id=proposal.id,

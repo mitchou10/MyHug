@@ -49,6 +49,9 @@ MEDIA = (
     *TRACKING,
     "timeseries_classification",
     "timeseries_caption",
+    "audio_rating",
+    "video_rating",
+    "timeseries_rating",
     *REGIONAL,
 )
 
