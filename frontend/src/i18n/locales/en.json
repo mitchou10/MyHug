@@ -1398,6 +1398,12 @@
     "by_one": "by {{user}}, {{count}} annotator",
     "by_other": "by {{user}}, {{count}} annotators",
     "status": {
+      "todo": "To do",
+      "doing": "In progress",
+      "done": "Done",
+      "closed": "Closed"
+    },
+    "filter": {
       "all": "All",
       "todo": "To do",
       "doing": "In progress",
