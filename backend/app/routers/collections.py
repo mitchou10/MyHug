@@ -1,10 +1,10 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response, status
 
 from app.config import settings
 from app.routers.deps import ActorDep, CollectionServiceDep
-from app.schemas import Page
+from app.schemas import LikeOut, Page
 from app.schemas.collection import (
     CollectionChange,
     CollectionDetailOut,
@@ -20,7 +20,7 @@ from app.schemas.collection import (
 router = APIRouter(prefix="/api/collections", tags=["collections"])
 
 
-@router.get("", summary="The collections I can see: the public ones and mine, the latest changed first")
+@router.get("", summary="The collections I can see: the public ones and mine")
 async def list_collections(
     actor: ActorDep,
     service: CollectionServiceDep,
@@ -28,10 +28,13 @@ async def list_collections(
         str | None, Query(max_length=200, description="Looked for in the address, the title and the description")
     ] = None,
     owner: Annotated[str | None, Query(max_length=100, description="Only those of this person")] = None,
+    sort: Annotated[
+        Literal["updated", "likes"], Query(description="The latest changed, or the most liked")
+    ] = "updated",
     limit: Annotated[int, Query(ge=1, le=settings.PAGE_SIZE_MAX)] = 12,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Page[CollectionOut]:
-    found, total = await service.list_page(actor, query=q, owner=owner, limit=limit, offset=offset)
+    found, total = await service.list_page(actor, query=q, owner=owner, sort=sort, limit=limit, offset=offset)
     return Page(items=[CollectionOut.of(v) for v in found], total=total, limit=limit, offset=offset)
 
 
@@ -61,6 +64,25 @@ async def change_collection(
 async def delete_collection(owner: str, slug: str, actor: ActorDep, service: CollectionServiceDep) -> Response:
     await service.delete(actor, owner, slug)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---- likes
+
+
+@router.put(
+    "/{owner}/{slug}/like",
+    summary="Like a collection (liking it again changes nothing)",
+    description="Somebody who cannot see a collection cannot like it: a private one is only its owner's.",
+)
+async def like_collection(owner: str, slug: str, actor: ActorDep, service: CollectionServiceDep) -> LikeOut:
+    liked, likes = await service.like(actor, owner, slug)
+    return LikeOut(liked=liked, likes=likes)
+
+
+@router.delete("/{owner}/{slug}/like", summary="Take my like back")
+async def unlike_collection(owner: str, slug: str, actor: ActorDep, service: CollectionServiceDep) -> LikeOut:
+    liked, likes = await service.unlike(actor, owner, slug)
+    return LikeOut(liked=liked, likes=likes)
 
 
 # ---- what it holds

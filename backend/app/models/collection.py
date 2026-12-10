@@ -20,6 +20,7 @@ class Collection(Base):
     __table_args__ = (
         UniqueConstraint("owner", "slug", name="uq_collections_owner_slug"),
         CheckConstraint(f"visibility IN ({', '.join(repr(v) for v in VISIBILITIES)})", name="visibility"),
+        CheckConstraint("likes_count >= 0", name="likes_count"),
         Index("ix_collections_updated_at", "updated_at"),
     )
 
@@ -30,6 +31,8 @@ class Collection(Base):
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
     visibility: Mapped[str] = mapped_column(String(10), default=PUBLIC, server_default=PUBLIC)
+    # Counted when it happens, so a list does not count them again for every line.
+    likes_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # The `sub` claim of the identity provider, and the name the owner had then (there is no users table).
     created_by: Mapped[str] = mapped_column(String(255), index=True)
     created_by_username: Mapped[str] = mapped_column(String(255))
@@ -55,3 +58,14 @@ class CollectionItem(Base):
     position: Mapped[int] = mapped_column(Integer)
     note: Mapped[str] = mapped_column(Text, default="", server_default="")
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CollectionLike(Base):
+    """Somebody likes a collection. One per person: liking twice changes nothing."""
+
+    __tablename__ = "collection_likes"
+    __table_args__ = (Index("ix_collection_likes_user_id", "user_id"),)
+
+    collection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("collections.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

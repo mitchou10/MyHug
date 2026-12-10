@@ -2509,7 +2509,7 @@
         "tags": [
           "collections"
         ],
-        "summary": "The collections I can see: the public ones and mine, the latest changed first",
+        "summary": "The collections I can see: the public ones and mine",
         "operationId": "list_collections_api_collections_get",
         "parameters": [
           {
@@ -2549,6 +2549,22 @@
               "title": "Owner"
             },
             "description": "Only those of this person"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "updated",
+                "likes"
+              ],
+              "type": "string",
+              "description": "The latest changed, or the most liked",
+              "default": "updated",
+              "title": "Sort"
+            },
+            "description": "The latest changed, or the most liked"
           },
           {
             "name": "limit",
@@ -2776,6 +2792,107 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/collections/{owner}/{slug}/like": {
+      "put": {
+        "tags": [
+          "collections"
+        ],
+        "summary": "Like a collection (liking it again changes nothing)",
+        "description": "Somebody who cannot see a collection cannot like it: a private one is only its owner's.",
+        "operationId": "like_collection_api_collections__owner___slug__like_put",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LikeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "collections"
+        ],
+        "summary": "Take my like back",
+        "operationId": "unlike_collection_api_collections__owner___slug__like_delete",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LikeOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -11837,6 +11954,16 @@
             "title": "Items Count",
             "default": 0
           },
+          "likes": {
+            "type": "integer",
+            "title": "Likes",
+            "default": 0
+          },
+          "liked_by_me": {
+            "type": "boolean",
+            "title": "Liked By Me",
+            "default": false
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/CollectionItemOut"
@@ -12091,6 +12218,16 @@
             "type": "integer",
             "title": "Items Count",
             "default": 0
+          },
+          "likes": {
+            "type": "integer",
+            "title": "Likes",
+            "default": 0
+          },
+          "liked_by_me": {
+            "type": "boolean",
+            "title": "Liked By Me",
+            "default": false
           }
         },
         "type": "object",

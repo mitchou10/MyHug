@@ -718,6 +718,8 @@ class CollectionOut(BaseModel):
     updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
     can_edit: Annotated[bool | None, Field(title="Can Edit")] = False
     items_count: Annotated[int | None, Field(title="Items Count")] = 0
+    likes: Annotated[int | None, Field(title="Likes")] = 0
+    liked_by_me: Annotated[bool | None, Field(title="Liked By Me")] = False
 
 
 class ValueType(StrEnum):
@@ -4081,6 +4083,8 @@ class CollectionDetailOut(BaseModel):
     updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
     can_edit: Annotated[bool | None, Field(title="Can Edit")] = False
     items_count: Annotated[int | None, Field(title="Items Count")] = 0
+    likes: Annotated[int | None, Field(title="Likes")] = 0
+    liked_by_me: Annotated[bool | None, Field(title="Liked By Me")] = False
     items: Annotated[list[CollectionItemOut] | None, Field(title="Items")] = None
 
 

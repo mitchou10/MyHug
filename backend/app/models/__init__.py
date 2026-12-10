@@ -18,7 +18,7 @@ from app.models.annotation import (
     TrackKeyframe,
 )
 from app.models.base import Base
-from app.models.collection import Collection, CollectionItem
+from app.models.collection import Collection, CollectionItem, CollectionLike
 from app.models.dataset import Dataset
 from app.models.dataset_column import DatasetColumn
 from app.models.dataset_derivative import DatasetFileDerivative
@@ -64,6 +64,7 @@ __all__ = [
     "ColumnAnnotation",
     "Collection",
     "CollectionItem",
+    "CollectionLike",
     "Dataset",
     "DatasetColumn",
     "DatasetFile",
