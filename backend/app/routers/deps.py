@@ -24,6 +24,7 @@ from app.services.annotation_agreement import AnnotationAgreementService
 from app.services.annotation_export import AnnotationExportService
 from app.services.annotations import AnnotationService
 from app.services.attachments import AttachmentService
+from app.services.collections import CollectionService
 from app.services.column_annotations import ColumnAnnotationService
 from app.services.dataset_derivatives import DatasetDerivatives
 from app.services.dataset_members import DatasetMemberService
@@ -37,6 +38,7 @@ from app.services.factory import (
     build_annotation_agreement,
     build_annotation_exports,
     build_annotations,
+    build_collections,
     build_column_annotations,
     build_dataset_derivatives,
     build_dataset_members,
@@ -333,6 +335,11 @@ def get_model_member_service(db: DB) -> ModelMemberService:
     return build_model_members(db)
 
 
+def get_collection_service(db: DB) -> CollectionService:
+    return build_collections(db)
+
+
+CollectionServiceDep = Annotated[CollectionService, Depends(get_collection_service)]
 ModelServiceDep = Annotated[ModelService, Depends(get_model_service)]
 ModelMemberServiceDep = Annotated[ModelMemberService, Depends(get_model_member_service)]
 

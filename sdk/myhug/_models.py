@@ -620,6 +620,52 @@ class Label(RootModel[str]):
     root: Annotated[str, Field(max_length=50, title="Label")]
 
 
+class Title(RootModel[str]):
+    root: Annotated[str, Field(max_length=200, min_length=1, title="Title")]
+
+
+class Description(RootModel[str]):
+    root: Annotated[str, Field(max_length=5000, title="Description")]
+
+
+class Visibility(StrEnum):
+    public = "public"
+    private = "private"
+
+
+class CollectionChange(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    title: Annotated[Title | None, Field(title="Title")] = None
+    description: Annotated[Description | None, Field(title="Description")] = None
+    visibility: Annotated[Visibility | None, Field(title="Visibility")] = None
+
+
+class CollectionIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    title: Annotated[str, Field(max_length=200, min_length=1, title="Title")]
+    description: Annotated[str | None, Field(max_length=5000, title="Description")] = ""
+    visibility: Annotated[Visibility | None, Field(title="Visibility")] = (
+        Visibility.public
+    )
+
+
+class CollectionOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    owner: Annotated[str, Field(title="Owner")]
+    slug: Annotated[str, Field(title="Slug")]
+    title: Annotated[str, Field(title="Title")]
+    description: Annotated[str, Field(title="Description")]
+    visibility: Annotated[Visibility, Field(title="Visibility")]
+    created_by_username: Annotated[str, Field(title="Created By Username")]
+    created_at: Annotated[AwareDatetime, Field(title="Created At")]
+    updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
+    can_edit: Annotated[bool | None, Field(title="Can Edit")] = False
+
+
 class ValueType(StrEnum):
     text = "text"
     date = "date"
@@ -859,7 +905,7 @@ class DataFileOut(BaseModel):
     format: Annotated[str, Field(title="Format")]
 
 
-class Description(RootModel[str]):
+class Description1(RootModel[str]):
     root: Annotated[str, Field(max_length=1000, title="Description")]
 
 
@@ -879,11 +925,6 @@ class Tags(RootModel[list[Tag]]):
     root: Annotated[list[Tag], Field(max_length=20, title="Tags")]
 
 
-class Visibility(StrEnum):
-    public = "public"
-    private = "private"
-
-
 class Card(RootModel[str]):
     root: Annotated[str, Field(max_length=100000, title="Card")]
 
@@ -892,7 +933,7 @@ class DatasetChange(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    description: Annotated[Description | None, Field(title="Description")] = None
+    description: Annotated[Description1 | None, Field(title="Description")] = None
     language: Annotated[Language | None, Field(title="Language")] = None
     license: Annotated[License | None, Field(title="License")] = None
     tags: Annotated[Tags | None, Field(title="Tags")] = None
@@ -1300,7 +1341,7 @@ class Name(RootModel[str]):
     root: Annotated[str, Field(max_length=60, min_length=1, title="Name")]
 
 
-class Description1(RootModel[str]):
+class Description2(RootModel[str]):
     root: Annotated[str, Field(max_length=500, title="Description")]
 
 
@@ -1310,7 +1351,7 @@ class Position(RootModel[int]):
 
 class FeedbackStatusUpdate(BaseModel):
     name: Annotated[Name | None, Field(title="Name")] = None
-    description: Annotated[Description1 | None, Field(title="Description")] = None
+    description: Annotated[Description2 | None, Field(title="Description")] = None
     tone: Annotated[Tone | None, Field(title="Tone")] = None
     position: Annotated[Position | None, Field(title="Position")] = None
     archived: Annotated[bool | None, Field(title="Archived")] = None
@@ -1349,7 +1390,7 @@ class FeedbackTypeOut(BaseModel):
 
 class FeedbackTypeUpdate(BaseModel):
     name: Annotated[Name | None, Field(title="Name")] = None
-    description: Annotated[Description1 | None, Field(title="Description")] = None
+    description: Annotated[Description2 | None, Field(title="Description")] = None
     tone: Annotated[Tone | None, Field(title="Tone")] = None
     position: Annotated[Position | None, Field(title="Position")] = None
     archived: Annotated[bool | None, Field(title="Archived")] = None
@@ -1724,7 +1765,7 @@ class Name2(RootModel[str]):
     root: Annotated[str, Field(max_length=100, min_length=1, title="Name")]
 
 
-class Description3(RootModel[str]):
+class Description4(RootModel[str]):
     root: Annotated[str, Field(max_length=1000, title="Description")]
 
 
@@ -1741,7 +1782,7 @@ class LabelPatch(BaseModel):
         extra="forbid",
     )
     name: Annotated[Name2 | None, Field(title="Name")] = None
-    description: Annotated[Description3 | None, Field(title="Description")] = None
+    description: Annotated[Description4 | None, Field(title="Description")] = None
     kind: Annotated[Kind3 | None, Field(title="Kind")] = None
     value_type: Annotated[ValueType | None, Field(title="Value Type")] = None
     formats: Annotated[Formats | None, Field(title="Formats")] = None
@@ -1879,7 +1920,7 @@ class ModelChange(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    description: Annotated[Description3 | None, Field(title="Description")] = None
+    description: Annotated[Description4 | None, Field(title="Description")] = None
     library: Annotated[Library | None, Field(title="Library")] = None
     languages: Annotated[Languages | None, Field(title="Languages")] = None
     license: Annotated[License | None, Field(title="License")] = None
@@ -2142,6 +2183,13 @@ class ObjectOut(BaseModel):
     reason: Annotated[str | None, Field(title="Reason")]
 
 
+class PageCollectionOut(BaseModel):
+    items: Annotated[list[CollectionOut], Field(title="Items")]
+    total: Annotated[int, Field(title="Total")]
+    limit: Annotated[int, Field(title="Limit")]
+    offset: Annotated[int, Field(title="Offset")]
+
+
 class PageDatasetSummaryOut(BaseModel):
     items: Annotated[list[DatasetSummaryOut], Field(title="Items")]
     total: Annotated[int, Field(title="Total")]
@@ -2331,7 +2379,7 @@ class PredictOut(BaseModel):
 
 class ProfileOut(BaseModel):
     avatar_version: Annotated[int | None, Field(title="Avatar Version")]
-    backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.48.0"
+    backend_version: Annotated[str | None, Field(title="Backend Version")] = "0.49.0"
 
 
 class ProgressOut(BaseModel):

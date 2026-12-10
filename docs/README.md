@@ -25,6 +25,7 @@ Written in French, one file for each part of the product.
 |---|---|
 | [Datasets](backend-datasets.md) | Datasets, versions, uploads, the Parquet copies, the worker |
 | [Models](backend-models.md) | Models, versions, code, serving, evaluations |
+| [Collections](backend-collections.md) | Selections of datasets and models: rights, addresses, the API |
 | [Annotation of text and tables](backend-tabular-annotation.md) | Tasks, answers, schemas of columns, review of cells |
 | [Sounds, videos and series](backend-timed-media.md) | Segments, transcription, agreement, consensus, tracking |
 | [Pre-annotation](backend-preannotation.md) | Proposals, preannotators, the queue of work, privacy and trust |
