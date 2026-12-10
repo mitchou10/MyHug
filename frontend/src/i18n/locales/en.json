@@ -403,6 +403,22 @@
         "timeseries_caption": {
           "title": "Series to text",
           "hint": "Describe each series, or parts of it."
+        },
+        "image_rating": {
+          "title": "Image rating",
+          "hint": "Give each image a number on a scale: quality, relevance, aesthetics…"
+        },
+        "audio_rating": {
+          "title": "Sound rating",
+          "hint": "Give each sound a number on a scale: quality, clarity, naturalness…"
+        },
+        "video_rating": {
+          "title": "Video rating",
+          "hint": "Give each video a number on a scale: quality, relevance, interest…"
+        },
+        "timeseries_rating": {
+          "title": "Series rating",
+          "hint": "Give each series a number on a scale: quality, anomaly level, usefulness…"
         }
       },
       "labelName": "Label name",
@@ -999,6 +1015,9 @@
           "notScored": "Not scored: the platform does not score this kind of task yet",
           "scoredBy": "computed by the platform on the held-out rows"
         }
+      },
+      "rating": {
+        "hint": "Choose a number from {{min}} to {{max}}. The agreement between annotators is measured by the distance between their numbers."
       }
     },
     "loading": "Loading…",
