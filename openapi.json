@@ -4901,6 +4901,172 @@
         }
       }
     },
+    "/api/tasks": {
+      "get": {
+        "tags": [
+          "annotation"
+        ],
+        "summary": "The tasks of annotation of every dataset I can see, and where I stand on each",
+        "operationId": "list_all_tasks_api_tasks_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Looked for in the name of the task and its dataset",
+              "title": "Q"
+            },
+            "description": "Looked for in the name of the task and its dataset"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 30
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the tasks of this kind",
+              "title": "Type"
+            },
+            "description": "Only the tasks of this kind"
+          },
+          {
+            "name": "dataset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 201,
+                  "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this dataset, `owner/name`",
+              "title": "Dataset"
+            },
+            "description": "Only this dataset, `owner/name`"
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only the tasks I made",
+              "default": false,
+              "title": "Mine"
+            },
+            "description": "Only the tasks I made"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "todo",
+                    "doing",
+                    "done",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`closed` if the task is; else `todo` when I submitted nothing, `done` when I submitted every row, `doing` in between",
+              "title": "Status"
+            },
+            "description": "`closed` if the task is; else `todo` when I submitted nothing, `done` when I submitted every row, `doing` in between"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "updated",
+                "progress"
+              ],
+              "type": "string",
+              "description": "The latest changed, or the fewest rows I submitted first",
+              "default": "updated",
+              "title": "Sort"
+            },
+            "description": "The latest changed, or the fewest rows I submitted first"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 12,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_TaskSummaryOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/datasets/{owner}/{name}/tasks": {
       "get": {
         "tags": [
@@ -18193,6 +18359,37 @@
         ],
         "title": "Page[NotificationOut]"
       },
+      "Page_TaskSummaryOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskSummaryOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[TaskSummaryOut]"
+      },
       "PairIn": {
         "properties": {
           "question": {
@@ -20995,6 +21192,106 @@
         "additionalProperties": false,
         "type": "object",
         "title": "TaskPatch"
+      },
+      "TaskProgressOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Rows in the latest version of the dataset"
+          },
+          "mine_submitted": {
+            "type": "integer",
+            "title": "Mine Submitted",
+            "description": "Rows the person who asks answered and submitted"
+          },
+          "annotators": {
+            "type": "integer",
+            "title": "Annotators"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "mine_submitted",
+          "annotators"
+        ],
+        "title": "TaskProgressOut"
+      },
+      "TaskSummaryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "dataset": {
+            "type": "string",
+            "title": "Dataset",
+            "description": "`owner/name` of the dataset"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/LabelOut"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "created_by_username": {
+            "type": "string",
+            "title": "Created By Username"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          },
+          "can_annotate": {
+            "type": "boolean",
+            "title": "Can Annotate"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/TaskProgressOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset",
+          "name",
+          "type",
+          "status",
+          "config",
+          "labels",
+          "created_by_username",
+          "created_at",
+          "can_edit",
+          "can_annotate",
+          "progress"
+        ],
+        "title": "TaskSummaryOut",
+        "description": "A task of the list of every task: the same as in the list of a dataset, and how far people got."
       },
       "TrackIn": {
         "properties": {

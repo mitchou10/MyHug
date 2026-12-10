@@ -19,6 +19,7 @@ from app.services.annotations import (
     RowsToAnnotate,
     ScaleInput,
     SpanInput,
+    TaskSummary,
     TaskView,
     TrackInput,
 )
@@ -803,6 +804,26 @@ class RowsOut(BaseModel):
 class LabelCountOut(BaseModel):
     label_id: uuid.UUID
     answers: int
+
+
+class TaskProgressOut(BaseModel):
+    total: int = Field(description="Rows in the latest version of the dataset")
+    mine_submitted: int = Field(description="Rows the person who asks answered and submitted")
+    annotators: int
+
+
+class TaskSummaryOut(TaskOut):
+    """A task of the list of every task: the same as in the list of a dataset, and how far people got."""
+
+    progress: TaskProgressOut
+
+    @classmethod
+    def of(cls, summary: TaskSummary) -> "TaskSummaryOut":
+        p = summary.progress
+        return cls(
+            **TaskOut.from_view(summary.view).model_dump(),
+            progress=TaskProgressOut(total=p.total, mine_submitted=p.submitted, annotators=p.annotators),
+        )
 
 
 class ProgressOut(BaseModel):

@@ -1,4 +1,4 @@
-import type { WireTask } from '@/features/datasets/annotation/api/wire'
+import type { components } from '@/lib/schema'
 
 export interface WirePage<T> {
   items: T[]
@@ -7,10 +7,5 @@ export interface WirePage<T> {
   offset: number
 }
 
-/**
- * A task of the list of every task: what `GET /api/tasks` gives for each (the task as the dataset's list gives it, and how
- * far people got). Written by hand until the backend has the route and `pnpm generate:api` writes it.
- */
-export type WireTaskSummary = WireTask & {
-  progress: { total: number; mine_submitted: number; annotators: number }
-}
+/** A task of `GET /api/tasks`: the task as the dataset's list gives it, and how far people got. */
+export type WireTaskSummary = components['schemas']['TaskSummaryOut']

@@ -287,7 +287,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         return { total: Object.values(datasetOf(t).rows).reduce((sum, r) => sum + r.length, 0), mine_submitted: mine, annotators: t.answers.size ? 1 : 0 }
       }
       const q = params.get('q')?.trim().toLowerCase()
-      const rank = (t: StoredTask) => { const p = progressOf(t); return p.total ? p.mine_submitted / p.total : 0 }
+      const rank = (t: StoredTask) => progressOf(t).mine_submitted
       const statusOf = (t: StoredTask) => { const p = progressOf(t); return t.wire.status === 'closed' ? 'closed' : p.mine_submitted <= 0 ? 'todo' : p.total > 0 && p.mine_submitted >= p.total ? 'done' : 'doing' }
       const found = stored
         .filter((t) => canSee(datasetOf(t)))

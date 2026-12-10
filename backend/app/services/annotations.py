@@ -367,6 +367,24 @@ class TaskView:
     can_annotate: bool
 
 
+def status_of(task_status: str, total: int, submitted: int) -> str:
+    """Where a person stands on a task: closed, nothing submitted (todo), every row submitted (done), or in between."""
+    if task_status == CLOSED:
+        return "closed"
+    if submitted <= 0:
+        return "todo"
+    return "done" if total > 0 and submitted >= total else "doing"
+
+
+@dataclass(frozen=True)
+class TaskSummary:
+    """A task in the list of every task: what the dataset's list gives, with how far the person and the others got."""
+
+    view: TaskView
+    progress: "Progress"
+    status: str
+
+
 @dataclass(frozen=True)
 class RowToAnnotate:
     split: str
@@ -553,6 +571,50 @@ class AnnotationService:
         return task, dataset
 
     # ---- tasks
+
+    async def list_tasks(
+        self,
+        actor: Actor,
+        *,
+        query: str | None,
+        task_type: str | None,
+        dataset: tuple[str, str] | None,
+        created_by_me: bool,
+        status: str | None,
+        sort: str,
+        limit: int,
+        offset: int,
+    ) -> tuple[list[TaskSummary], int]:
+        """The tasks of every dataset the person may see, with how far they got on each: a page, and how many there are.
+
+        `status` is `todo` (open, nothing of mine submitted), `doing`, `done` (every row submitted) or `closed`. `todo`
+        and `closed` are told by the database; `doing` and `done` need the rows of each task I answered, so only those
+        are measured (never the others). `sort` is `updated`, or `progress` (the fewest rows I submitted first)."""
+        measured = status in ("doing", "done")
+        found, total = await self._annotations.page_tasks(
+            user_id=actor.user_id,
+            is_admin=actor.is_admin,
+            columnar=COLUMNAR,
+            query=query,
+            task_type=task_type,
+            dataset=dataset,
+            created_by_me=created_by_me,
+            status="started" if measured else status,
+            sort=sort,
+            limit=None if measured else limit,
+            offset=0 if measured else offset,
+        )
+        summaries = [await self._summary(actor, task, owned) for task, owned in found]
+        if measured:
+            summaries = [s for s in summaries if s.status == status]
+            total = len(summaries)
+            summaries = summaries[offset : offset + limit]
+        return summaries, total
+
+    async def _summary(self, actor: Actor, task: AnnotationTask, dataset: Dataset) -> TaskSummary:
+        view = await self._view(task, dataset, await self._access.role(actor, dataset))
+        progress = await self._progress(actor, task, dataset)
+        return TaskSummary(view, progress, status_of(task.status, progress.total, progress.submitted))
 
     async def tasks(self, actor: Actor, owner: str, name: str) -> list[TaskView]:
         dataset, role = await self._access.get_readable(actor, owner, name)
@@ -1853,6 +1915,9 @@ class AnnotationService:
 
     async def progress(self, actor: Actor, task_id: uuid.UUID) -> Progress:
         task, dataset, _ = await self._load(actor, task_id)
+        return await self._progress(actor, task, dataset)
+
+    async def _progress(self, actor: Actor, task: AnnotationTask, dataset: Dataset) -> Progress:
         version = await self._versions.latest(dataset.id)
         if task.type in COLUMNAR:
             # Nothing is answered row by row: what counts is the columns that were described.

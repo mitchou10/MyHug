@@ -347,3 +347,12 @@ questions-réponses (`qa`), décrites en fin de section.
   dernière version : le seul moyen pour une annotation de changer le schéma de référence.
 - Frontend : `CellReviewDialog` (depuis la grille) et `ColumnsWorkspace`.
 
+
+## Toutes les tâches, et où l'on en est (page « Annotations »)
+
+`GET /api/tasks` liste les tâches d'annotation de **tous** les datasets que la personne voit (un dataset privé qu'elle ne voit pas ne montre jamais ses tâches, un admin voit tout). Chaque élément est la tâche telle que la donne `GET /api/datasets/{owner}/{name}/tasks`, avec `progress: { total, mine_submitted, annotators }`.
+
+- Filtres: `q` (nom de la tâche ou adresse du dataset), `type`, `dataset` (`owner/name`), `mine` (les tâches que j'ai créées) et `status`.
+- `status` est ce que la personne a fait: `closed` si la tâche l'est; sinon `todo` (rien de soumis), `done` (toutes les lignes soumises) ou `doing` entre les deux. La base tranche `closed` et `todo`; pour `doing` et `done`, seules les tâches où la personne a soumis quelque chose sont comptées contre leurs lignes (jamais les autres).
+- Tri: `updated` (les dernières modifiées) ou `progress` (le moins de lignes soumises par moi d'abord, en nombre et non en pourcentage).
+- Pagination comme ailleurs: `limit` (50 au plus), `offset`, `total`.

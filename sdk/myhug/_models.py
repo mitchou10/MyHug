@@ -3232,6 +3232,38 @@ class TaskPatch(BaseModel):
     ] = None
 
 
+class TaskProgressOut(BaseModel):
+    total: Annotated[
+        int,
+        Field(description="Rows in the latest version of the dataset", title="Total"),
+    ]
+    mine_submitted: Annotated[
+        int,
+        Field(
+            description="Rows the person who asks answered and submitted",
+            title="Mine Submitted",
+        ),
+    ]
+    annotators: Annotated[int, Field(title="Annotators")]
+
+
+class TaskSummaryOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    dataset: Annotated[
+        str, Field(description="`owner/name` of the dataset", title="Dataset")
+    ]
+    name: Annotated[str, Field(title="Name")]
+    type: Annotated[str, Field(title="Type")]
+    status: Annotated[str, Field(title="Status")]
+    config: Annotated[dict[str, Any], Field(title="Config")]
+    labels: Annotated[list[LabelOut], Field(title="Labels")]
+    created_by_username: Annotated[str, Field(title="Created By Username")]
+    created_at: Annotated[AwareDatetime, Field(title="Created At")]
+    can_edit: Annotated[bool, Field(title="Can Edit")]
+    can_annotate: Annotated[bool, Field(title="Can Annotate")]
+    progress: TaskProgressOut
+
+
 class TrackIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -4454,6 +4486,13 @@ class ModelVersionOut(BaseModel):
     created_by: Annotated[str, Field(title="Created By")]
     created_by_username: Annotated[str, Field(title="Created By Username")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
+
+
+class PageTaskSummaryOut(BaseModel):
+    items: Annotated[list[TaskSummaryOut], Field(title="Items")]
+    total: Annotated[int, Field(title="Total")]
+    limit: Annotated[int, Field(title="Limit")]
+    offset: Annotated[int, Field(title="Offset")]
 
 
 class PairIn(BaseModel):
