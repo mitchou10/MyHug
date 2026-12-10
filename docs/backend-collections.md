@@ -58,4 +58,8 @@ supprimé reste dans la liste, et la page le montre comme manquant. Supprimer la
 - La liste accepte `sort=updated` (défaut) ou `sort=likes` (les plus aimées d'abord, puis les plus récentes).
 - Rendre une collection privée garde ses likes; supprimer la collection supprime ses likes.
 
-Pas encore: l'écran qui s'en sert (#215), le SDK (#216).
+## L'écran (issue #215)
+
+L'écran lit l'API (react-query, clés dans `features/collections/api/keys.ts`); le store en mémoire et ses trois collections d'exemple n'existent plus. Pour « Ajouter à une collection » et « Dans les collections » d'une page de dataset ou de modèle, la liste accepte `holds=dataset:owner/name` (ou `model:`): seulement les collections qui contiennent cet élément, parmi celles que la personne peut voir.
+
+Pas encore: le SDK (#216).

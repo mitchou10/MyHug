@@ -1,30 +1,27 @@
 import { Plus, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
+import { useCurrentUser } from '@/auth/AuthProvider'
 import { Container } from '@/components/Container'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { useCollectionList } from '../api/collections'
 import { CollectionCard } from '../components/CollectionCard'
 import { NewCollectionDialog } from '../components/NewCollectionDialog'
-import { canSee, isMine, useCollections } from '../store'
+import type { CollectionFilters } from '../types'
 
-/** Browse the collections: those of everybody, or only yours. */
+/** Browse the collections: those of everybody, or only yours. The search and the order are the server's. */
 export function CollectionsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { collections } = useCollections()
+  const { user } = useCurrentUser()
   const [query, setQuery] = useState('')
   const [mine, setMine] = useState(false)
-  const [sort, setSort] = useState<'likes' | 'updatedAt'>('likes')
+  const [sort, setSort] = useState<CollectionFilters['sort']>('likes')
   const [creating, setCreating] = useState(false)
-
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return collections.filter((c) => canSee(c) && (!mine || isMine(c)) && (!q || `${c.owner} ${c.title} ${c.description}`.toLowerCase().includes(q)))
-      .sort((a, b) => (sort === 'likes' ? b.likes - a.likes : b.updatedAt.localeCompare(a.updatedAt)))
-  }, [collections, query, mine, sort])
+  const list = useCollectionList({ q: useDeferredValue(query), sort, owner: mine ? user?.username : undefined })
 
   return (
     <Container className="max-w-6xl py-6">
@@ -43,10 +40,15 @@ export function CollectionsPage() {
           </div>
           <div className="flex gap-1">
             <Button size="sm" variant={mine ? 'default' : 'outline'} className="rounded-full" onClick={() => setMine(!mine)}>{t('collections.mine')}</Button>
-            {(['likes', 'updatedAt'] as const).map((s) => <Button key={s} size="sm" variant={sort === s ? 'secondary' : 'ghost'} className={cn(sort === s && 'font-semibold')} onClick={() => setSort(s)}>{t(`collections.sort.${s}`)}</Button>)}
+            {(['likes', 'updated'] as const).map((s) => <Button key={s} size="sm" variant={sort === s ? 'secondary' : 'ghost'} className={cn(sort === s && 'font-semibold')} onClick={() => setSort(s)}>{t(`collections.sort.${s}`)}</Button>)}
           </div>
         </div>
-        {results.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{results.map((c) => <CollectionCard key={c.id} collection={c} />)}</div> : <p className="mt-10 text-center text-muted-foreground">{t('collections.none')}</p>}
+        {list.items.length ? (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{list.items.map((c) => <CollectionCard key={c.id} collection={c} />)}</div>
+            {list.hasMore && <div className="flex justify-center"><Button variant="outline" disabled={list.loadingMore} onClick={list.loadMore}>{t('models.more', { count: list.total - list.items.length })}</Button></div>}
+          </>
+        ) : list.isLoading ? null : <p className="mt-10 text-center text-muted-foreground">{t('collections.none')}</p>}
       </div>
       {creating && <NewCollectionDialog open onOpenChange={(o) => !o && setCreating(false)} onCreated={(c) => navigate(`/collections/${c.owner}/${c.slug}`)} />}
     </Container>

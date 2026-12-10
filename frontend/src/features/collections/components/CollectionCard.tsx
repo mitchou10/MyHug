@@ -1,15 +1,13 @@
-import { Database, Box, Heart, Library, Lock } from 'lucide-react'
+import { Heart, Library, Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatCount } from '@/features/datasets/format'
-import type { Collection } from '../store'
+import type { Collection } from '../types'
 
 export function CollectionCard({ collection: c }: { collection: Collection }) {
   const { t } = useTranslation()
-  const datasets = c.items.filter((i) => i.type === 'dataset').length
-  const models = c.items.length - datasets
   return (
     <Link to={`/collections/${c.owner}/${c.slug}`} className="block rounded-xl focus-visible:ring-2 focus-visible:ring-ring">
       <Card className="h-full transition-colors hover:bg-muted/40">
@@ -19,8 +17,7 @@ export function CollectionCard({ collection: c }: { collection: Collection }) {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-1.5">
-            <Badge variant="secondary"><Database />{t('collections.datasets', { count: datasets })}</Badge>
-            <Badge variant="secondary"><Box />{t('collections.models', { count: models })}</Badge>
+            <Badge variant="secondary">{t('collections.items', { count: c.itemsCount })}</Badge>
           </div>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span>{c.owner}</span><span>{c.updatedAt}</span>

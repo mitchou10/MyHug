@@ -1395,15 +1395,13 @@
     "mine": "Mine",
     "sort": {
       "likes": "Most liked",
-      "updatedAt": "Recent"
+      "updated": "Recent"
     },
     "none": "No collection matches.",
     "back": "All collections",
     "empty": "This collection is empty. Add datasets and models to it.",
-    "datasets_one": "{{count}} dataset",
-    "datasets_other": "{{count}} datasets",
-    "models_one": "{{count}} model",
-    "models_other": "{{count}} models",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
     "fields": {
       "title": "Title",
       "description": "Description",
