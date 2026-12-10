@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.49.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.48.0...frontend-v0.49.0) (2026-12-10)
+
+
+### Features
+
+* **inference:** a call to a model waits in a queue and a runtime takes it ([b27cf4a](https://github.com/mitchou10/MyHug/commit/b27cf4aef82b52d6b0e396a98022ecbfcb83fa04)), closes [#270](https://github.com/mitchou10/MyHug/issues/270)
+* **inference:** privacy, limits and trust of a model that takes calls ([d5a8518](https://github.com/mitchou10/MyHug/commit/d5a8518b3a5e65f4a94377a56c76eb4c81e39113)), closes [#274](https://github.com/mitchou10/MyHug/issues/274)
+* **models:** show a model online and try it through the queue ([ce975d6](https://github.com/mitchou10/MyHug/commit/ce975d63b545e05d2a7e29f5ed4ac5458699e01e)), closes [#273](https://github.com/mitchou10/MyHug/issues/273)
+
+
+### Bug Fixes
+
+* **frontend:** the fake models API gives the new switch of a model ([f9899c7](https://github.com/mitchou10/MyHug/commit/f9899c764bd0b56b9f165ed54bb9c80391bf6f7d))
+
 ## [0.48.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.47.0...frontend-v0.48.0) (2026-12-09)
 
 
