@@ -653,6 +653,59 @@ class CollectionIn(BaseModel):
     )
 
 
+class Note(RootModel[str]):
+    root: Annotated[str, Field(max_length=2000, title="Note")]
+
+
+class Position(RootModel[int]):
+    root: Annotated[int, Field(ge=0, le=10000, title="Position")]
+
+
+class CollectionItemChange(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    note: Annotated[Note | None, Field(title="Note")] = None
+    position: Annotated[Position | None, Field(title="Position")] = None
+
+
+class Type(StrEnum):
+    dataset = "dataset"
+    model = "model"
+
+
+class CollectionItemIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    type: Annotated[Type, Field(title="Type")]
+    ref: Annotated[str, Field(max_length=201, title="Ref")]
+    note: Annotated[str | None, Field(max_length=2000, title="Note")] = ""
+
+
+class CollectionItemOut(BaseModel):
+    type: Annotated[Type, Field(title="Type")]
+    ref: Annotated[str, Field(title="Ref")]
+    note: Annotated[str, Field(title="Note")]
+    position: Annotated[int, Field(title="Position")]
+    added_at: Annotated[AwareDatetime, Field(title="Added At")]
+
+
+class CollectionItemRef(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    type: Annotated[Type, Field(title="Type")]
+    ref: Annotated[str, Field(max_length=201, title="Ref")]
+
+
+class CollectionOrderIn(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[CollectionItemRef], Field(max_length=1000, title="Items")]
+
+
 class CollectionOut(BaseModel):
     id: Annotated[UUID, Field(title="Id")]
     owner: Annotated[str, Field(title="Owner")]
@@ -664,6 +717,7 @@ class CollectionOut(BaseModel):
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
     updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
     can_edit: Annotated[bool | None, Field(title="Can Edit")] = False
+    items_count: Annotated[int | None, Field(title="Items Count")] = 0
 
 
 class ValueType(StrEnum):
@@ -757,7 +811,7 @@ class ColumnProposalIn(BaseModel):
     description: Annotated[str | None, Field(max_length=1000, title="Description")] = ""
 
 
-class Type(StrEnum):
+class Type3(StrEnum):
     text = "text"
     date = "date"
     number = "number"
@@ -770,7 +824,7 @@ class ContractColumn(BaseModel):
         extra="forbid",
     )
     name: Annotated[str, Field(max_length=100, min_length=1, title="Name")]
-    type: Annotated[Type | None, Field(title="Type")] = Type.text
+    type: Annotated[Type3 | None, Field(title="Type")] = Type3.text
 
 
 class Kind(StrEnum):
@@ -1345,7 +1399,7 @@ class Description2(RootModel[str]):
     root: Annotated[str, Field(max_length=500, title="Description")]
 
 
-class Position(RootModel[int]):
+class Position1(RootModel[int]):
     root: Annotated[int, Field(ge=0, title="Position")]
 
 
@@ -1353,7 +1407,7 @@ class FeedbackStatusUpdate(BaseModel):
     name: Annotated[Name | None, Field(title="Name")] = None
     description: Annotated[Description2 | None, Field(title="Description")] = None
     tone: Annotated[Tone | None, Field(title="Tone")] = None
-    position: Annotated[Position | None, Field(title="Position")] = None
+    position: Annotated[Position1 | None, Field(title="Position")] = None
     archived: Annotated[bool | None, Field(title="Archived")] = None
     is_closed: Annotated[bool | None, Field(title="Is Closed")] = None
 
@@ -1392,7 +1446,7 @@ class FeedbackTypeUpdate(BaseModel):
     name: Annotated[Name | None, Field(title="Name")] = None
     description: Annotated[Description2 | None, Field(title="Description")] = None
     tone: Annotated[Tone | None, Field(title="Tone")] = None
-    position: Annotated[Position | None, Field(title="Position")] = None
+    position: Annotated[Position1 | None, Field(title="Position")] = None
     archived: Annotated[bool | None, Field(title="Archived")] = None
 
 
@@ -2218,7 +2272,7 @@ class PageNotificationOut(BaseModel):
     offset: Annotated[int, Field(title="Offset")]
 
 
-class Type1(StrEnum):
+class Type4(StrEnum):
     string = "string"
     integer = "integer"
     number = "number"
@@ -2242,7 +2296,7 @@ class ParamIn(BaseModel):
             title="Name",
         ),
     ]
-    type: Annotated[Type1, Field(title="Type")]
+    type: Annotated[Type4, Field(title="Type")]
     default: Annotated[str | int | float | bool | None, Field(title="Default")] = None
     min: Annotated[float | None, Field(title="Min")] = None
     max: Annotated[float | None, Field(title="Max")] = None
@@ -2995,7 +3049,7 @@ class SuggestOut(BaseModel):
     ]
 
 
-class Type2(StrEnum):
+class Type5(StrEnum):
     classification = "classification"
     ner = "ner"
     qa = "qa"
@@ -3068,7 +3122,7 @@ class TaskIn(BaseModel):
     )
     name: Annotated[str, Field(max_length=100, min_length=1, title="Name")]
     type: Annotated[
-        Type2,
+        Type5,
         Field(
             description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on sounds, videos and series, labels or descriptions of the whole element. Others will come.",
             title="Type",
@@ -4013,6 +4067,21 @@ class ClaimItemOut(BaseModel):
             description="A task that describes the columns: the column at this place, and a few of its values"
         ),
     ] = None
+
+
+class CollectionDetailOut(BaseModel):
+    id: Annotated[UUID, Field(title="Id")]
+    owner: Annotated[str, Field(title="Owner")]
+    slug: Annotated[str, Field(title="Slug")]
+    title: Annotated[str, Field(title="Title")]
+    description: Annotated[str, Field(title="Description")]
+    visibility: Annotated[Visibility, Field(title="Visibility")]
+    created_by_username: Annotated[str, Field(title="Created By Username")]
+    created_at: Annotated[AwareDatetime, Field(title="Created At")]
+    updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
+    can_edit: Annotated[bool | None, Field(title="Can Edit")] = False
+    items_count: Annotated[int | None, Field(title="Items Count")] = 0
+    items: Annotated[list[CollectionItemOut] | None, Field(title="Items")] = None
 
 
 class ColumnSummaryOut(BaseModel):

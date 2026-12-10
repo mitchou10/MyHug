@@ -1,6 +1,8 @@
+import uuid
+
 from sqlalchemy import String, cast, delete, func, or_, select
 
-from app.models import Collection
+from app.models import Collection, CollectionItem
 from app.repositories.base import Repository
 
 
@@ -59,3 +61,43 @@ class CollectionRepository(Repository):
         )
         total = await self._db.execute(select(func.count()).select_from(Collection).where(*conditions))
         return list(rows.scalars()), total.scalar_one()
+
+    # ---- the items
+
+    async def items_of(self, collection_id: uuid.UUID) -> list[CollectionItem]:
+        found = await self._db.execute(
+            select(CollectionItem)
+            .where(CollectionItem.collection_id == collection_id)
+            .order_by(CollectionItem.position, CollectionItem.added_at)
+        )
+        return list(found.scalars())
+
+    async def counts(self, collection_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+        if not collection_ids:
+            return {}
+        found = await self._db.execute(
+            select(CollectionItem.collection_id, func.count())
+            .where(CollectionItem.collection_id.in_(collection_ids))
+            .group_by(CollectionItem.collection_id)
+        )
+        return {collection_id: count for collection_id, count in found.all()}
+
+    async def get_item(self, collection_id: uuid.UUID, type: str, ref: str) -> CollectionItem | None:
+        found = await self._db.execute(
+            select(CollectionItem).where(
+                CollectionItem.collection_id == collection_id, CollectionItem.type == type, CollectionItem.ref == ref
+            )
+        )
+        return found.scalar_one_or_none()
+
+    def add_item(self, item: CollectionItem) -> None:
+        self._db.add(item)
+
+    async def delete_item(self, item: CollectionItem) -> None:
+        await self._db.execute(
+            delete(CollectionItem).where(
+                CollectionItem.collection_id == item.collection_id,
+                CollectionItem.type == item.type,
+                CollectionItem.ref == item.ref,
+            )
+        )

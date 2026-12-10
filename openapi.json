@@ -2619,7 +2619,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CollectionOut"
+                  "$ref": "#/components/schemas/CollectionDetailOut"
                 }
               }
             }
@@ -2642,8 +2642,8 @@
         "tags": [
           "collections"
         ],
-        "summary": "One collection",
-        "description": "A private collection of somebody else answers 404, as if it did not exist.",
+        "summary": "One collection, with what it holds in order",
+        "description": "The items are references (`owner/name`) and notes: the page asks for each dataset or model itself, so it shows what the reader may see. A private collection of somebody else answers 404, as if it did not exist.",
         "operationId": "get_collection_api_collections__owner___slug__get",
         "parameters": [
           {
@@ -2671,7 +2671,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CollectionOut"
+                  "$ref": "#/components/schemas/CollectionDetailOut"
                 }
               }
             }
@@ -2730,7 +2730,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CollectionOut"
+                  "$ref": "#/components/schemas/CollectionDetailOut"
                 }
               }
             }
@@ -2770,6 +2770,297 @@
             "schema": {
               "type": "string",
               "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/collections/{owner}/{slug}/items": {
+      "post": {
+        "tags": [
+          "collections"
+        ],
+        "summary": "Put a dataset or a model at the end of a collection",
+        "description": "Its owner only. Something the person cannot see is refused (422), as one that is already there (409). Later, when it becomes private or is deleted, it stays in the list: the page shows it as missing.",
+        "operationId": "add_item_api_collections__owner___slug__items_post",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionItemIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionItemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "collections"
+        ],
+        "summary": "Replace the whole order in one call",
+        "description": "The body names every item of the collection once, and nothing else (422 otherwise).",
+        "operationId": "order_items_api_collections__owner___slug__items_put",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionOrderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionItemOut"
+                  },
+                  "title": "Response Order Items Api Collections  Owner   Slug  Items Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/collections/{owner}/{slug}/items/{type}/{item_owner}/{item_name}": {
+      "patch": {
+        "tags": [
+          "collections"
+        ],
+        "summary": "Write the note of an item, and/or move it to a place (0 is the first)",
+        "operationId": "change_item_api_collections__owner___slug__items__type___item_owner___item_name__patch",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "dataset",
+                "model"
+              ],
+              "type": "string",
+              "title": "Type"
+            }
+          },
+          {
+            "name": "item_owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Owner"
+            }
+          },
+          {
+            "name": "item_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionItemChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionItemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "collections"
+        ],
+        "summary": "Take an item out of a collection",
+        "operationId": "remove_item_api_collections__owner___slug__items__type___item_owner___item_name__delete",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "dataset",
+                "model"
+              ],
+              "type": "string",
+              "title": "Type"
+            }
+          },
+          {
+            "name": "item_owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Owner"
+            }
+          },
+          {
+            "name": "item_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Name"
             }
           }
         ],
@@ -11491,6 +11782,84 @@
         "title": "CollectionChange",
         "description": "What to change: the fields that are not sent stay as they are, and at least one is needed. The address does not\nchange with the title."
       },
+      "CollectionDetailOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "private"
+            ],
+            "title": "Visibility"
+          },
+          "created_by_username": {
+            "type": "string",
+            "title": "Created By Username"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit",
+            "default": false
+          },
+          "items_count": {
+            "type": "integer",
+            "title": "Items Count",
+            "default": 0
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "owner",
+          "slug",
+          "title",
+          "description",
+          "visibility",
+          "created_by_username",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CollectionDetailOut",
+        "description": "One collection with what it holds, in order: only the references and the notes, never a copy of a dataset or a\nmodel (the page asks for each, and so shows what its reader may see)."
+      },
       "CollectionIn": {
         "properties": {
           "title": {
@@ -11522,6 +11891,151 @@
         ],
         "title": "CollectionIn",
         "description": "A collection to make, in your own name. Its address is `{your name}/{slug}`, the slug is made from the title."
+      },
+      "CollectionItemChange": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CollectionItemChange",
+        "description": "What to change in an item: its note (empty: no note) and/or its place (0 is the first)."
+      },
+      "CollectionItemIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "dataset",
+              "model"
+            ],
+            "title": "Type"
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 201,
+            "title": "Ref"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "ref"
+        ],
+        "title": "CollectionItemIn",
+        "description": "A dataset or a model to put at the end of a collection, as `owner/name`, with why it is there."
+      },
+      "CollectionItemOut": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "dataset",
+              "model"
+            ],
+            "title": "Type"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "ref",
+          "note",
+          "position",
+          "added_at"
+        ],
+        "title": "CollectionItemOut"
+      },
+      "CollectionItemRef": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "dataset",
+              "model"
+            ],
+            "title": "Type"
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 201,
+            "title": "Ref"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "ref"
+        ],
+        "title": "CollectionItemRef"
+      },
+      "CollectionOrderIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionItemRef"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CollectionOrderIn",
+        "description": "The whole order: every item of the collection once, nothing else."
       },
       "CollectionOut": {
         "properties": {
@@ -11572,6 +12086,11 @@
             "type": "boolean",
             "title": "Can Edit",
             "default": false
+          },
+          "items_count": {
+            "type": "integer",
+            "title": "Items Count",
+            "default": 0
           }
         },
         "type": "object",

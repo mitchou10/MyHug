@@ -200,6 +200,18 @@ class CollectionNotFound(ServiceError):
     message = "This collection does not exist"
 
 
+class CollectionItemNotFound(ServiceError):
+    message = "This is not in the collection"
+
+
+class CollectionItemTaken(ServiceError):
+    message = "This is already in the collection"
+
+
+class InvalidCollectionItem(ServiceError):
+    message = "This cannot be put in the collection"
+
+
 # ---- models
 class ModelNotFound(ServiceError):
     """Also used for a private model the user may not see: it must look like it does not exist."""

@@ -221,7 +221,9 @@ def build_storage_garbage(db: AsyncSession, store: ObjectStore) -> StorageGarbag
 
 
 def build_collections(db: AsyncSession) -> CollectionService:
-    return CollectionService(CollectionRepository(db))
+    return CollectionService(
+        CollectionRepository(db), DatasetAccess(DatasetRepository(db)), ModelAccess(ModelRepository(db))
+    )
 
 
 def build_models(db: AsyncSession, store: ObjectStore) -> ModelService:

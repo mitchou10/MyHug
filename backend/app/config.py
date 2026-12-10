@@ -72,6 +72,8 @@ class Settings(BaseSettings):
     TRAINER_ONLINE_AFTER_SECONDS: int = 90
     TRAINERS_MAX: int = 50
     MODEL_RUNTIMES_MAX: int = 20
+    # The most datasets and models a collection holds.
+    COLLECTION_ITEMS_MAX: int = 200
     # The calls to a model that a runtime takes: how long a caller waits before getting an id, the most it may ask to
     # wait, how long a runtime holds a claim open, the lease a runtime has on a call (its heartbeats renew it), the
     # tries a call has, how long one may wait in the queue, how long a result is kept, and the most that wait for a
