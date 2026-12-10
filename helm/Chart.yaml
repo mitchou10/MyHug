@@ -1,8 +1,8 @@
 apiVersion: v2
 name: myhug
 type: application
-version: 0.67.0
-appVersion: 0.67.0
+version: 0.68.0
+appVersion: 0.68.0
 description: A Helm chart to deploy MyHug.
 kubeVersion: '>=1.25.0-0'
 deprecated: false

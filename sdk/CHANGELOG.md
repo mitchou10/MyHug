@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.37.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.36.0...sdk-v0.37.0) (2026-12-10)
+
+
+### Features
+
+* **inference:** a call to a model waits in a queue and a runtime takes it ([b27cf4a](https://github.com/mitchou10/MyHug/commit/b27cf4aef82b52d6b0e396a98022ecbfcb83fa04)), closes [#270](https://github.com/mitchou10/MyHug/issues/270)
+* **inference:** privacy, limits and trust of a model that takes calls ([d5a8518](https://github.com/mitchou10/MyHug/commit/d5a8518b3a5e65f4a94377a56c76eb4c81e39113)), closes [#274](https://github.com/mitchou10/MyHug/issues/274)
+* **models:** show a model online and try it through the queue ([ce975d6](https://github.com/mitchou10/MyHug/commit/ce975d63b545e05d2a7e29f5ed4ac5458699e01e)), closes [#273](https://github.com/mitchou10/MyHug/issues/273)
+* **sdk:** serve a model, register, take the calls and answer ([a7afe1f](https://github.com/mitchou10/MyHug/commit/a7afe1f3cf74761528a293c8c48a94e1b85811ac)), closes [#272](https://github.com/mitchou10/MyHug/issues/272)
+
 ## [0.36.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.35.0...sdk-v0.36.0) (2026-12-09)
 
 
