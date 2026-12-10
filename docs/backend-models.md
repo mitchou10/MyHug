@@ -469,7 +469,7 @@ un programme se déclare, envoie un signe de vie, et sera celui qui prend les ap
   `weights` (des fichiers chez nous), `code` (un dépôt), `endpoint` ou `served`. Un runtime peut servir une version de
   n'importe lequel de ces genres.
 - Ne change pas l'endpoint de #18. La préférence « un runtime en ligne d'abord, sinon l'endpoint » viendra avec la file
-  d'appels (#270). Le lien avec un entraînement (`training_job_id`) est dans la table, il sera rempli par le SDK (#272).
+  d'appels (#270).
 - Table `model_runtimes`; `model_versions.stands_on` (la migration met `code` aux versions qui n'ont qu'un dépôt).
 - Front: un badge En ligne / Hors ligne sur la page du modèle (les versions servies en info-bulle), « servie » et le
   genre sans fichier sur les versions.
@@ -560,8 +560,9 @@ pour un pré-annotateur ou un entraîneur: `predict(version, inputs, params)` à
 - `dry_run(version, inputs, contract=…)` appelle `predict` une fois sans serveur, sur un exemple de l'entrée du contrat si
   aucune n'est donnée, et vérifie la réponse avec les mêmes règles que `check_answer` du backend (`InvalidAnswer`, tous les
   problèmes d'un coup).
-- Pas fait ici: un entraîneur qui sert ce qu'il a fait (#162) reste un pré-annotateur et non un runtime; `training_job_id`
-  reste donc à remplir.
+- Choix: un entraîneur ne sert pas son modèle (#162). Entraîner et servir sont deux programmes qui n'ont pas besoin des
+  mêmes ressources: un modèle entraîné est servi par un `ModelRuntime` comme un autre. Le `load` d'un entraîneur ne nourrit
+  que son pré-annotateur.
 
 ## Les évaluations (issues #49 et #74)
 
