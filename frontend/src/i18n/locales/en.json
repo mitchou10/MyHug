@@ -81,7 +81,14 @@
   },
   "appHome": {
     "welcome": "Welcome, {{name}}",
-    "empty": "Nothing here yet: this is where your product starts."
+    "intro": "MyHug is where you share datasets and models, annotate your data, and keep track of it all. Pick where to start:",
+    "cards": {
+      "datasets": "Browse, upload and version datasets of text, tables, images, sounds, videos and series.",
+      "annotations": "Every annotation task of the datasets you can see, and where you stand in each one.",
+      "models": "Share models, see what they were trained on, and run them to propose answers.",
+      "collections": "Group datasets and models you care about in lists you can share.",
+      "tokens": "Create the tokens the SDK and your scripts use to talk to the platform."
+    }
   },
   "settings": {
     "title": "Settings",

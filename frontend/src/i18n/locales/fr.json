@@ -81,7 +81,14 @@
   },
   "appHome": {
     "welcome": "Bienvenue, {{name}}",
-    "empty": "Rien ici pour l'instant : c'est ici que commence votre produit."
+    "intro": "MyHug est l'endroit où partager des datasets et des modèles, annoter vos données et tout suivre au même endroit. Choisissez par où commencer :",
+    "cards": {
+      "datasets": "Parcourir, déposer et versionner des datasets de texte, de tableaux, d'images, de sons, de vidéos et de séries.",
+      "annotations": "Toutes les tâches d'annotation des datasets que vous pouvez voir, et où vous en êtes dans chacune.",
+      "models": "Partager des modèles, voir sur quoi ils ont été entraînés, et les utiliser pour proposer des réponses.",
+      "collections": "Regrouper les datasets et les modèles qui comptent pour vous dans des listes à partager.",
+      "tokens": "Créer les jetons qu'utilisent le SDK et vos scripts pour parler à la plateforme."
+    }
   },
   "settings": {
     "title": "Paramètres",
