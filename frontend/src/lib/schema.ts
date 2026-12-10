@@ -676,7 +676,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The collections I can see: the public ones and mine, the latest changed first */
+        /** The collections I can see: the public ones and mine */
         get: operations["list_collections_api_collections_get"];
         put?: never;
         /** Make a collection, in my own name */
@@ -707,6 +707,27 @@ export interface paths {
         head?: never;
         /** Change a collection: its owner only (403 for somebody who can only read it) */
         patch: operations["change_collection_api_collections__owner___slug__patch"];
+        trace?: never;
+    };
+    "/api/collections/{owner}/{slug}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Like a collection (liking it again changes nothing)
+         * @description Somebody who cannot see a collection cannot like it: a private one is only its owner's.
+         */
+        put: operations["like_collection_api_collections__owner___slug__like_put"];
+        post?: never;
+        /** Take my like back */
+        delete: operations["unlike_collection_api_collections__owner___slug__like_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/collections/{owner}/{slug}/items": {
@@ -3098,6 +3119,16 @@ export interface components {
              * @default 0
              */
             items_count: number;
+            /**
+             * Likes
+             * @default 0
+             */
+            likes: number;
+            /**
+             * Liked By Me
+             * @default false
+             */
+            liked_by_me: boolean;
             /** Items */
             items?: components["schemas"]["CollectionItemOut"][];
         };
@@ -3227,6 +3258,16 @@ export interface components {
              * @default 0
              */
             items_count: number;
+            /**
+             * Likes
+             * @default 0
+             */
+            likes: number;
+            /**
+             * Liked By Me
+             * @default false
+             */
+            liked_by_me: boolean;
         };
         /**
          * ColumnDescriptionIn
@@ -9005,6 +9046,8 @@ export interface operations {
                 q?: string | null;
                 /** @description Only those of this person */
                 owner?: string | null;
+                /** @description The latest changed, or the most liked */
+                sort?: "updated" | "likes";
                 limit?: number;
                 offset?: number;
             };
@@ -9152,6 +9195,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CollectionDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    like_collection_api_collections__owner___slug__like_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LikeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlike_collection_api_collections__owner___slug__like_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LikeOut"];
                 };
             };
             /** @description Validation Error */

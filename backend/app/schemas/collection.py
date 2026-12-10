@@ -2,7 +2,16 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.schemas.dataset import Visibility
 from app.services.collections import CollectionView
@@ -63,11 +72,13 @@ class CollectionOut(BaseModel):
     can_edit: bool = False
     # How many datasets and models it holds.
     items_count: int = 0
+    likes: int = Field(validation_alias=AliasChoices("likes_count", "likes"), default=0)
+    liked_by_me: bool = False
 
     @classmethod
     def of(cls, view: CollectionView) -> "CollectionOut":
         return cls.model_validate(view.collection).model_copy(
-            update={"can_edit": view.can_edit, "items_count": view.count}
+            update={"can_edit": view.can_edit, "items_count": view.count, "liked_by_me": view.liked}
         )
 
 

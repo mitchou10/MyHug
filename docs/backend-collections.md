@@ -50,4 +50,12 @@ supprimé reste dans la liste, et la page le montre comme manquant. Supprimer la
 - Le propriétaire seul y touche (403 pour un lecteur, admin compris; 404 pour la privée d'un autre). Chaque changement met la
   collection en tête de la liste (`updated_at`).
 
-Pas encore: les likes (#214), l'écran qui s'en sert (#215), le SDK (#216).
+## Les likes (issue #214)
+
+- `PUT /api/collections/{owner}/{slug}/like` aime une collection, `DELETE` retire le like. Les deux sont idempotents et répondent `{liked, likes}`.
+- Une collection privée ne peut être aimée que par son propriétaire (404 pour les autres, admin compris), comme pour la lire.
+- `likes` (compteur dénormalisé, comme pour les modèles) et `liked_by_me` sont dans la liste, le détail et la réponse d'un changement.
+- La liste accepte `sort=updated` (défaut) ou `sort=likes` (les plus aimées d'abord, puis les plus récentes).
+- Rendre une collection privée garde ses likes; supprimer la collection supprime ses likes.
+
+Pas encore: l'écran qui s'en sert (#215), le SDK (#216).

@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.config import settings
 from app.models import Collection, CollectionItem
-from app.repositories.collections import CollectionRepository
+from app.repositories.collections import CollectionRepository, Sort
 from app.services.actor import Actor
 from app.services.dataset_access import DatasetAccess
 from app.services.datasets import namespace_of
@@ -42,6 +42,8 @@ class CollectionView:
     # How many it holds, and (for one collection, not a list) which, in order.
     count: int = 0
     items: list[CollectionItem] | None = None
+    # Whether the person who asks likes it.
+    liked: bool = False
 
 
 def slugify(title: str) -> str:
@@ -72,12 +74,15 @@ class CollectionService:
 
     @staticmethod
     def _view(
-        actor: Actor, collection: Collection, items: list[CollectionItem] | None = None, count: int | None = None
+        actor: Actor,
+        collection: Collection,
+        items: list[CollectionItem] | None = None,
+        count: int | None = None,
+        liked: bool = False,
     ) -> CollectionView:
         found = len(items) if items is not None else 0
-        return CollectionView(
-            collection, collection.created_by == actor.user_id, found if count is None else count, items
-        )
+        total = found if count is None else count
+        return CollectionView(collection, collection.created_by == actor.user_id, total, items, liked)
 
     async def _readable(self, actor: Actor, owner: str, slug: str) -> Collection:
         """The collection, or CollectionNotFound: a private one that is not yours looks like it does not exist."""
@@ -119,16 +124,20 @@ class CollectionService:
 
     async def get(self, actor: Actor, owner: str, slug: str) -> CollectionView:
         collection = await self._readable(actor, owner, slug)
-        return self._view(actor, collection, await self._collections.items_of(collection.id))
+        items = await self._collections.items_of(collection.id)
+        liked = await self._collections.is_liked(collection.id, actor.user_id)
+        return self._view(actor, collection, items, None, liked)
 
     async def list_page(
-        self, actor: Actor, *, query: str | None, owner: str | None, limit: int, offset: int
+        self, actor: Actor, *, query: str | None, owner: str | None, sort: Sort, limit: int, offset: int
     ) -> tuple[list[CollectionView], int]:
         found, total = await self._collections.page(
-            user_id=actor.user_id, query=query, owner=owner, limit=limit, offset=offset
+            user_id=actor.user_id, query=query, owner=owner, sort=sort, limit=limit, offset=offset
         )
-        counts = await self._collections.counts([c.id for c in found])
-        return [self._view(actor, c, None, counts.get(c.id, 0)) for c in found], total
+        ids = [c.id for c in found]
+        counts = await self._collections.counts(ids)
+        liked = await self._collections.liked_among(ids, actor.user_id)
+        return [self._view(actor, c, None, counts.get(c.id, 0), c.id in liked) for c in found], total
 
     async def update(self, actor: Actor, owner: str, slug: str, changes: dict[str, Any]) -> CollectionView:
         """Changes what is in `changes`. The address stays: a link to the collection must keep working."""
@@ -137,12 +146,30 @@ class CollectionService:
             setattr(collection, column, value.strip() if isinstance(value, str) else value)
         collection.updated_at = datetime.now(UTC)
         await self._collections.commit()
-        return self._view(actor, collection, await self._collections.items_of(collection.id))
+        items = await self._collections.items_of(collection.id)
+        liked = await self._collections.is_liked(collection.id, actor.user_id)
+        return self._view(actor, collection, items, None, liked)
 
     async def delete(self, actor: Actor, owner: str, slug: str) -> None:
         collection = await self._own(actor, owner, slug)
         await self._collections.delete(collection)
         await self._collections.commit()
+
+    # ---- the likes
+
+    async def like(self, actor: Actor, owner: str, slug: str) -> tuple[bool, int]:
+        """Likes a collection the person can see (a private one is only its owner's); liking it again changes nothing.
+        Gives whether they like it and how many do."""
+        collection = await self._readable(actor, owner, slug)
+        await self._collections.like(collection.id, actor.user_id)
+        await self._collections.commit()
+        return True, await self._collections.likes_count(collection.id)
+
+    async def unlike(self, actor: Actor, owner: str, slug: str) -> tuple[bool, int]:
+        collection = await self._readable(actor, owner, slug)
+        await self._collections.unlike(collection.id, actor.user_id)
+        await self._collections.commit()
+        return False, await self._collections.likes_count(collection.id)
 
     # ---- the items
 
