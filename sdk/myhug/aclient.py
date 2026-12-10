@@ -38,10 +38,11 @@ class AsyncClient:
         self._sleep = sleep
         self.cache_dir = Path(cache_dir) if cache_dir else None
         from myhug.metrics import AsyncMetrics
-        from myhug.resources import AsyncDatasets, AsyncModels, AsyncTasks
+        from myhug.resources import AsyncCollections, AsyncDatasets, AsyncModels, AsyncTasks
 
         self.datasets = AsyncDatasets(self)
         self.models = AsyncModels(self)
+        self.collections = AsyncCollections(self)
         self.tasks = AsyncTasks(self)
         self.metrics = AsyncMetrics(self)
 

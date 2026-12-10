@@ -19,6 +19,7 @@ from myhug._preannotator import (
 from myhug._publish import Declared, Preview, Published, Trained
 from myhug._trainer import Artifact, InvalidArtifact, Job, Row, Rows, Stopped, TrainTask
 from myhug.aclient import AsyncClient
+from myhug.acollections import AsyncCollection
 from myhug.adapters import LLM, ClassMap, Detector, Grounding, Segmenter, ZeroShot
 from myhug.adatasets import AsyncDataset, AsyncVersionBuilder
 from myhug.amodels import AsyncModel
@@ -27,6 +28,7 @@ from myhug.aruntime import aserve_model
 from myhug.atasks import AsyncRun, AsyncTask
 from myhug.atrainer import aserve as aserve_trainer
 from myhug.client import Client
+from myhug.collections import Collection
 from myhug.datasets import Dataset, VersionBuilder
 from myhug.hardware import Stopwatch
 from myhug.models import Model
@@ -48,6 +50,7 @@ __all__ = [
     "aserve_trainer",
     "serve_trainer",
     "AsyncClient",
+    "AsyncCollection",
     "AsyncDataset",
     "AsyncModel",
     "AsyncRun",
@@ -55,6 +58,7 @@ __all__ = [
     "AsyncVersionBuilder",
     "Click",
     "Client",
+    "Collection",
     "Column",
     "ClassMap",
     "Dataset",
