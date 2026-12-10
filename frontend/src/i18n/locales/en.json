@@ -419,6 +419,10 @@
         "timeseries_rating": {
           "title": "Series rating",
           "hint": "Give each series a number on a scale: quality, anomaly level, usefulness…"
+        },
+        "text_to_text": {
+          "title": "Text to text",
+          "hint": "Write the text each row should give: a translation, a summary, a rewrite, an answer."
         }
       },
       "labelName": "Label name",
@@ -1018,6 +1022,24 @@
       },
       "rating": {
         "hint": "Choose a number from {{min}} to {{max}}. The agreement between annotators is measured by the distance between their numbers."
+      },
+      "write": {
+        "instruction": "Instruction",
+        "source": "Source",
+        "reference": "Reference",
+        "answer": "Your text",
+        "answerN": "Text {{n}}",
+        "placeholder": "Write the text…",
+        "remove": "Remove text",
+        "copy": "Copy the source",
+        "add": "Add another text",
+        "count": "{{n}} of {{max}}",
+        "hint": "Ctrl + Enter to submit",
+        "referenceColumn": "Column of references (optional)",
+        "noReference": "No reference",
+        "referenceHint": "Shown next to the source, to compare with. It is not an answer.",
+        "instructionPlaceholder": "e.g. Translate into French",
+        "maxAnswers": "Texts per row (1 to 5)"
       }
     },
     "loading": "Loading…",

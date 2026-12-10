@@ -26,7 +26,7 @@ const CLASSIFIABLE = ['text', 'tabular', 'image', 'audio', 'video', 'timeseries'
 const EXPORTS: Partial<Record<ApiTask['type'], string[]>> = {
   image_classification: ['parquet', 'jsonl'], image_caption: ['jsonl'], image_vqa: ['jsonl'],
   image_detection: ['coco', 'yolo', 'voc'], image_segmentation: ['coco', 'masks'], image_polyline: ['geojson'], image_keypoints: ['coco'],
-  image_rating: ['jsonl', 'csv'], audio_rating: ['jsonl', 'csv'], video_rating: ['jsonl', 'csv'], timeseries_rating: ['jsonl', 'csv'],
+  text_to_text: ['jsonl', 'csv'], image_rating: ['jsonl', 'csv'], audio_rating: ['jsonl', 'csv'], video_rating: ['jsonl', 'csv'], timeseries_rating: ['jsonl', 'csv'],
 }
 
 function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; onEdit: () => void }) {
