@@ -5,6 +5,7 @@ import { AnnotationRoute } from '@/features/datasets/annotation/AnnotationRoute'
 import { DatasetDetailPage } from '@/features/datasets/pages/DatasetDetailPage'
 import { DatasetsPage } from '@/features/datasets/pages/DatasetsPage'
 import { CollectionDetailPage } from '@/features/collections/pages/CollectionDetailPage'
+import { AnnotationsPage } from '@/features/annotations/pages/AnnotationsPage'
 import { CollectionsPage } from '@/features/collections/pages/CollectionsPage'
 import { ModelDetailPage } from '@/features/models/pages/ModelDetailPage'
 import { ModelsPage } from '@/features/models/pages/ModelsPage'
@@ -43,6 +44,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'app', element: <AppHomePage /> },
           { path: 'datasets', element: <DatasetsPage /> },
+          { path: 'annotations', element: <AnnotationsPage /> },
           { path: 'models', element: <ModelsPage /> },
           { path: 'collections', element: <CollectionsPage /> },
           { path: 'collections/:owner/:slug', element: <CollectionDetailPage /> },

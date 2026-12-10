@@ -59,6 +59,7 @@
     "toggle": "Toggle the sidebar",
     "adminFeedback": "Manage feedback",
     "datasets": "Datasets",
+    "annotations": "Annotations",
     "models": "Models",
     "collections": "Collections",
     "tokens": "Access tokens"
@@ -1383,6 +1384,29 @@
       "allowExternal": "Let programs run by other people serve this model.",
       "allowExternalHint": "The inputs of the calls go to the person who runs the program, and the platform does not control their code. Off by default; turning it off stops them at once.",
       "externalAllowed": "Programs run by other people may serve this model: the inputs of the calls go to them."
+    }
+  },
+  "annotations": {
+    "title": "Annotations",
+    "subtitle": "Every annotation task of the datasets you can see, and where you stand on each.",
+    "search": "Search tasks…",
+    "type": "Type of task",
+    "anyType": "Every type",
+    "mine": "Made by me",
+    "none": "No task matches.",
+    "progress": "{{done}} / {{total}} rows done",
+    "by_one": "by {{user}}, {{count}} annotator",
+    "by_other": "by {{user}}, {{count}} annotators",
+    "status": {
+      "all": "All",
+      "todo": "To do",
+      "doing": "In progress",
+      "done": "Done",
+      "closed": "Closed"
+    },
+    "sort": {
+      "updated": "Recent",
+      "progress": "Least done"
     }
   },
   "collections": {
