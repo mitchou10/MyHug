@@ -127,6 +127,30 @@ are in the store when the call is made again. `wait=True` (the default) returns 
 `AsyncModel.publish` is the same call for asyncio. It returns a `Published` (the `version`, the `evaluations` registered, and
 `created`: whether the version is new).
 
+## Collections
+
+A collection is a selection of datasets and models, in an order, with a note on why each is there. It holds references
+(`owner/name`), never copies. A private collection is its owner's alone, and only its owner changes a collection.
+
+```python
+for c in client.collections.list(owner="ada", sort="likes"):  # also q=..., holds=("model", "lab/mood")
+    print(c.owner, c.slug, c.title, c.items_count, c.likes)
+
+c = client.collections.create("Sentiment in French", description="Start here.", visibility="private")
+c.add("dataset", "ada/reviews", note="The starting point.")  # one you cannot see is refused (Invalid)
+c.add("model", "lab/mood")
+c.set_note("model", "lab/mood", "The most precise.")
+c.move("model", "lab/mood", 0)  # 0 is the first place
+c.reorder([("dataset", "ada/reviews"), ("model", "lab/mood")])  # the whole order, every item once
+c.remove("model", "lab/mood")
+c.update(visibility="public")  # title, description, visibility: the address never changes
+c.like(), c.unlike()  # give how many people like it
+c = client.collections.get("ada/sentiment-in-french")  # c.items, in order, c.info
+c.delete()
+```
+
+`AsyncClient` has the same calls (`await`, and `async for` on `list`).
+
 ## Evaluations
 
 The platform publishes **no number it did not compute**. You run your model where you like and send its **predictions**;

@@ -62,4 +62,6 @@ supprimé reste dans la liste, et la page le montre comme manquant. Supprimer la
 
 L'écran lit l'API (react-query, clés dans `features/collections/api/keys.ts`); le store en mémoire et ses trois collections d'exemple n'existent plus. Pour « Ajouter à une collection » et « Dans les collections » d'une page de dataset ou de modèle, la liste accepte `holds=dataset:owner/name` (ou `model:`): seulement les collections qui contiennent cet élément, parmi celles que la personne peut voir.
 
-Pas encore: le SDK (#216).
+## Le SDK (issue #216)
+
+`client.collections` (et `AsyncClient`): `list(q, owner, holds, sort)`, `get("owner/slug")`, `create(title, ...)`; sur une collection: `update`, `delete`, `like`, `unlike`, `add(type, ref, note)`, `remove`, `set_note`, `move`, `reorder`. Une collection relue après chaque changement d'élément, `c.items` est donc toujours dans l'ordre du serveur. Un type ou une adresse faux échoue avant l'appel (`ValueError`). Voir le README du SDK.
