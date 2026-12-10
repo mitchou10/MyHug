@@ -51,6 +51,8 @@ class RuntimeView:
     detail: bool
     # The numbers of the versions it serves now (`latest` worked out, a version that is gone left out).
     serves: list[int]
+    # How many calls it has taken.
+    calls: int = 0
 
 
 def is_online(runtime: ModelRuntime, now: datetime | None = None) -> bool:
@@ -81,8 +83,13 @@ class ModelRuntimeService:
 
     async def _view(self, model_id, runtime: ModelRuntime, detail: bool) -> RuntimeView:
         numbers = {v.number for v in await self._versions.history(model_id)}
+        taken = await self._calls.taken_by(model_id) if self._calls is not None and detail else {}
         return RuntimeView(
-            runtime, is_online(runtime), detail, served_numbers(runtime.versions, numbers, max(numbers, default=None))
+            runtime,
+            is_online(runtime),
+            detail,
+            served_numbers(runtime.versions, numbers, max(numbers, default=None)),
+            taken.get(runtime.id, 0),
         )
 
     async def _checked(self, model_id, name: str, data: RuntimeInput) -> dict[str, Any]:

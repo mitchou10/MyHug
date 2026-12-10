@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useRuntimes } from '../api/runtimes'
 import { useDeleteVersion, useVersions } from '../api/versions'
 import { formatBytes } from '../format'
 import type { Model, ModelVersion } from '../types'
@@ -27,6 +28,7 @@ export function VersionsTab({ model }: { model: Model }) {
   const { t, i18n } = useTranslation()
   const versions = useVersions(model.owner, model.name)
   const remove = useDeleteVersion(model.owner, model.name)
+  const runtimes = useRuntimes(model)
   const [confirming, setConfirming] = useState<number | null>(null)
 
   if (versions.isPending) return <p className="text-sm text-muted-foreground">{t('models.loading')}</p>
@@ -45,8 +47,8 @@ export function VersionsTab({ model }: { model: Model }) {
               {v.label && <Badge variant="outline" title={t('models.versions.label')}>{v.label}</Badge>}
               {v.number === model.version && <Badge>{t('models.versions.current')}</Badge>}
               <StatusBadge version={v} />
-              {(v.standsOn === 'endpoint' || v.standsOn === 'served') && <Badge variant="outline" title={t('models.presence.standsOnHint')}>{t(`models.presence.standsOn.${v.standsOn}`)}</Badge>}
-              {model.servedVersions.includes(v.number) && <Badge variant="secondary">{t('models.presence.served')}</Badge>}
+              <Badge variant="outline" data-testid={`stands-on-${v.number}`} title={t(`models.presence.standsOnHint.${v.standsOn}`)}>{t(`models.presence.standsOn.${v.standsOn}`)}</Badge>
+              {model.servedVersions.includes(v.number) && <Badge variant="secondary" data-testid={`served-${v.number}`}>{t('models.presence.servedBy', { names: (runtimes.data ?? []).filter((r) => r.online && r.serves.includes(v.number)).map((r) => r.name).join(', ') || '…' })}</Badge>}
               <span className="flex-1 text-muted-foreground">{v.message}</span>
               <span className="text-xs text-muted-foreground">{v.sizeBytes ? `${formatBytes(v.sizeBytes)} · ` : ''}{new Date(v.createdAt).toLocaleDateString(i18n.language)} · {v.createdByUsername}</span>
               {model.canEdit && (confirming === v.number

@@ -2039,6 +2039,7 @@ class ModelSummaryOut(BaseModel):
     trained_on: Annotated[list[str] | None, Field(title="Trained On")] = None
     online: Annotated[bool | None, Field(title="Online")] = False
     served_versions: Annotated[list[int] | None, Field(title="Served Versions")] = None
+    has_runtimes: Annotated[bool | None, Field(title="Has Runtimes")] = False
     downloads: Annotated[int, Field(title="Downloads")]
     likes: Annotated[int, Field(title="Likes")]
     liked: Annotated[bool | None, Field(title="Liked")] = False
@@ -4238,6 +4239,7 @@ class ModelOut(BaseModel):
     trained_on: Annotated[list[str] | None, Field(title="Trained On")] = None
     online: Annotated[bool | None, Field(title="Online")] = False
     served_versions: Annotated[list[int] | None, Field(title="Served Versions")] = None
+    has_runtimes: Annotated[bool | None, Field(title="Has Runtimes")] = False
     downloads: Annotated[int, Field(title="Downloads")]
     likes: Annotated[int, Field(title="Likes")]
     liked: Annotated[bool | None, Field(title="Liked")] = False
@@ -4554,6 +4556,7 @@ class RuntimeOut(BaseModel):
     max_calls: Annotated[int | None, Field(title="Max Calls")] = None
     max_input_bytes: Annotated[int | None, Field(title="Max Input Bytes")] = None
     code_version: Annotated[str | None, Field(title="Code Version")] = None
+    calls: Annotated[int | None, Field(title="Calls")] = None
 
 
 class TrainingClaimOut(BaseModel):

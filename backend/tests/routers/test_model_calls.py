@@ -261,3 +261,14 @@ async def test_a_model_with_no_runtime_at_all_has_no_endpoint(client, login) -> 
     login("u1", "ada")
     await create(client)
     assert (await client.post(PREDICT, json={"input": "x"})).status_code in (404, 409, 422)
+
+
+async def test_the_runtimes_say_how_many_calls_they_took_and_a_model_says_it_has_some(client, login) -> None:
+    await served(client, login)
+    assert (await client.get(f"{RUNTIMES}/gpu-1")).json()["calls"] == 0
+    for _ in range(2):
+        assert (await client.post(f"{PREDICT}?wait=0", json={"input": "x"})).status_code == 202
+    assert len(await work(client)) == 1 and len(await work(client)) == 1  # it takes one at a time
+    assert (await client.get(f"{RUNTIMES}/gpu-1")).json()["calls"] == 2
+    page = (await client.get("/api/models")).json()["items"][0]
+    assert page["has_runtimes"] is True

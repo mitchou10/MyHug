@@ -51,6 +51,7 @@ export function ModelsPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          <Button size="sm" variant={filters.online ? 'default' : 'outline'} aria-pressed={filters.online} className="mr-2 rounded-full" onClick={() => change({ online: !filters.online })}>{t('models.presence.onlyOnline')}</Button>
           <span className="mr-1 text-sm text-muted-foreground">{t('models.reads')}</span>
           {INPUTS.map((i) => (
             <Button key={i} size="sm" variant={filters.modality === i ? 'default' : 'outline'} aria-pressed={filters.modality === i} className="rounded-full"

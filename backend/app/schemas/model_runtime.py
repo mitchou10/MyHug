@@ -58,6 +58,8 @@ class RuntimeOut(BaseModel):
     max_calls: int | None = None
     max_input_bytes: int | None = None
     code_version: str | None = None
+    # How many calls it has taken: for the people who can edit the model.
+    calls: int | None = None
 
     @classmethod
     def of(cls, view: RuntimeView) -> "RuntimeOut":
@@ -75,4 +77,5 @@ class RuntimeOut(BaseModel):
         if view.detail:
             out.hardware = TrainerHardwareOut(**r.hardware)
             out.max_calls, out.max_input_bytes, out.code_version = r.max_calls, r.max_input_bytes, r.code_version
+            out.calls = view.calls
         return out

@@ -4708,6 +4708,11 @@ export interface components {
             online: boolean;
             /** Served Versions */
             served_versions?: number[];
+            /**
+             * Has Runtimes
+             * @default false
+             */
+            has_runtimes: boolean;
             /** Downloads */
             downloads: number;
             /** Likes */
@@ -4839,6 +4844,11 @@ export interface components {
             online: boolean;
             /** Served Versions */
             served_versions?: number[];
+            /**
+             * Has Runtimes
+             * @default false
+             */
+            has_runtimes: boolean;
             /** Downloads */
             downloads: number;
             /** Likes */
@@ -5832,6 +5842,8 @@ export interface components {
             max_input_bytes?: number | null;
             /** Code Version */
             code_version?: string | null;
+            /** Calls */
+            calls?: number | null;
         };
         /**
          * ScaleIn

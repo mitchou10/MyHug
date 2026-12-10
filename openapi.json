@@ -15849,6 +15849,11 @@
             "type": "array",
             "title": "Served Versions"
           },
+          "has_runtimes": {
+            "type": "boolean",
+            "title": "Has Runtimes",
+            "default": false
+          },
           "downloads": {
             "type": "integer",
             "title": "Downloads"
@@ -16137,6 +16142,11 @@
             },
             "type": "array",
             "title": "Served Versions"
+          },
+          "has_runtimes": {
+            "type": "boolean",
+            "title": "Has Runtimes",
+            "default": false
           },
           "downloads": {
             "type": "integer",
@@ -18786,6 +18796,17 @@
               }
             ],
             "title": "Code Version"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls"
           }
         },
         "type": "object",

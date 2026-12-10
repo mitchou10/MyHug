@@ -106,6 +106,15 @@ class ModelCallRepository(Repository):
             call.lease_expires_at = now + _seconds(lease_seconds)
         return found
 
+    async def taken_by(self, model_id: uuid.UUID) -> dict[uuid.UUID, int]:
+        """How many calls each runtime of the model has taken (one taken back after its lease is not counted for it)."""
+        rows = await self._db.execute(
+            select(ModelCall.runtime_id, func.count())
+            .where(ModelCall.model_id == model_id, ModelCall.runtime_id.is_not(None))
+            .group_by(ModelCall.runtime_id)
+        )
+        return {runtime_id: count for runtime_id, count in rows.all() if runtime_id is not None}
+
     async def renew(self, runtime_id: uuid.UUID, lease_seconds: int) -> None:
         """The runtime is there: the calls it holds keep their lease."""
         await self._db.execute(

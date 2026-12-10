@@ -40,6 +40,8 @@ async def test_a_runtime_registers_says_which_versions_it_serves_and_is_there(cl
     assert made["online"] is True and made["left"] is False and made["owner"] == "ada"
     assert made["serves"] == [1, 2] and made["versions"] == [1, "latest"]
     assert made["max_calls"] == 4 and made["hardware"]["gpus"] == 1 and made["code_version"] == "0.3.1"
+    assert made["calls"] == 0
+    assert (await client.get(ADDRESS)).json()["has_runtimes"] is True
     model = (await client.get(ADDRESS)).json()
     assert model["online"] is True and model["served_versions"] == [1, 2]
     assert (await client.get(f"{RUNTIMES}/gpu-1")).json()["name"] == "gpu-1"

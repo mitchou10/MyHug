@@ -10,6 +10,7 @@ export const PAGE_SIZE = 12
 function address(filters: ModelFilters, offset: number) {
   const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset), sort: filters.sort })
   if (filters.q.trim()) params.set('q', filters.q.trim())
+  if (filters.online) params.set('online', 'true')
   if (filters.modality) params.set('modality', filters.modality)
   if (filters.task) params.set('task', filters.task)
   return `/api/models?${params}`

@@ -1090,6 +1090,25 @@
         "slow": "The model took too long to answer.",
         "failed": "Something went wrong. Try again.",
         "network": "The server cannot be reached. Try again."
+      },
+      "hintContract": "Fill in what this version takes and see its answer.",
+      "version": "Version",
+      "params": "Settings",
+      "default": "default: {{value}}",
+      "notValid": "“{{field}}” is not valid.",
+      "queued": "Waiting for a program to take it…",
+      "running": "A program is answering…",
+      "callFailed": "The call failed: {{reason}}",
+      "from": "By v{{n}}.",
+      "offline": "No program that serves this model is there right now: nothing is called until one comes back.",
+      "kinds": {
+        "text": "text",
+        "number": "number",
+        "image": "image (address)",
+        "audio": "sound (address)",
+        "video": "video (address)",
+        "series": "series (JSON)",
+        "table": "rows (JSON)"
       }
     },
     "eval": {
@@ -1337,10 +1356,33 @@
       "servesHint": "A program serves {{versions}}",
       "served": "served now",
       "standsOn": {
+        "weights": "files",
+        "code": "repository",
         "endpoint": "endpoint only",
         "served": "served only"
       },
-      "standsOnHint": "No file: it is only called, it cannot be downloaded"
+      "standsOnHint": {
+        "weights": "Files in the store: they can be downloaded",
+        "code": "A repository, pinned to a commit once the platform has read it",
+        "endpoint": "No file: the platform calls its endpoint, it cannot be downloaded",
+        "served": "No file: only a program that serves it answers, it cannot be downloaded"
+      },
+      "onlyOnline": "Online now",
+      "servedBy": "served by {{names}}"
+    },
+    "runtimes": {
+      "title": "Programs that serve it",
+      "serves": "serves {{versions}}",
+      "left": "Left",
+      "since": "there since {{date}}",
+      "lastSeen": "last seen {{date}}",
+      "code": "code {{version}}",
+      "calls_one": "{{count}} call taken",
+      "calls_other": "{{count}} calls taken",
+      "declared": "What a program says of itself (versions, hardware, code) is what it declared: the platform checks none of it.",
+      "allowExternal": "Let programs run by other people serve this model.",
+      "allowExternalHint": "The inputs of the calls go to the person who runs the program, and the platform does not control their code. Off by default; turning it off stops them at once.",
+      "externalAllowed": "Programs run by other people may serve this model: the inputs of the calls go to them."
     }
   },
   "collections": {
