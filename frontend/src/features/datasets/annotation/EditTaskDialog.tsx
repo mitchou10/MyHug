@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useProgress, useSaveTask } from './api/tasks'
-import type { ApiTask } from './api/types'
+import { isRating, type ApiTask } from './api/types'
 import { LabelsEditor, labelsValid } from './LabelsEditor'
 import { ScaleForm, scaleValid, toDraft, toScale } from './ScaleForm'
 import type { LabelDef } from './store'
@@ -25,7 +25,7 @@ export function EditTaskDialog({ task, open, onOpenChange }: { task: ApiTask; op
   const usage = Object.fromEntries((progress.data?.byLabel ?? []).map((b) => [b.labelId, b.answers]))
   const ner = task.type === 'ner'
   const minLabels = ['ner', 'cell_review', 'column_schema'].includes(task.type) ? 1 : 2
-  const noLabels = task.type === 'qa' || task.type === 'regression'
+  const noLabels = task.type === 'qa' || task.type === 'regression' || isRating(task.type)
   const valid = !!name.trim() && (noLabels || labelsValid(labels, minLabels)) && (!scale || scaleValid(toScale(scale)))
 
   return (

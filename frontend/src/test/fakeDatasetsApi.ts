@@ -16,9 +16,10 @@ const TEXTUAL = ['classification', 'ner', 'qa']
 const TABULAR = ['row_label', 'regression', 'cell_review']
 const COLUMNAR = ['column_schema']
 const GEOMETRIC = ['image_detection', 'image_segmentation', 'image_polyline']
-const PICTURES = ['image_classification', 'image_caption', 'image_vqa', ...GEOMETRIC, 'image_keypoints']
+const RATING = ['image_rating', 'audio_rating', 'video_rating', 'timeseries_rating']
+const PICTURES = ['image_classification', 'image_caption', 'image_vqa', ...GEOMETRIC, 'image_keypoints', 'image_rating']
 const REGIONAL = ['audio_segments', 'audio_transcription', 'video_segments', 'timeseries_segments']
-const TIMED = ['audio_classification', 'audio_caption', 'video_classification', 'video_caption', 'timeseries_classification', 'timeseries_caption', ...REGIONAL, 'video_tracking']
+const TIMED = ['audio_classification', 'audio_caption', 'video_classification', 'video_caption', 'timeseries_classification', 'timeseries_caption', ...REGIONAL, 'video_tracking', 'audio_rating', 'video_rating', 'timeseries_rating']
 const CHOOSING = ['image_classification', 'audio_classification', 'video_classification', 'timeseries_classification']
 const CAPTIONING = ['image_caption', 'audio_caption', 'video_caption', 'timeseries_caption']
 /** The tasks whose rows are not rows of a table: images, sounds, videos, series. */
@@ -26,7 +27,7 @@ const IMAGES = [...PICTURES, ...TIMED]
 
 /** What a task keeps besides its labels: the column of its text, or the scale of a regression. */
 const configOf = (task: SeedTask): Record<string, unknown> =>
-  task.type === 'regression' ? { step: 1, unit: null, min_label: null, max_label: null, ...task.scale }
+  task.type === 'regression' || RATING.includes(task.type ?? '') ? { step: 1, unit: null, min_label: null, max_label: null, ...task.scale }
     : CHOOSING.includes(task.type ?? '') ? { multiple: task.multiple ?? false }
       : REGIONAL.includes(task.type ?? '') ? { tracks: task.tracks ?? ['Track 1'] }
       : GEOMETRIC.includes(task.type ?? '') ? { max_points: task.maxPoints ?? 500 }
@@ -84,13 +85,13 @@ export interface SeedDataset {
 export interface SeedTask {
   dataset: string
   name: string
-  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints' | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'video_tracking' | 'timeseries_segments'
+  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints' | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating' | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'video_tracking' | 'timeseries_segments'
   /** A classification of images: an image may have several labels. */
   multiple?: boolean
   maxPoints?: number
   tracks?: string[]
   /** A regression: the numbers that may be given. */
-  scale?: { min: number; max: number; step?: number; unit?: string }
+  scale?: { min: number; max: number; step?: number; unit?: string; min_label?: string; max_label?: string }
   labels?: string[]
   textColumn?: string
   status?: 'open' | 'closed'
@@ -393,12 +394,12 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         if (!IMAGES.includes(data.type) && ['image', 'audio', 'video', 'timeseries'].includes(s.wire.modality as string)) return fail(422, 'A dataset of media is annotated with tasks on media')
         if (TEXTUAL.includes(data.type) && !s.wire.columns!.some((c) => c.name === data.text_column)) return fail(422, `The dataset has no column '${data.text_column}'`)
         if (![...TEXTUAL, ...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type)) return fail(422, 'Unknown kind of task')
-        if (['qa', 'regression', 'image_vqa', ...CAPTIONING].includes(data.type) && data.labels?.length) return fail(422, 'A task of this kind has no labels')
+        if (['qa', 'regression', 'image_vqa', ...CAPTIONING, ...RATING].includes(data.type) && data.labels?.length) return fail(422, 'A task of this kind has no labels')
         if (['row_label', 'cell_review', 'column_schema', ...CHOOSING, ...GEOMETRIC, 'image_keypoints', 'audio_segments', 'video_segments', 'video_tracking', 'timeseries_segments'].includes(data.type) && !data.labels?.length) return fail(422, 'A task of this kind needs labels')
         if (data.max_points !== undefined && (!GEOMETRIC.includes(data.type) || data.max_points < 3 || data.max_points > 5000)) return fail(422, 'A shape has between 3 and 5000 points at most')
         if (data.multiple && !CHOOSING.includes(data.type)) return fail(422, 'Only a classification of images can allow several labels')
         if ([...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type) && data.text_column) return fail(422, 'A task on a table has no text column')
-        if (data.type === 'regression' && scaleError(data.scale)) return fail(422, 'The scale is not valid')
+        if ((data.type === 'regression' || RATING.includes(data.type)) && scaleError(data.scale)) return fail(422, 'The scale is not valid')
         const wire = api.addTask({ dataset: `${s.wire.owner}/${s.wire.name}`, name: data.name, type: data.type, textColumn: data.text_column, multiple: data.multiple, maxPoints: data.max_points, tracks: data.tracks, scale: data.scale && { ...data.scale, min_label: data.scale.min_label ?? null, max_label: data.scale.max_label ?? null }, labels: [], createdBy: user.username })
         const task = stored.find((t) => t.wire.id === wire.id)!
         task.wire.labels = (data.labels as (Partial<WireLabel> & { name: string })[]).map((l, position) => labelOf(uuid(), position, l))
@@ -520,7 +521,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       if (data.name) task.wire.name = data.name
       if (data.status) task.wire.status = data.status
       if (data.scale) {
-        if (task.wire.type !== 'regression' || scaleError(data.scale)) return fail(422, 'The scale is not valid')
+        if (!(task.wire.type === 'regression' || RATING.includes(task.wire.type)) || scaleError(data.scale)) return fail(422, 'The scale is not valid')
         task.wire.config = { step: 1, unit: null, min_label: null, max_label: null, ...data.scale }
       }
       return new Reply(200, taskView(task))
@@ -672,8 +673,8 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       const type = task.wire.type
       if (data.label_id && !task.wire.labels.some((l) => l.id === data.label_id)) return fail(422, 'This label does not exist')
       if (!['classification', 'row_label', ...CHOOSING].includes(type) && data.label_id) return fail(422, 'This task has no single label')
-      if (type !== 'regression' && data.value !== undefined && data.value !== null) return fail(422, 'Only a regression is answered with a number')
-      if (type === 'regression') {
+      if (type !== 'regression' && !RATING.includes(type) && data.value !== undefined && data.value !== null) return fail(422, 'Only a regression or a rating is answered with a number')
+      if (type === 'regression' || RATING.includes(type)) {
         const { min, max } = task.wire.config as { min: number; max: number }
         if (data.value === undefined || data.value === null) { if ((data.status ?? 'submitted') === 'submitted') return fail(422, 'A submitted answer needs a number') }
         else if (data.value < min || data.value > max) return fail(422, `The number lies within the scale: ${min} to ${max}`)

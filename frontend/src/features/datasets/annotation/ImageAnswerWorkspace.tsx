@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { isCaptioning, isRegional, isShapes, isTracking, type ApiTask } from './api/types'
+import { isCaptioning, isRating, isRegional, isShapes, isTracking, type ApiTask } from './api/types'
 import { Footer, Picture, useAnswer, useKeys } from './imageParts'
 import { KeypointsForm, ShapesForm } from './ImageShapesForms'
+import { ScaleInput } from './ScaleInput'
 import { RegionsForm } from './RegionsForm'
 import { TracksForm } from './TracksForm'
 import { TaskShell, type RowFormProps } from './TaskShell'
@@ -120,6 +121,39 @@ function QuestionForm(props: RowFormProps) {
   )
 }
 
+// ---- ratings: a number on the scale of the task
+
+function RatingForm(props: RowFormProps) {
+  const { t } = useTranslation()
+  const { task, row } = props
+  const scale = task.scale
+  const start = row.mine ?? row.proposal?.answer
+  const [value, setValue] = useState<number | undefined>(start?.value ?? undefined)
+  const [reason, setReason] = useState(start?.reason ?? '')
+  const answer = useAnswer(props, value !== undefined, () => ({ value: value ?? null, reason: reason.trim() || null }))
+  // The keys 1 to 9 give the number, when the scale is made of whole numbers from 1 up.
+  useKeys((key) => {
+    const n = Number(key)
+    if (answer.open && scale && n >= 1 && n <= 9 && Number.isInteger(scale.step) && n >= scale.min && n <= scale.max) setValue(n)
+    else if (key === 'Enter') answer.submit()
+  })
+  if (!scale) return null
+  return (
+    <>
+      <Picture row={row} />
+      <div className="mt-4 space-y-3">
+        <p className="text-xs text-muted-foreground">{t('datasets.annotation.rating.hint', { min: scale.min, max: scale.max })}</p>
+        <ScaleInput scale={scale} value={value} onChange={setValue} />
+        <div className="space-y-1.5 pt-2">
+          <label htmlFor="reason" className="text-sm font-medium">{t('datasets.annotation.reason')} <span className="font-normal text-muted-foreground">({t('datasets.annotation.optional')})</span></label>
+          <Textarea id="reason" rows={2} disabled={!answer.open} placeholder={t('datasets.annotation.reasonPlaceholder')} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </div>
+      </div>
+      <Footer props={props} answer={answer} ready={value !== undefined} onTakeBack={() => { setValue(undefined); setReason('') }} />
+    </>
+  )
+}
+
 /** Where one answers about the images, sounds, videos or series of a dataset of the API: a label (or several), descriptions, questions, shapes or points. */
 export function ImageAnswerWorkspace({ owner, name, task }: { owner: string; name: string; task: ApiTask }) {
   const form = (props: RowFormProps) => {
@@ -127,6 +161,7 @@ export function ImageAnswerWorkspace({ owner, name, task }: { owner: string; nam
     if (isTracking(task.type)) return <TracksForm {...props} />
     if (isShapes(task.type)) return <ShapesForm {...props} />
     if (task.type === 'image_keypoints') return <KeypointsForm {...props} />
+    if (isRating(task.type)) return <RatingForm {...props} />
     return isCaptioning(task.type) ? <CaptionForm {...props} /> : task.type === 'image_vqa' ? <QuestionForm {...props} /> : <ClassifyForm {...props} />
   }
   return <TaskShell owner={owner} name={name} task={task} form={form} />
