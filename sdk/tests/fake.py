@@ -13,6 +13,7 @@ import httpx2
 
 from tests.annotation_fake import FakeAnnotation
 from tests.catalog import Catalog
+from tests.runtime_fake import FakeRuntimes
 from tests.training_fake import FakeTraining
 
 API = "https://api.test"
@@ -63,6 +64,7 @@ class FakePlatform:
         self.catalog = Catalog(self)
         self.annotation = FakeAnnotation()
         self.training = FakeTraining(self)
+        self.runtimes = FakeRuntimes()
         self.upload_entity: dict[
             str, tuple[Any, dict]
         ] = {}  # upload id -> the dataset or model it is for, its announcement
@@ -121,6 +123,7 @@ class FakePlatform:
         answer = (
             self.annotation.handle(request, body)
             or self.training.handle(request, body)
+            or self.runtimes.handle(request, body)
             or self.catalog.handle(request, body)
         )
         if answer is not None:

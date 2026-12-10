@@ -23,6 +23,7 @@ from myhug.adapters import LLM, ClassMap, Detector, Grounding, Segmenter, ZeroSh
 from myhug.adatasets import AsyncDataset, AsyncVersionBuilder
 from myhug.amodels import AsyncModel
 from myhug.apreannotator import aserve
+from myhug.aruntime import aserve_model
 from myhug.atasks import AsyncRun, AsyncTask
 from myhug.atrainer import aserve as aserve_trainer
 from myhug.client import Client
@@ -30,6 +31,7 @@ from myhug.datasets import Dataset, VersionBuilder
 from myhug.hardware import Stopwatch
 from myhug.models import Model
 from myhug.preannotator import Preannotator, serve
+from myhug.runtime import InvalidAnswer, ModelRuntime, serve_model
 from myhug.tasks import Run, Task
 from myhug.trainer import Trainer
 from myhug.trainer import serve as serve_trainer
@@ -66,6 +68,10 @@ __all__ = [
     "Media",
     "LLM",
     "Model",
+    "ModelRuntime",
+    "InvalidAnswer",
+    "aserve_model",
+    "serve_model",
     "Param",
     "PredictTask",
     "Preview",
