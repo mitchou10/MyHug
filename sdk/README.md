@@ -430,7 +430,8 @@ serve_model(Mood())  # `await aserve_model(Mood())` with asyncio
 - `Mood().dry_run(1, "a great film", contract=model.version(1).contract)` calls `predict` once with no server (on an
   example of the input when none is given) and checks the answer as the platform will; it raises `InvalidAnswer` telling
   every problem.
-- Not here yet: a trainer that serves what it made (#162) still registers as a preannotator, not as a runtime.
+- A trainer does not serve its model: training and serving are two programs, each with its own resources. A model a
+  trainer made is served by a `ModelRuntime` like any other (the trainer's `load` only feeds its companion preannotator).
 
 `examples/serve_model.py` runs with nothing to install.
 
