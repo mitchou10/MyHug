@@ -86,7 +86,7 @@ let counter = 0
 
 const build = (seed: SeedModel): WireModel => ({
   id: `model-${++counter}`, description: '', tasks: ['classification'], inputs: ['text'], library: '', languages: [], license: 'mit',
-  tags: [], visibility: 'public', code_url: null, parameters: null, trained_on: [], online: false, served_versions: [], downloads: 0, likes: 0, liked: false, version: 0,
+  tags: [], visibility: 'public', allow_external_runtimes: false, code_url: null, parameters: null, trained_on: [], online: false, served_versions: [], downloads: 0, likes: 0, liked: false, version: 0,
   size_bytes: 0, created_by: 'u-0', created_by_username: seed.owner, created_at: T, updated_at: T, card: '', can_edit: false, serving: null,
   ...seed,
 })
