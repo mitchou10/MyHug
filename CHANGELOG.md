@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.71.0](https://github.com/mitchou10/MyHug/compare/v0.70.1...v0.71.0) (2026-12-10)
+
+
+### Features
+
+* **annotation:** text to text, write or correct the text a row should give, on the backend ([1b1a04a](https://github.com/mitchou10/MyHug/commit/1b1a04ae2ec0e762aaeb0a0e8fb74aeaa5d18f72))
+* **annotation:** text to text, write or correct the text a row should give, on the screen ([bf3f98b](https://github.com/mitchou10/MyHug/commit/bf3f98bb0ccb85fdaf8554f14034dfe7e72e473d))
+* **home:** a word of welcome and a card for each page, with what it is for ([e883457](https://github.com/mitchou10/MyHug/commit/e88345734a373f9406d77292a54406a0494442c1))
+
 ## [0.70.1](https://github.com/mitchou10/MyHug/compare/v0.70.0...v0.70.1) (2026-12-10)
 
 

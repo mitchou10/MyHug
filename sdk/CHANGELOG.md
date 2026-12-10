@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.40.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.39.0...sdk-v0.40.0) (2026-12-10)
+
+
+### Features
+
+* **annotation:** text to text, write or correct the text a row should give, on the backend ([1b1a04a](https://github.com/mitchou10/MyHug/commit/1b1a04ae2ec0e762aaeb0a0e8fb74aeaa5d18f72))
+
 ## [0.39.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.38.0...sdk-v0.39.0) (2026-12-10)
 
 
