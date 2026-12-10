@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.70.1](https://github.com/mitchou10/MyHug/compare/v0.70.0...v0.70.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **datasets:** the heart of a dataset likes and unlikes it ([553acd7](https://github.com/mitchou10/MyHug/commit/553acd7e18d4c29532f582ab5ecce5b297be99f2))
+
 ## [0.70.0](https://github.com/mitchou10/MyHug/compare/v0.69.0...v0.70.0) (2026-12-10)
 
 
