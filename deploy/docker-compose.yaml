@@ -25,6 +25,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./maintenance.html:/srv/maintenance.html:ro # shown while the app does not answer
       - caddy-data:/data # the certificates: keep them, Let's Encrypt limits how many are issued
       - caddy-config:/config
     depends_on: [backend, frontend]

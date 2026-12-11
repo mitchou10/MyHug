@@ -8,7 +8,28 @@
 	}
 }
 
+# While the app does not answer (a deployment, a restart), a page that says so replaces the bare error. It answers 503, which
+# Cloudflare lets through, and `/api` keeps its plain errors: the app reads those.
+(maintenance) {
+	handle_errors {
+		@down {
+			expression {err.status_code} in [502, 503, 504]
+			not path /api/*
+		}
+		handle @down {
+			header Cache-Control "no-store"
+			header Retry-After "30"
+			rewrite * /maintenance.html
+			file_server {
+				root /srv
+				status 503
+			}
+		}
+	}
+}
+
 http://{$APP_DOMAIN} {
+	import maintenance
 	encode zstd gzip
 	handle /api/* {
 		reverse_proxy backend:8000 {
@@ -21,6 +42,7 @@ http://{$APP_DOMAIN} {
 }
 
 http://{$AUTH_DOMAIN} {
+	import maintenance
 	reverse_proxy keycloak:8080
 }
 
