@@ -240,3 +240,18 @@ def test_the_pairs() -> None:
     rows = [{"short": "a", "long": "a much longer answer"}, {"short": "same", "long": "same"}]
     got = judge.dry_run(task, rows)
     assert [r.payload["label_id"] for r in got] == ["label:B", "label:tie"]
+
+
+def test_the_rewriter() -> None:
+    import pytest
+
+    from myhug import InvalidResult
+
+    shout = load("rewrite_text").Shout()
+    task = shout.task("text_to_text")
+    task.config = {"max_answers": 1}
+    got = shout.dry_run(task, ["hello", " "])
+    assert got[0].payload == {"captions": ["HELLO"]} and got[1].error == "The text is empty"
+    shout.predict = lambda task, items: [task.write(["a", "b"]) for _ in items]  # type: ignore[method-assign]
+    with pytest.raises(InvalidResult, match="1 to 1 texts"):
+        shout.dry_run(task, ["hello"])

@@ -97,3 +97,37 @@ it('answers a tie with the key 3', async () => {
   const tie = b.task('Judge').wire.labels.find((l) => l.name === 'tie')!.id
   expect([...b.task('Judge').answers.values()][0].label_id).toBe(tie)
 })
+
+// ---- a model that judges the pairs
+
+it('offers the preannotators that answer a preference, and no other', async () => {
+  const user = userEvent.setup()
+  const b = await open('/datasets/bob/duels')
+  b.datasets.addPreannotator({ owner: 'bob', name: 'judge', taskTypes: ['preference'], description: 'Prefers the longer answer' })
+  b.datasets.addPreannotator({ owner: 'bob', name: 'mood', taskTypes: ['classification'] })
+  await user.click(await screen.findByRole('tab', { name: 'Annotation' }))
+  const card = (await screen.findByText('Judge')).closest('[data-slot="card"]') as HTMLElement
+  await user.click(within(card).getByRole('button', { name: 'Pre-annotation' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(await within(dialog).findByText('bob/judge')).toBeInTheDocument()
+  expect(within(dialog).queryByText('bob/mood')).not.toBeInTheDocument()
+})
+
+it('starts the form from the choice of a model, in the order of the row, and keeps it when I validate it', async () => {
+  const user = userEvent.setup()
+  const b = await open('/datasets/bob/duels')
+  const task = b.task('Judge')
+  const run = b.datasets.addRun(task.wire.id, { model: 'bob/judge', version: '1.0' })
+  const labelB = task.wire.labels.find((l) => l.name === 'B')!.id
+  b.datasets.addProposal(run.id, 'train', 0, { label_id: labelB }, 0.8)
+  b.go('Judge')
+  expect(await screen.findByText('Proposal from bob/judge 1.0')).toBeInTheDocument()
+  // B is `tuned`, shown on the right of the first row: that is what the model chose.
+  const [left, right] = screen.getAllByRole('button', { name: /Output [12]/ })
+  expect(left).toHaveAttribute('aria-pressed', 'false')
+  expect(right).toHaveAttribute('aria-pressed', 'true')
+  expect(task.answers.size).toBe(0) // a proposal is not an answer
+  await user.click(screen.getByRole('button', { name: 'Validate as it is' }))
+  await waitFor(() => expect(task.answers.size).toBe(1))
+  expect([...task.answers.values()][0]).toMatchObject({ origin: 'model_accepted', label_id: labelB })
+})
