@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.75.0](https://github.com/mitchou10/MyHug/compare/v0.74.1...v0.75.0) (2026-12-11)
+
+
+### Features
+
+* **annotations:** a new annotation step by step, the dataset, then the task, then its settings ([2fde9be](https://github.com/mitchou10/MyHug/commit/2fde9be0ef9ed6628fd8c25af8f28cb8b31c7808))
+* **frontend:** the new model and dataset buttons explain how to make one, with curl or the SDK ([b664180](https://github.com/mitchou10/MyHug/commit/b6641803a4c6dc090870e2637335c5f698704002))
+
 ## [0.74.1](https://github.com/mitchou10/MyHug/compare/v0.74.0...v0.74.1) (2026-12-11)
 
 
