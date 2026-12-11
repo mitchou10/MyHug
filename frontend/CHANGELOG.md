@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.1](https://github.com/mitchou10/MyHug/compare/frontend-v0.52.0...frontend-v0.52.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **ui:** show MyHug as the brand name instead of App ([92cc20d](https://github.com/mitchou10/MyHug/commit/92cc20d97b97e0cbf3491d9c8af9115275b18a00))
+
 ## [0.52.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.51.1...frontend-v0.52.0) (2026-12-10)
 
 
