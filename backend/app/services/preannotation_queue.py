@@ -335,7 +335,7 @@ class PreannotationQueue:
                     continue
                 for item, row in zip(group, rows, strict=False):
                     if task.type in (*TABULAR, "preference"):
-                        # A preference is given as the whole row: the task says which columns are the prompt and the outputs.
+                        # A preference is given as the whole row: the task says which columns are which.
                         out.append(ClaimedItem(split, item.row_index, columns=names, values=list(row)))
                     else:
                         assert column is not None

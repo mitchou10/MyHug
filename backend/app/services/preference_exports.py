@@ -1,4 +1,4 @@
-"""The answers to a preference (which of two outputs is better) as a file: the shape preference models are trained on."""
+"""The answers to a preference (which of two outputs is better) as a file, the shape reward models train on."""
 
 import csv
 import io

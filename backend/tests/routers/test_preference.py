@@ -64,7 +64,12 @@ async def test_the_task_has_three_choices_and_says_which_columns_it_reads(client
         "instruction": "Pick the better answer",
     }
     bare = await make(client, name="bare", prompt_column=None, criteria=None, instruction=None)
-    assert bare["config"] == {"prompt_column": None, "output_columns": ["model_a", "model_b"], "criteria": [], "instruction": ""}
+    assert bare["config"] == {
+        "prompt_column": None,
+        "output_columns": ["model_a", "model_b"],
+        "criteria": [],
+        "instruction": "",
+    }
     for changes, why in (
         ({"output_columns": ["model_a"]}, "two outputs"),
         ({"output_columns": ["model_a", "model_a"]}, "two different outputs"),
@@ -82,7 +87,13 @@ async def test_the_task_has_three_choices_and_says_which_columns_it_reads(client
         assert refused.status_code == 422, why
     other = await client.post(
         TASKS,
-        json={"name": "k", "type": "classification", "text_column": "prompt", "labels": [{"name": "a"}], "criteria": ["x"]},
+        json={
+            "name": "k",
+            "type": "classification",
+            "text_column": "prompt",
+            "labels": [{"name": "a"}],
+            "criteria": ["x"],
+        },
     )
     assert other.status_code == 422  # only a preference has criteria
 
@@ -110,9 +121,17 @@ async def test_an_answer_says_which_is_better_with_criteria_and_keeps_the_order_
     done = await judge(client, task, "B", criteria=["tone"], reason="friendlier")
     assert done.status_code == 200, done.text
     got = done.json()
-    assert (got["label_id"], got["criteria"], got["reason"], got["shown_first"]) == (label(task, "B"), ["tone"], "friendlier", shown)
+    assert (got["label_id"], got["criteria"], got["reason"], got["shown_first"]) == (
+        label(task, "B"),
+        ["tone"],
+        "friendlier",
+        shown,
+    )
     assert (await judge(client, task, "tie", criteria=["accuracy", "tone"])).json()["criteria"] == ["accuracy", "tone"]
-    assert (await judge(client, task, "A", criteria=["tone", "accuracy"])).json()["criteria"] == ["accuracy", "tone"]  # task order
+    assert (await judge(client, task, "A", criteria=["tone", "accuracy"])).json()["criteria"] == [
+        "accuracy",
+        "tone",
+    ]  # task order
     assert (await judge(client, task, "A", criteria=["wit"])).status_code == 422  # not a criterion of the task
     assert (await judge(client, task, "A", criteria=["tone", "tone"])).status_code == 422
     assert (await client.put(answer_url(task), json={"status": "submitted"})).status_code == 422  # says nothing
@@ -184,7 +203,10 @@ async def test_the_answers_are_exported_as_chosen_and_rejected(client, ready, lo
         "annotator": "ada",
         "reason": "polite",
     }
-    assert [(x["chosen"], x["rejected"]) for x in lines] == [("hello", "yo"), ("see ya", "goodbye")]  # a tie teaches nothing
+    assert [(x["chosen"], x["rejected"]) for x in lines] == [
+        ("hello", "yo"),
+        ("see ya", "goodbye"),
+    ]  # a tie teaches nothing
     table = list(csv.reader(io.StringIO((await client.get(f"/api/tasks/{task['id']}/export?format=csv")).text)))
     assert table[0][:6] == ["split", "row_index", "prompt", "output_a", "output_b", "better"]
     assert [row[5] for row in table[1:]] == ["A", "B", "tie"]  # every answer, ties too

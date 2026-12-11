@@ -154,7 +154,9 @@ class PreferenceStatsOut(BaseModel):
                     wins=x.wins,
                     ties=x.ties,
                     losses=x.losses,
-                    win_rate=(x.wins + x.ties / 2) / (x.wins + x.ties + x.losses) if x.wins + x.ties + x.losses else None,
+                    win_rate=(x.wins + x.ties / 2) / (x.wins + x.ties + x.losses)
+                    if x.wins + x.ties + x.losses
+                    else None,
                 )
                 for x in stats.sources
             ],
