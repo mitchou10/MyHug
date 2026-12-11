@@ -1094,7 +1094,8 @@
         "question": "Laquelle est la meilleure ?",
         "why": "Ce qui a fait le choix",
         "outputLabel": "Réponse {{n}}",
-        "hint": "1 gauche · 2 droite · 3 égalité · Entrée pour valider"
+        "hint": "1 gauche · 2 droite · 3 égalité · Entrée pour valider",
+        "noLabels": "Une préférence a trois choix fixes : la première réponse, la seconde, ou égalité."
       }
     },
     "loading": "Chargement…",

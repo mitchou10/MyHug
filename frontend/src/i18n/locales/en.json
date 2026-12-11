@@ -1094,7 +1094,8 @@
         "question": "Which one is better?",
         "why": "What made the choice",
         "outputLabel": "Output {{n}}",
-        "hint": "1 left · 2 right · 3 tie · Enter to submit"
+        "hint": "1 left · 2 right · 3 tie · Enter to submit",
+        "noLabels": "A preference has three fixed choices: the first output, the second, or a tie."
       }
     },
     "loading": "Loading…",

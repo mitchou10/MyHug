@@ -50,8 +50,9 @@ export function useTaskDraft({ columns, tabular = false, media }: { columns: str
   const shapes = isShapes(type)
   const limit = Number(maxPoints)
   const limitValid = !shapes || !maxPoints.trim() || (Number.isInteger(limit) && limit >= 3 && limit <= 5000)
-  const firstOutput = outputA || columns[0] || ''
-  const secondOutput = outputB || columns.find((c) => c !== firstOutput) || ''
+  // The outputs are most often the last columns, after the prompt.
+  const firstOutput = outputA || columns[Math.max(0, columns.length - 2)] || ''
+  const secondOutput = outputB || columns.find((c, i) => i === columns.length - 1 && c !== firstOutput) || columns.find((c) => c !== firstOutput) || ''
   const criteriaList = criteria.split(',').map((x) => x.trim()).filter(Boolean)
   const outputsValid = !isPreference(type) || (!!firstOutput && !!secondOutput && firstOutput !== secondOutput && criteriaList.length <= 12 && prompt !== firstOutput && prompt !== secondOutput)
   const valid = outputsValid && limitValid && !!name.trim() && (hasNoText(type) || !!textColumn) && (!needsLabels || labelsValid(labels, minLabels)) && (!scaled || scaleValid(toScale(scale))) && (!isWriting(type) || (Number.isInteger(Number(maxAnswers)) && Number(maxAnswers) >= 1 && Number(maxAnswers) <= 5))
@@ -160,7 +161,7 @@ export function TaskParameters({ draft, columns }: { draft: TaskDraft; columns: 
       {shapes && <div className="space-y-1.5"><Label htmlFor="nt-max">{t('datasets.annotation.image.maxPoints')}</Label><Input id="nt-max" inputMode="numeric" placeholder="500" value={draft.maxPoints} aria-invalid={!draft.limitValid} onChange={(e) => draft.setMaxPoints(e.target.value)} /></div>}
       {isRegional(type) && <div className="space-y-1.5"><Label htmlFor="nt-tracks">{t('datasets.annotation.regions.tracks')}</Label><Input id="nt-tracks" placeholder={t('datasets.annotation.regions.tracksPlaceholder')} value={draft.tracks} onChange={(e) => draft.setTracks(e.target.value)} /></div>}
       {type === 'image_keypoints' && <p className="text-xs text-muted-foreground">{t('datasets.annotation.image.keypointsHint')}</p>}
-      {type === 'image_vqa' || isCaptioning(type) || isWriting(type) || isPreference(type) ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : scaled ? <ScaleForm value={draft.scale} onChange={draft.setScale} /> : type === 'qa' ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : <LabelsEditor key={type} labels={draft.labels} onChange={draft.setLabels} showKind={type === 'ner'} min={draft.minLabels} />}
+      {isPreference(type) ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.preference.noLabels')}</p> : type === 'image_vqa' || isCaptioning(type) || isWriting(type) ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : scaled ? <ScaleForm value={draft.scale} onChange={draft.setScale} /> : type === 'qa' ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t('datasets.annotation.api.qaNoLabels')}</p> : <LabelsEditor key={type} labels={draft.labels} onChange={draft.setLabels} showKind={type === 'ner'} min={draft.minLabels} />}
     </div>
   )
 }
