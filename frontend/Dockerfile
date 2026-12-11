@@ -23,6 +23,8 @@ USER root
 RUN apk upgrade --no-cache
 # nginx fills in the variables of the templates at start: the backend address is the deployment's, not the image's.
 ENV BACKEND_URL=http://backend:8000
+# The Buy Me a Coffee page of the project (the part after buymeacoffee.com/). Empty: no button.
+ENV BUYMEACOFFEE_SLUG=""
 COPY --chown=nginx:nginx docker/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --chown=nginx:nginx --from=build /app/dist /usr/share/nginx/html
 USER nginx

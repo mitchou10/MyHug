@@ -9,6 +9,13 @@ server {
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   }
 
+  # What the deployment chooses at start, without rebuilding the image. An empty value hides the feature.
+  location = /config.json {
+    default_type application/json;
+    add_header Cache-Control "no-cache";
+    return 200 '{"buyMeACoffee":"${BUYMEACOFFEE_SLUG}"}';
+  }
+
   location / {
     try_files $uri $uri/ /index.html;
   }

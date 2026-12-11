@@ -2,6 +2,7 @@
   "app": {
     "title": "App"
   },
+  "buyMeACoffee": "Buy me a coffee",
   "auth": {
     "signIn": "Sign in",
     "required": "You need to sign in to see this page.",
