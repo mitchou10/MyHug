@@ -1196,6 +1196,9 @@ class OutputKind(StrEnum):
     text = "text"
     values = "values"
     json = "json"
+    image = "image"
+    audio = "audio"
+    video = "video"
 
 
 class AuthHeader(RootModel[str]):
@@ -2040,6 +2043,12 @@ class Task1(StrEnum):
     timeseries_classification = "timeseries_classification"
     timeseries_segments = "timeseries_segments"
     timeseries_caption = "timeseries_caption"
+    text_to_text = "text_to_text"
+    preference = "preference"
+    image_rating = "image_rating"
+    audio_rating = "audio_rating"
+    video_rating = "video_rating"
+    timeseries_rating = "timeseries_rating"
 
 
 class Input(StrEnum):
@@ -2163,6 +2172,7 @@ class ModelTrainedOnDatasetOut(BaseModel):
     dataset_version: Annotated[int | None, Field(title="Dataset Version")]
     split: Annotated[str | None, Field(title="Split")]
     task: Annotated[str | None, Field(title="Task")]
+    annotation: Annotated[str | None, Field(title="Annotation")] = None
     rows: Annotated[int | None, Field(title="Rows")]
     role: Annotated[str, Field(title="Role")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
@@ -2936,6 +2946,9 @@ class Output(StrEnum):
     text = "text"
     values = "values"
     json = "json"
+    image = "image"
+    audio = "audio"
+    video = "video"
 
 
 class ServingOut(BaseModel):
@@ -3478,6 +3491,17 @@ class Task2(RootModel[str]):
     ]
 
 
+class Annotation(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The name of the annotation (a task of the dataset) whose answers it was trained on: it must exist",
+            max_length=100,
+            title="Annotation",
+        ),
+    ]
+
+
 class Rows(RootModel[int]):
     root: Annotated[int, Field(ge=0, le=1000000000000, title="Rows")]
 
@@ -3513,6 +3537,13 @@ class TrainedOnIn(BaseModel):
             description="The kind of task whose answers it was trained on", title="Task"
         ),
     ] = None
+    annotation: Annotated[
+        Annotation | None,
+        Field(
+            description="The name of the annotation (a task of the dataset) whose answers it was trained on: it must exist",
+            title="Annotation",
+        ),
+    ] = None
     rows: Annotated[Rows | None, Field(title="Rows")] = None
     role: Annotated[Role5 | None, Field(title="Role")] = Role5.train
 
@@ -3523,6 +3554,7 @@ class TrainedOnOut(BaseModel):
     version: Annotated[int | None, Field(title="Version")]
     split: Annotated[str | None, Field(title="Split")]
     task: Annotated[str | None, Field(title="Task")]
+    annotation: Annotated[str | None, Field(title="Annotation")] = None
     rows: Annotated[int | None, Field(title="Rows")]
     role: Annotated[str, Field(title="Role")]
 

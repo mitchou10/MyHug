@@ -578,6 +578,13 @@ n'est pas lu, et la base refuse ce qui n'a pas de sens (`done` sans résultat, u
 - **Les métriques sont définies à un seul endroit**, `app/metrics.py`, et listées par `GET /api/metrics` (connecté): pour
   chaque tâche, ses métriques (`id`, nom, `higher`: plus haut = mieux, `primary`: la principale) et celles montrées par
   défaut. Le frontend et le SDK la lisent: pas de liste en double. Un test vérifie que chaque tâche d'un modèle en a.
+- **Les tâches mesurées** (`MEASURABLE`): celles dont la vérité est **une colonne** du dataset. S'y ajoutent `preference` (un
+  juge de paires: la colonne cible vaut `A`, `B` ou `tie` et les prédictions aussi; on mesure s'il dit ce que les gens ont
+  dit, comme une classification: exactitude, précision, rappel, F1 macro) et les notes (`image_rating`, `audio_rating`,
+  `video_rating`, `timeseries_rating`: un nombre sur l'échelle, comme une régression). `text_to_text` (BLEU, ROUGE) et
+  les autres ne sont **pas** calculées: une évaluation en est refusée, on ne peut que les **déclarer**.
+  Le taux de victoire d'un modèle qui a *écrit* les réponses d'une paire n'est pas là: il demande de dire quelle colonne
+  vient de quel modèle.
 - Une évaluation garde **toutes** les métriques de sa tâche (`results`); `shown` est la liste de celles que son auteur
   montre aux autres. Un lecteur du modèle ne voit que celles-là (`hidden` dit combien manquent); ceux qui peuvent
   modifier le modèle voient tout.
@@ -588,6 +595,13 @@ n'est pas lu, et la base refuse ce qui n'a pas de sens (`done` sans résultat, u
   modèle, d'où l'étiquette d'origine, toujours affichée.
 - **`status`**: `uploading` (les prédictions arrivent), `pending` (un worker doit calculer), `running`, `done`, `failed`
   (avec sa raison), `stopped`.
+
+**Entraîné sur une annotation.** Un lien « entraîné sur » (`trained_on`) d'une version peut dire en plus `annotation`: le nom
+de la tâche d'annotation du dataset dont les réponses ont servi (`Trained("ada/reviews", annotation="sentiment")` dans le SDK).
+Elle doit exister dans ce dataset, et si `task` est donné il doit être de son type (sinon il en est tiré). Un modèle entraîné
+par la plateforme (#entraînement) le dit lui-même. `GET /api/datasets/{owner}/{name}/models?annotation=…` ne garde que les
+modèles entraînés sur cette annotation; la page d'une annotation les liste, et celle d'une version dit sur quelle annotation
+elle a appris. Le lien suit la tâche (clé étrangère, `SET NULL` si elle est supprimée) mais son nom est gardé.
 
 **Le parcours**
 1. `POST …/evaluations` (qui peut modifier le modèle): la version, la tâche, le dataset (`owner/name`, qu'on peut lire),

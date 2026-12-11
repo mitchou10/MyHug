@@ -3307,6 +3307,34 @@
             "description": "A kind of data the model takes"
           },
           {
+            "name": "output",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "labels",
+                    "boxes",
+                    "text",
+                    "values",
+                    "json",
+                    "image",
+                    "audio",
+                    "video"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What the model gives back when it is tried (an image, a sound, a video, labels...)",
+              "title": "Output"
+            },
+            "description": "What the model gives back when it is tried (an image, a sound, a video, labels...)"
+          },
+          {
             "name": "library",
             "in": "query",
             "required": false,
@@ -3952,6 +3980,25 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "annotation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the models trained on the answers of this annotation (a task)",
+              "title": "Annotation"
+            },
+            "description": "Only the models trained on the answers of this annotation (a task)"
           }
         ],
         "responses": {
@@ -13948,7 +13995,10 @@
               "boxes",
               "text",
               "values",
-              "json"
+              "json",
+              "image",
+              "audio",
+              "video"
             ],
             "title": "Output Kind"
           },
@@ -14043,7 +14093,10 @@
               "boxes",
               "text",
               "values",
-              "json"
+              "json",
+              "image",
+              "audio",
+              "video"
             ],
             "title": "Output Kind"
           },
@@ -16984,7 +17037,13 @@
                 "video_caption",
                 "timeseries_classification",
                 "timeseries_segments",
-                "timeseries_caption"
+                "timeseries_caption",
+                "text_to_text",
+                "preference",
+                "image_rating",
+                "audio_rating",
+                "video_rating",
+                "timeseries_rating"
               ]
             },
             "type": "array",
@@ -17632,6 +17691,17 @@
               }
             ],
             "title": "Task"
+          },
+          "annotation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation"
           },
           "rows": {
             "anyOf": [
@@ -20753,7 +20823,10 @@
               "boxes",
               "text",
               "values",
-              "json"
+              "json",
+              "image",
+              "audio",
+              "video"
             ],
             "title": "Output"
           }
@@ -21725,6 +21798,19 @@
             "title": "Task",
             "description": "The kind of task whose answers it was trained on"
           },
+          "annotation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation",
+            "description": "The name of the annotation (a task of the dataset) whose answers it was trained on: it must exist"
+          },
           "rows": {
             "anyOf": [
               {
@@ -21807,6 +21893,17 @@
               }
             ],
             "title": "Task"
+          },
+          "annotation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation"
           },
           "rows": {
             "anyOf": [

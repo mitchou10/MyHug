@@ -13,6 +13,8 @@ The definitions:
 - **regression**: `mae` (mean absolute error), `rmse` (root of the mean squared error), `r2` (1 - squared error /
   variance of the truth, left out when the truth does not vary), `mape` (mean of |error| / |truth| in percent, over
   the rows whose truth is not 0, left out when there is none).
+- **preference**: a classification of `A`, `B` and `tie`, the agreement of a judge with the people.
+- **rating** (`image_rating`, `audio_rating`...): a regression on the numbers of its scale.
 - **qa**: `exact_match` and `f1` of words after the usual SQuAD clean-up (lower case, no punctuation, no a/an/the)."""
 
 import math
@@ -31,8 +33,10 @@ CLASSIFICATION_TASKS = frozenset(
         "audio_classification",
         "video_classification",
         "timeseries_classification",
+        "preference",
     }
 )
+REGRESSION_TASKS = frozenset({"regression", "image_rating", "audio_rating", "video_rating", "timeseries_rating"})
 
 
 def label_of(value: Any) -> str:
@@ -172,7 +176,7 @@ def scorer_for(task: str) -> Scorer:
     """What computes the metrics of a task, or EvaluationProblem when the worker does not compute them."""
     if task in CLASSIFICATION_TASKS:
         return Classification()
-    if task == "regression":
+    if task in REGRESSION_TASKS:
         return Regression()
     if task == "qa":
         return Answers()

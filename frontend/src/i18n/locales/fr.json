@@ -1427,7 +1427,9 @@
         "validation": "validation",
         "pretrain": "pré-entraînement",
         "fine-tune": "affinage"
-      }
+      },
+      "annotation": "Annotation : {{name}}",
+      "modelsOfAnnotation": "Modèles entraînés sur cette annotation"
     },
     "aliases": {
       "title": "Alias",
@@ -1473,6 +1475,17 @@
       "allowExternal": "Laisser les programmes d'autres personnes servir ce modèle.",
       "allowExternalHint": "Les entrées des appels partent chez la personne qui fait tourner le programme, et la plateforme ne contrôle pas son code. Désactivé par défaut; le couper les arrête aussitôt.",
       "externalAllowed": "Des programmes d'autres personnes peuvent servir ce modèle: les entrées des appels partent chez elles."
+    },
+    "gives": "Donne :",
+    "outputs": {
+      "labels": "Labels",
+      "boxes": "Boîtes",
+      "text": "Un texte",
+      "values": "Nombres",
+      "json": "JSON",
+      "image": "Produit des images",
+      "audio": "Produit des sons",
+      "video": "Produit des vidéos"
     }
   },
   "annotations": {

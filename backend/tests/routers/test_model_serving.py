@@ -433,3 +433,27 @@ async def test_deleting_a_model_removes_its_endpoint(client, login, server, db: 
     await serve(client, {**CUSTOM, "auth_header": "X-Api-Key", "auth_value": "s3cret"})
     await client.delete(ADDRESS)
     assert (await db.execute(select(ModelEndpoint))).first() is None
+
+
+# ---- a model that makes media, and the tasks of the new annotation kinds
+
+
+async def test_a_model_that_makes_media_says_so_and_is_found_by_it(client, login, server) -> None:
+    await start(client, login, name="painter", tasks=["text_to_text", "preference", "image_rating"])
+    got = await client.get(f"{MODELS}/ada/painter")
+    assert got.json()["tasks"] == ["text_to_text", "preference", "image_rating"]
+    served = await client.put(
+        f"{MODELS}/ada/painter/endpoint", json={**CUSTOM, "input_kind": "text", "output_kind": "image"}
+    )
+    assert served.status_code == 200, served.text
+    assert (await client.get(f"{MODELS}/ada/painter")).json()["serving"]["output"] == "image"
+    await create(client, name="classifier")
+    await client.put(f"{MODELS}/ada/classifier/endpoint", json=CUSTOM)
+    found = await client.get(MODELS, params={"output": "image"})
+    assert [m["name"] for m in found.json()["items"]] == ["painter"]
+    assert {m["name"] for m in (await client.get(MODELS, params={"output": "labels"})).json()["items"]} == {
+        "classifier"
+    }
+    for kind in ("audio", "video"):
+        assert (await client.get(MODELS, params={"output": kind})).json()["items"] == []
+    assert (await client.get(MODELS, params={"output": "smell"})).status_code == 422

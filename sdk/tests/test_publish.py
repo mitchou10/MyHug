@@ -116,3 +116,14 @@ async def test_a_model_is_got_or_created(driver, platform) -> None:
     assert found.address == "ada/there" and platform.catalog.created == []
     made = await run(driver, driver.client.models.get_or_create, "ada/new", tasks=["ner"], inputs=["text"])
     assert made.address == "ada/new" and platform.catalog.created[0]["tasks"] == ["ner"]
+
+
+def test_a_link_to_a_dataset_can_name_the_annotation_it_learnt_from() -> None:
+    from myhug._publish import Trained
+
+    assert Trained("ada/reviews", version=1, annotation="sentiment").body() == {
+        "dataset": "ada/reviews",
+        "version": 1,
+        "annotation": "sentiment",
+        "role": "train",
+    }

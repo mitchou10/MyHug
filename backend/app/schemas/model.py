@@ -43,6 +43,12 @@ Task = Literal[
     "timeseries_classification",
     "timeseries_segments",
     "timeseries_caption",
+    "text_to_text",
+    "preference",
+    "image_rating",
+    "audio_rating",
+    "video_rating",
+    "timeseries_rating",
 ]
 Role = Literal["reader", "maintainer"]
 Library = Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)]
@@ -347,6 +353,7 @@ class ModelVersionOut(BaseModel):
                     version=row.link.dataset_version,
                     split=row.link.split,
                     task=row.link.task,
+                    annotation=row.link.annotation if row.visible else None,
                     rows=row.link.rows,
                     role=row.link.role,
                 )
@@ -378,6 +385,8 @@ class ModelTrainedOnDatasetOut(BaseModel):
     dataset_version: int | None
     split: str | None
     task: str | None
+    # The annotation whose answers it was trained on, when the version says so.
+    annotation: str | None = None
     rows: int | None
     role: str
     created_at: datetime
@@ -393,6 +402,7 @@ class ModelTrainedOnDatasetOut(BaseModel):
             dataset_version=link.dataset_version,
             split=link.split,
             task=link.task,
+            annotation=link.annotation,
             rows=link.rows,
             role=link.role,
             created_at=version.created_at,
@@ -412,7 +422,7 @@ class ModelVersionDetailOut(ModelVersionOut):
 # ---- where a model is tried
 
 EndpointKind = Literal["mlflow", "custom"]
-Output = Literal["labels", "boxes", "text", "values", "json"]
+Output = Literal["labels", "boxes", "text", "values", "json", "image", "audio", "video"]
 
 
 class ServingOut(BaseModel):

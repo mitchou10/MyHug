@@ -222,7 +222,7 @@ export function createFakeModelsApi(user: FakeUser | null, seed: SeedModel[] = [
       const found = models
         .filter(canSee)
         .map((s) => view(s))
-        .filter((m) => (!q || `${m.owner}/${m.name} ${m.description} ${m.tags.join(' ')}`.toLowerCase().includes(q)) && (!params.get('modality') || m.inputs.includes(params.get('modality')!)) && (!params.get('task') || m.tasks.includes(params.get('task')!)) && (params.get('online') !== 'true' || m.online))
+        .filter((m) => (!q || `${m.owner}/${m.name} ${m.description} ${m.tags.join(' ')}`.toLowerCase().includes(q)) && (!params.get('modality') || m.inputs.includes(params.get('modality')!)) && (!params.get('output') || m.serving?.output === params.get('output')) && (!params.get('task') || m.tasks.includes(params.get('task')!)) && (params.get('online') !== 'true' || m.online))
         .sort((a, b) => (sort === 'likes' ? b.likes - a.likes : sort === 'updated' ? b.updated_at.localeCompare(a.updated_at) : b.downloads - a.downloads))
       const page: WirePage<WireModel> = { items: found.slice(offset, offset + limit), total: found.length, limit, offset }
       return new Reply(200, page)

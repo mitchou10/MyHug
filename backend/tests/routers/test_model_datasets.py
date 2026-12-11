@@ -1,6 +1,7 @@
 """The datasets a version was trained on: links the platform checks and follows, that a stranger cannot learn a private
 dataset from."""
 
+from tests.routers.test_annotations import make as make_task
 from tests.routers.test_dataset_files import work as work
 from tests.routers.test_model_contract import push_with
 from tests.routers.test_model_versions import ADDRESS, CODE
@@ -22,6 +23,7 @@ async def test_the_links_are_kept_and_the_model_lists_the_datasets_of_its_versio
         "version": 1,
         "split": "train",
         "task": None,
+        "annotation": None,
         "rows": 5,
         "role": "train",
     }
@@ -67,7 +69,16 @@ async def test_a_private_dataset_is_only_a_private_dataset_to_those_who_cannot_r
     login("u2", "bob")
     seen = (await client.get(f"{ADDRESS}/versions/1")).json()["trained_on"]
     assert seen == [
-        {"dataset": None, "private": True, "version": 1, "split": "train", "task": None, "rows": 5, "role": "train"}
+        {
+            "dataset": None,
+            "private": True,
+            "version": 1,
+            "split": "train",
+            "task": None,
+            "annotation": None,
+            "rows": 5,
+            "role": "train",
+        }
     ]
     assert (await client.get(ADDRESS)).json()["trained_on"] == []  # not named on the model either
     assert DATASET not in (await client.get("/api/models")).text
@@ -124,3 +135,35 @@ async def push_with_model(client, store, name: str) -> dict:
     done = await client.post(f"/api/model-uploads/{response.json()['id']}/complete")
     assert done.status_code == 200, done.text
     return done.json()
+
+
+async def test_a_version_says_which_annotation_it_was_trained_on_and_the_dataset_finds_it(
+    client, ready, login, store
+) -> None:
+    await create(client)
+    task = await make_task(client)
+    made = await push_with(client, store, trained_on=[{**LINK, "annotation": task["name"]}])
+    assert made["trained_on"][0]["annotation"] == "sentiment"
+    assert made["trained_on"][0]["task"] == "classification"  # the kind comes from the annotation
+    other = await push_with(client, store, trained_on=[LINK])
+    assert other["trained_on"][0]["annotation"] is None
+    everything = (await client.get(f"/api/datasets/{DATASET}/models")).json()
+    assert len(everything) == 2
+    only = (await client.get(f"/api/datasets/{DATASET}/models", params={"annotation": "sentiment"})).json()
+    assert [(m["model"], m["version"], m["annotation"]) for m in only] == [
+        ("ada/sentiment-fr", made["number"], "sentiment")
+    ]
+    assert (await client.get(f"/api/datasets/{DATASET}/models", params={"annotation": "nothing"})).json() == []
+
+
+async def test_an_annotation_that_is_not_there_or_not_of_that_kind_is_refused(client, ready, login, store) -> None:
+    await create(client)
+    await make_task(client)
+    for link, said in (
+        ({**LINK, "annotation": "nothing"}, "has no annotation"),
+        ({**LINK, "annotation": "sentiment", "task": "ner"}, "is a classification, not a ner"),
+    ):
+        refused = await client.post(
+            f"{ADDRESS}/uploads", json={"files": [{"path": "w.bin", "size": 10}], "trained_on": [link]}
+        )
+        assert refused.status_code == 422 and said in refused.text, (link, refused.text)

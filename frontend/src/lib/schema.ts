@@ -3898,7 +3898,7 @@ export interface components {
              * Output Kind
              * @enum {string}
              */
-            output_kind: "labels" | "boxes" | "text" | "values" | "json";
+            output_kind: "labels" | "boxes" | "text" | "values" | "json" | "image" | "audio" | "video";
             api?: components["schemas"]["ApiIn"] | null;
             /**
              * Auth Header
@@ -3934,7 +3934,7 @@ export interface components {
              * Output Kind
              * @enum {string}
              */
-            output_kind: "labels" | "boxes" | "text" | "values" | "json";
+            output_kind: "labels" | "boxes" | "text" | "values" | "json" | "image" | "audio" | "video";
             api: components["schemas"]["ApiIn"] | null;
             /** Auth Header */
             auth_header: string | null;
@@ -4979,7 +4979,7 @@ export interface components {
              */
             description: string;
             /** Tasks */
-            tasks: ("classification" | "ner" | "qa" | "regression" | "row_label" | "cell_review" | "column_schema" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints" | "image_classification" | "image_caption" | "image_vqa" | "audio_classification" | "audio_segments" | "audio_transcription" | "audio_caption" | "video_classification" | "video_segments" | "video_tracking" | "video_caption" | "timeseries_classification" | "timeseries_segments" | "timeseries_caption")[];
+            tasks: ("classification" | "ner" | "qa" | "regression" | "row_label" | "cell_review" | "column_schema" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints" | "image_classification" | "image_caption" | "image_vqa" | "audio_classification" | "audio_segments" | "audio_transcription" | "audio_caption" | "video_classification" | "video_segments" | "video_tracking" | "video_caption" | "timeseries_classification" | "timeseries_segments" | "timeseries_caption" | "text_to_text" | "preference" | "image_rating" | "audio_rating" | "video_rating" | "timeseries_rating")[];
             /** Inputs */
             inputs: ("text" | "image" | "audio" | "video" | "tabular" | "timeseries")[];
             /**
@@ -5256,6 +5256,8 @@ export interface components {
             split: string | null;
             /** Task */
             task: string | null;
+            /** Annotation */
+            annotation?: string | null;
             /** Rows */
             rows: number | null;
             /** Role */
@@ -6416,7 +6418,7 @@ export interface components {
              * Output
              * @enum {string}
              */
-            output: "labels" | "boxes" | "text" | "values" | "json";
+            output: "labels" | "boxes" | "text" | "values" | "json" | "image" | "audio" | "video";
         };
         /** ShownIn */
         ShownIn: {
@@ -6787,6 +6789,11 @@ export interface components {
              * @description The kind of task whose answers it was trained on
              */
             task?: string | null;
+            /**
+             * Annotation
+             * @description The name of the annotation (a task of the dataset) whose answers it was trained on: it must exist
+             */
+            annotation?: string | null;
             /** Rows */
             rows?: number | null;
             /**
@@ -6812,6 +6819,8 @@ export interface components {
             split: string | null;
             /** Task */
             task: string | null;
+            /** Annotation */
+            annotation?: string | null;
             /** Rows */
             rows: number | null;
             /** Role */
@@ -9617,6 +9626,8 @@ export interface operations {
                 task?: string | null;
                 /** @description A kind of data the model takes */
                 modality?: ("text" | "image" | "audio" | "video" | "tabular" | "timeseries") | null;
+                /** @description What the model gives back when it is tried (an image, a sound, a video, labels...) */
+                output?: ("labels" | "boxes" | "text" | "values" | "json" | "image" | "audio" | "video") | null;
                 library?: string | null;
                 language?: string | null;
                 license?: string | null;
@@ -9951,7 +9962,10 @@ export interface operations {
     };
     models_trained_on_api_datasets__owner___name__models_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only the models trained on the answers of this annotation (a task) */
+                annotation?: string | null;
+            };
             header?: never;
             path: {
                 owner: string;
