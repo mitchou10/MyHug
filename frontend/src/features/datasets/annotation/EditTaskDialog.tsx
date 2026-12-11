@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { useProgress, useSaveTask } from './api/tasks'
-import { isRating, isWriting, type ApiTask } from './api/types'
+import { isPreference, isRating, isWriting, type ApiTask } from './api/types'
 import { LabelsEditor, labelsValid } from './LabelsEditor'
 import { ScaleForm, scaleValid, toDraft, toScale } from './ScaleForm'
 import type { LabelDef } from './store'
@@ -27,7 +27,7 @@ export function EditTaskDialog({ task, open, onOpenChange }: { task: ApiTask; op
   const usage = Object.fromEntries((progress.data?.byLabel ?? []).map((b) => [b.labelId, b.answers]))
   const ner = task.type === 'ner'
   const minLabels = ['ner', 'cell_review', 'column_schema'].includes(task.type) ? 1 : 2
-  const noLabels = task.type === 'qa' || task.type === 'regression' || isRating(task.type) || isWriting(task.type)
+  const noLabels = task.type === 'qa' || task.type === 'regression' || isRating(task.type) || isWriting(task.type) || isPreference(task.type)
   const valid = !!name.trim() && (noLabels || labelsValid(labels, minLabels)) && (!scale || scaleValid(toScale(scale)))
 
   return (
@@ -50,13 +50,13 @@ export function EditTaskDialog({ task, open, onOpenChange }: { task: ApiTask; op
             <Button type="button" variant="outline" size="sm" onClick={() => setStatus(status === 'open' ? 'closed' : 'open')}>{t(`datasets.annotation.api.${status === 'open' ? 'close' : 'reopen'}`)}</Button>
           </div>
           {scale && <ScaleForm value={scale} onChange={setScale} />}
-          {isWriting(task.type) && <div className="space-y-1.5"><Label htmlFor="et-instruction">{t('datasets.annotation.write.instruction')}</Label><Textarea id="et-instruction" rows={2} maxLength={1000} value={instruction} onChange={(e) => setInstruction(e.target.value)} /></div>}
+          {(isWriting(task.type) || isPreference(task.type)) && <div className="space-y-1.5"><Label htmlFor="et-instruction">{t('datasets.annotation.write.instruction')}</Label><Textarea id="et-instruction" rows={2} maxLength={1000} value={instruction} onChange={(e) => setInstruction(e.target.value)} /></div>}
           {!noLabels && <LabelsEditor labels={labels} onChange={setLabels} usage={usage} showKind={ner} min={minLabels} />}
         </div>
         <ErrorNotice error={save.error} />
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>{t('datasets.annotation.cancel')}</Button>
-          <Button disabled={!valid || save.isPending} onClick={() => save.mutate({ name: name.trim(), status, scale: scale ? toScale(scale) : undefined, instruction: isWriting(task.type) ? instruction.trim() : undefined, labels: labels.map((l) => ({ id: l.id, name: l.name.trim(), description: l.description.trim(), ...(ner ? { kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples } : {}) })) }, { onSuccess: () => onOpenChange(false) })}>{t('datasets.annotation.save')}</Button>
+          <Button disabled={!valid || save.isPending} onClick={() => save.mutate({ name: name.trim(), status, scale: scale ? toScale(scale) : undefined, instruction: isWriting(task.type) || isPreference(task.type) ? instruction.trim() : undefined, labels: labels.map((l) => ({ id: l.id, name: l.name.trim(), description: l.description.trim(), ...(ner ? { kind: l.kind, valueType: l.valueType, formats: l.formats, examples: l.examples } : {}) })) }, { onSuccess: () => onOpenChange(false) })}>{t('datasets.annotation.save')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

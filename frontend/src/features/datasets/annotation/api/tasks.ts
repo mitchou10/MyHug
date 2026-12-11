@@ -59,13 +59,13 @@ const labelBody = (type: ApiTaskType, l: LabelWrite) => ({
 /** The scale as the server takes it (snake_case). */
 const scaleBody = (s: Scale) => ({ min: s.min, max: s.max, step: s.step, unit: s.unit ?? null, min_label: s.minLabel ?? null, max_label: s.maxLabel ?? null })
 
-export interface NewTask { name: string; type: ApiTaskType; textColumn?: string; labels: LabelWrite[]; scale?: Scale; multiple?: boolean; maxPoints?: number; tracks?: string[]; referenceColumn?: string; instruction?: string; maxAnswers?: number }
+export interface NewTask { name: string; type: ApiTaskType; textColumn?: string; labels: LabelWrite[]; scale?: Scale; multiple?: boolean; maxPoints?: number; tracks?: string[]; referenceColumn?: string; instruction?: string; maxAnswers?: number; promptColumn?: string; outputColumns?: string[]; criteria?: string[] }
 
 export function useCreateTask(dataset: string) {
   const refresh = useRefresh()
   return useMutation({
     mutationFn: async (input: NewTask): Promise<ApiTask> =>
-      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: input.type, ...(input.textColumn ? { text_column: input.textColumn } : {}), labels: input.labels.map((l) => labelBody(input.type, l)), ...(input.scale ? { scale: scaleBody(input.scale) } : {}), ...(input.multiple ? { multiple: true } : {}), ...(input.maxPoints ? { max_points: input.maxPoints } : {}), ...(input.tracks?.length ? { tracks: input.tracks } : {}), ...(input.referenceColumn ? { reference_column: input.referenceColumn } : {}), ...(input.instruction ? { instruction: input.instruction } : {}), ...(input.maxAnswers && input.maxAnswers > 1 ? { max_answers: input.maxAnswers } : {}) } })),
+      toTask(await api<WireTask>(tasksOf(dataset), { method: 'POST', json: { name: input.name, type: input.type, ...(input.textColumn ? { text_column: input.textColumn } : {}), labels: input.labels.map((l) => labelBody(input.type, l)), ...(input.scale ? { scale: scaleBody(input.scale) } : {}), ...(input.multiple ? { multiple: true } : {}), ...(input.maxPoints ? { max_points: input.maxPoints } : {}), ...(input.tracks?.length ? { tracks: input.tracks } : {}), ...(input.referenceColumn ? { reference_column: input.referenceColumn } : {}), ...(input.instruction ? { instruction: input.instruction } : {}), ...(input.maxAnswers && input.maxAnswers > 1 ? { max_answers: input.maxAnswers } : {}), ...(input.promptColumn ? { prompt_column: input.promptColumn } : {}), ...(input.outputColumns ? { output_columns: input.outputColumns } : {}), ...(input.criteria?.length ? { criteria: input.criteria } : {}) } })),
     onSuccess: refresh,
   })
 }
@@ -156,6 +156,8 @@ export interface AnswerInput {
   /** An image that may have several labels, and its descriptions. */
   labels?: string[]
   captions?: string[]
+  /** A preference: the criteria that made the choice. */
+  criteria?: string[]
   /** An image: the shapes drawn on it, or the points of its instances. */
   objects?: ApiShape[]
   keypoints?: ApiKeypoint[]
@@ -169,7 +171,7 @@ export interface AnswerInput {
   decisionMs?: number
 }
 
-const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, captions, objects, keypoints, regions, tracks, status = 'submitted', proposalId, decisionMs }: AnswerInput) => ({
+const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, captions, criteria, objects, keypoints, regions, tracks, status = 'submitted', proposalId, decisionMs }: AnswerInput) => ({
   status,
   ...(proposalId ? { proposal_id: proposalId } : {}),
   ...(decisionMs !== undefined ? { decision_ms: Math.round(decisionMs) } : {}),
@@ -177,6 +179,7 @@ const answerBody = ({ labelId, reason, value, spans, pairs, cells, labels, capti
   ...(labelId !== undefined ? { label_id: labelId } : {}),
   ...(labels ? { labels } : {}),
   ...(captions ? { captions } : {}),
+  ...(criteria ? { criteria } : {}),
   ...(objects ? { objects: objects.map((o) => ({ label_id: o.labelId, points: o.points, reason: o.reason })) } : {}),
   ...(keypoints ? { keypoints: keypoints.map((k) => ({ instance: k.instance, label_id: k.labelId, x: k.x, y: k.y, occluded: k.occluded })) } : {}),
   ...(regions ? { regions: regions.map((r) => ({ start: r.start, end: r.end, track: r.track, label_ids: r.labelIds, text: r.text, reason: r.reason })) } : {}),

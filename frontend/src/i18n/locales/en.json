@@ -452,6 +452,10 @@
         "text_to_text": {
           "title": "Text to text",
           "hint": "Write the text each row should give: a translation, a summary, a rewrite, an answer."
+        },
+        "preference": {
+          "title": "Preference",
+          "hint": "Compare two outputs of a prompt: which one is better, or a tie."
         }
       },
       "labelName": "Label name",
@@ -1069,6 +1073,28 @@
         "referenceHint": "Shown next to the source, to compare with. It is not an answer.",
         "instructionPlaceholder": "e.g. Translate into French",
         "maxAnswers": "Texts per row (1 to 5)"
+      },
+      "preference": {
+        "prompt": "Prompt",
+        "outputA": "First output",
+        "outputB": "Second output",
+        "promptColumn": "Column of the prompt (optional)",
+        "noPrompt": "No prompt",
+        "outputAColumn": "Column of the first output",
+        "outputBColumn": "Column of the second output",
+        "outputsHint": "The two outputs to compare, for instance the answers of two models. Each annotator sees them in a random order.",
+        "criteria": "Criteria (optional)",
+        "criteriaPlaceholder": "e.g. helpful, accurate, concise",
+        "criteriaHint": "Separated by commas. The annotator ticks what made the choice.",
+        "instruction": "Instruction",
+        "instructionPlaceholder": "e.g. Pick the answer you would rather receive",
+        "left": "Left is better",
+        "right": "Right is better",
+        "tie": "Tie",
+        "question": "Which one is better?",
+        "why": "What made the choice",
+        "outputLabel": "Output {{n}}",
+        "hint": "1 left · 2 right · 3 tie · Enter to submit"
       }
     },
     "loading": "Loading…",

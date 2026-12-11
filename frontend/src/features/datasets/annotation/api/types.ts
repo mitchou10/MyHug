@@ -7,7 +7,7 @@ import type { Scale } from '../store'
  */
 export type ApiTaskType = 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints'
   | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'video_tracking' | 'timeseries_segments'
-  | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating' | 'text_to_text'
+  | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating' | 'text_to_text' | 'preference'
 
 /** The tasks that read a whole row of a table, not one column of text. */
 export const isTabular = (type: ApiTaskType) => type === 'row_label' || type === 'regression' || type === 'cell_review'
@@ -27,6 +27,8 @@ export const isChoosing = (type: ApiTaskType) => type.endsWith('_classification'
 export const isRating = (type: ApiTaskType) => type.endsWith('_rating')
 /** The task where a person writes the text a row should give (a translation, a summary…). */
 export const isWriting = (type: ApiTaskType) => type === 'text_to_text'
+/** The task where two outputs of a prompt are compared: which one is better, or a tie. */
+export const isPreference = (type: ApiTaskType) => type === 'preference'
 export const isCaptioning = (type: ApiTaskType) => type.endsWith('_caption')
 /** The tasks whose rows are images, sounds, videos or series, not rows of a table. */
 /** The tasks on images a model can propose an answer for: a label, a text, questions, shapes or points. */
@@ -37,7 +39,7 @@ export const isElement = (type: ApiTaskType) => isImage(type) || isTimed(type)
 /** The tasks where shapes are drawn on the image: boxes and polygons (detection), regions (segmentation), lines. */
 export const isShapes = (type: ApiTaskType) => type === 'image_detection' || type === 'image_segmentation' || type === 'image_polyline'
 /** The tasks that have no column of text to read. */
-export const hasNoText = (type: ApiTaskType) => isTabular(type) || isColumnar(type) || isElement(type)
+export const hasNoText = (type: ApiTaskType) => isTabular(type) || isColumnar(type) || isElement(type) || isPreference(type)
 
 /**
  * A label of a task. `kind`, `valueType`, `formats` and `examples` are for the extraction of entities only (the server gives
@@ -69,6 +71,10 @@ export interface ApiTask {
   instruction: string
   referenceColumn: string
   maxAnswers: number
+  /** A preference: the column of the prompt (empty when none), the two columns of outputs (A then B) and the criteria to tick. */
+  promptColumn: string
+  outputColumns: string[]
+  criteria: string[]
   /** A classification of images: an image may have several labels. */
   multiple: boolean
   /** A task of shapes: the most points in one shape. */
@@ -133,6 +139,9 @@ export interface ApiAnswer {
   /** An image: its labels (when the task allows several) and its descriptions. */
   labels: string[]
   captions: string[]
+  /** A preference: the criteria that made the choice, and which output I was shown first (`A` or `B`). */
+  criteria: string[]
+  shownFirst: 'A' | 'B' | null
   /** An image: the shapes drawn on it and the points of its instances. */
   objects: ApiShape[]
   keypoints: ApiKeypoint[]
@@ -149,7 +158,7 @@ export interface ApiAnswer {
 export interface ApiProposal { id: string; runId: string; confidence: number | null; answer: ApiAnswer }
 
 /** A row to annotate: its text, or for a table its cells (in the order of the columns of the page). */
-export interface ApiRow { rowIndex: number; text: string; reference: string | null; values: unknown[]; mine: ApiAnswer | null; proposal: ApiProposal | null; image: ApiImage | null; media: ApiMedia | null; series: ApiSeries | null }
+export interface ApiRow { rowIndex: number; text: string; reference: string | null; outputs: string[] | null; shownFirst: 'A' | 'B' | null; values: unknown[]; mine: ApiAnswer | null; proposal: ApiProposal | null; image: ApiImage | null; media: ApiMedia | null; series: ApiSeries | null }
 
 /** The image of a row: where to fetch it, and its size in pixels (none when the file is not a readable PNG, JPEG or WebP). */
 export interface ApiImage { path: string; url: string; width: number | null; height: number | null }

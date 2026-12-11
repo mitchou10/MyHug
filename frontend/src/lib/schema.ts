@@ -1247,6 +1247,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How a preference was judged: wins, ties and losses of each source
+         * @description Only the people who can edit the dataset, and only for a `preference`. For each of the two columns of outputs: how many answers preferred it, said it was a tie, or preferred the other, and its win rate (a tie counts for half a win), the better one first. `first_wins` and `second_wins` say whether the better output tended to be the one shown first. Counted by the platform over the answers submitted, to the outputs as they are now.
+         */
+        get: operations["get_preferences_api_tasks__task_id__preferences_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}/disagreements": {
         parameters: {
             query?: never;
@@ -2486,6 +2506,10 @@ export interface components {
             updated_at: string;
             /** Value */
             value: number | null;
+            /** Criteria */
+            criteria: string[];
+            /** Shown First */
+            shown_first: ("A" | "B") | null;
             /** Spans */
             spans: components["schemas"]["SpanOut"][];
             /** Pairs */
@@ -5740,6 +5764,24 @@ export interface components {
             /** Call */
             call?: string | null;
         };
+        /**
+         * PreferenceStatsOut
+         * @description How a preference was judged: computed by the platform from the answers submitted, never guessed.
+         */
+        PreferenceStatsOut: {
+            /** Answers */
+            answers: number;
+            /** Rows */
+            rows: number;
+            /** Sources */
+            sources: components["schemas"]["SourceStatsOut"][];
+            /** First Wins */
+            first_wins: number;
+            /** Second Wins */
+            second_wins: number;
+            /** Ties */
+            ties: number;
+        };
         /** ProfileOut */
         ProfileOut: {
             /** Avatar Version */
@@ -6010,6 +6052,10 @@ export interface components {
             series?: components["schemas"]["SeriesOut"] | null;
             /** Reference */
             reference?: string | null;
+            /** Outputs */
+            outputs?: string[] | null;
+            /** Shown First */
+            shown_first?: ("A" | "B") | null;
         };
         /**
          * RunIn
@@ -6393,6 +6439,22 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** SourceStatsOut */
+        SourceStatsOut: {
+            /**
+             * Name
+             * @description The column that holds the outputs of this source
+             */
+            name: string;
+            /** Wins */
+            wins: number;
+            /** Ties */
+            ties: number;
+            /** Losses */
+            losses: number;
+            /** Win Rate */
+            win_rate: number | null;
+        };
         /** SpanIn */
         SpanIn: {
             /** Start */
@@ -6494,10 +6556,10 @@ export interface components {
             name: string;
             /**
              * Type
-             * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element; for a text, the text a person writes for the row (`text_to_text`). Others will come.
+             * @description The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element; for a text, the text a person writes for the row (`text_to_text`); for a prompt and two outputs, which of the two is better (`preference`). Others will come.
              * @enum {string}
              */
-            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa" | "image_rating" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints" | "audio_classification" | "audio_caption" | "audio_rating" | "video_classification" | "video_caption" | "video_rating" | "timeseries_classification" | "timeseries_caption" | "timeseries_rating" | "audio_segments" | "audio_transcription" | "video_segments" | "video_tracking" | "timeseries_segments" | "text_to_text";
+            type: "classification" | "ner" | "qa" | "row_label" | "regression" | "cell_review" | "column_schema" | "image_classification" | "image_caption" | "image_vqa" | "image_rating" | "image_detection" | "image_segmentation" | "image_polyline" | "image_keypoints" | "audio_classification" | "audio_caption" | "audio_rating" | "video_classification" | "video_caption" | "video_rating" | "timeseries_classification" | "timeseries_caption" | "timeseries_rating" | "audio_segments" | "audio_transcription" | "video_segments" | "video_tracking" | "timeseries_segments" | "text_to_text" | "preference";
             /**
              * Tracks
              * @description A task of regions only: the names of its tracks, 1 to 16 (one called `Track 1` when not given)
@@ -6533,7 +6595,7 @@ export interface components {
             reference_column?: string | null;
             /**
              * Instruction
-             * @description A text to text task only: what is asked, shown above each row
+             * @description A text to text task or a preference only: what is asked, shown above each row
              */
             instruction?: string | null;
             /**
@@ -6541,6 +6603,21 @@ export interface components {
              * @description A text to text task only: how many texts a row takes (1 when not given)
              */
             max_answers?: number | null;
+            /**
+             * Prompt Column
+             * @description A preference only: the column with what the two outputs answer (optional)
+             */
+            prompt_column?: string | null;
+            /**
+             * Output Columns
+             * @description A preference only: the two columns that hold the outputs to compare, `A` then `B`
+             */
+            output_columns?: string[] | null;
+            /**
+             * Criteria
+             * @description A preference only: what a person may say made the choice (accuracy, tone, safety...)
+             */
+            criteria?: string[] | null;
         };
         /** TaskMetricsOut */
         TaskMetricsOut: {
@@ -6597,7 +6674,7 @@ export interface components {
             scale?: components["schemas"]["ScaleIn"] | null;
             /**
              * Instruction
-             * @description Changes what a text to text task asks
+             * @description Changes what a text to text task or a preference asks
              */
             instruction?: string | null;
             /**
@@ -7423,6 +7500,11 @@ export interface components {
              * @description Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server.
              */
             tracks?: components["schemas"]["TrackIn"][] | null;
+            /**
+             * Criteria
+             * @description A preference: the criteria of the task that made the choice
+             */
+            criteria?: string[] | null;
             /**
              * Status
              * @default submitted
@@ -10913,6 +10995,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgreementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_preferences_api_tasks__task_id__preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenceStatsOut"];
                 };
             };
             /** @description Validation Error */
