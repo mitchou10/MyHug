@@ -10,7 +10,7 @@ import { TASKS_BY_MODALITY } from '../tasks'
 import { cn } from '@/lib/utils'
 import { useModelList } from '../api/models'
 import { ModelCard } from '../components/ModelCard'
-import { NewModelDialog } from '../components/NewModelDialog'
+import { CreateModelDialog } from '../components/CreateModelDialog'
 import { INPUTS, NO_FILTERS, type ModelFilters } from '../types'
 
 const SORTS = [['downloads', 'downloads'], ['likes', 'likes'], ['updated', 'updatedAt']] as const
@@ -79,7 +79,7 @@ export function ModelsPage() {
           <p className="mt-10 text-center text-muted-foreground">{t('models.none')}</p>
         ))}
       </div>
-      <NewModelDialog open={creating} onOpenChange={setCreating} />
+      <CreateModelDialog open={creating} onOpenChange={setCreating} />
     </Container>
   )
 }

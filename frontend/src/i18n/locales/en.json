@@ -55,6 +55,15 @@
       }
     }
   },
+  "howTo": {
+    "tokenTitle": "1. Make an access token",
+    "tokenText": "On the Access tokens page, make a token that can read and write. It is shown once: keep it, and never put it in your code.",
+    "tokenLink": "Open the access tokens",
+    "curlTitle": "2. With curl",
+    "sdkTitle": "3. Or with the Python SDK",
+    "copy": "Copy",
+    "close": "Close"
+  },
   "footer": "© {{year}} MyHug. All rights reserved.",
   "nav": {},
   "notFound": {
@@ -260,6 +269,11 @@
   },
   "datasets": {
     "title": "Datasets",
+    "howTo": {
+      "intro": "A dataset is made from code, with an access token: its files are too many and too big for a form. Three steps.",
+      "curlText": "Replace mh_... with your token. The name and the modality (text, tabular, image, audio, video or timeseries) are yours to choose; the description, the language, the tags and the licence are optional. This declares the dataset: its files are sent with the SDK.",
+      "sdkText": "Install it from the repository (uv pip install ./sdk). upload_folder sends what is new or changed, and the uploads resume."
+    },
     "count_one": "{{count}} dataset",
     "count_other": "{{count}} datasets",
     "new": "New dataset",
@@ -1082,7 +1096,11 @@
     "count_one": "{{count}} model",
     "count_other": "{{count}} models",
     "new": "New model",
-    "newHint": "Declare a model: what it reads, what it does, its licence. Its files come with its versions.",
+    "howTo": {
+      "intro": "A model is made from code, with an access token: its files are too many and too big for a form. Three steps.",
+      "curlText": "Replace mh_... with your token. The name, the tasks and the kinds of data it reads are yours to choose; the description, the languages and the licence are optional.",
+      "sdkText": "Install it from the repository (uv pip install ./sdk). The SDK also sends the files of a version, with uploads that resume."
+    },
     "search": "Search models…",
     "none": "No model matches.",
     "reads": "Reads:",
@@ -1090,18 +1108,6 @@
     "private": "private",
     "noTask": "No task declared",
     "noDescription": "No description.",
-    "fields": {
-      "name": "Name",
-      "nameHint": "Lowercase letters, digits, dot, dash or underscore.",
-      "nameTaken": "You already have a model with this name.",
-      "input": "Kind of data it reads",
-      "task": "What the model does",
-      "description": "Description",
-      "license": "Licence",
-      "languages": "Languages (comma separated)",
-      "private": "Private model",
-      "privateHint": "Visible only to you and the people you invite."
-    },
     "tabs": {
       "card": "Card",
       "try": "Try it",

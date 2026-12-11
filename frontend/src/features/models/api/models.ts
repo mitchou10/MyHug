@@ -47,24 +47,6 @@ export function useModel(owner: string | undefined, name: string | undefined) {
   })
 }
 
-export interface NewModel {
-  name: string
-  description: string
-  tasks: string[]
-  inputs: string[]
-  license: string
-  languages: string[]
-  visibility: 'public' | 'private'
-}
-
-export function useCreateModel() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: async (input: NewModel): Promise<Model> => toModel(await api<WireModel>('/api/models', { method: 'POST', json: input })),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.lists }),
-  })
-}
-
 /** Like or unlike: the count and the heart come back from the server, so they are never guessed. */
 export function useLike(model: Model) {
   const client = useQueryClient()
