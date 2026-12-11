@@ -89,6 +89,8 @@ services:
     image: ${IMAGE_PREFIX:?}-frontend:${APP_VERSION:?}
     environment:
       BACKEND_URL: http://backend:8000
+      BUYMEACOFFEE_SLUG: ${BUYMEACOFFEE_SLUG:-}
+      CONTACT_URL: ${CONTACT_URL:-}
     depends_on: [backend]
 
   redis:
