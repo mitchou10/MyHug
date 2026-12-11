@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
+import { BuyMeACoffee } from '@/components/BuyMeACoffee'
 import { UserMenu } from '@/components/UserMenu'
 import {
   Sidebar,
@@ -32,6 +33,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
+        <BuyMeACoffee className="mx-2" />
         <UserMenu />
       </SidebarFooter>
     </Sidebar>
