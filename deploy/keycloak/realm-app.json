@@ -1,7 +1,7 @@
 {
   "realm": "app",
-  "displayName": "App",
-  "displayNameHtml": "App",
+  "displayName": "MyHug",
+  "displayNameHtml": "MyHug",
   "loginTheme": "app",
   "enabled": true,
   "sslRequired": "external",
