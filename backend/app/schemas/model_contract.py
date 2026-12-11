@@ -84,6 +84,11 @@ class TrainedOnIn(BaseModel):
     version: int | None = Field(None, ge=1, description="The version of the dataset: it must exist")
     split: str | None = Field(None, max_length=50)
     task: TaskName | None = Field(None, description="The kind of task whose answers it was trained on")
+    annotation: str | None = Field(
+        None,
+        max_length=100,
+        description="The name of the annotation (a task of the dataset) whose answers it was trained on: it must exist",
+    )
     rows: int | None = Field(None, ge=0, le=10**12)
     role: Literal["train", "validation", "pretrain", "fine-tune"] = "train"
 
@@ -97,6 +102,8 @@ class TrainedOnOut(BaseModel):
     version: int | None
     split: str | None
     task: str | None
+    # The annotation whose answers it was trained on, when it says so (its name; its dataset is `dataset`).
+    annotation: str | None = None
     rows: int | None
     role: str
 

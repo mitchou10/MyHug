@@ -260,6 +260,8 @@ export interface TrainedOn {
   version: number | null
   split: string | null
   task: string | null
+  /** The annotation (a task of the dataset) whose answers it was trained on, when the version says so. */
+  annotation: string | null
   rows: number | null
   role: string
 }
@@ -274,6 +276,7 @@ export interface TrainedOnDataset {
   datasetVersion: number | null
   split: string | null
   task: string | null
+  annotation: string | null
   rows: number | null
   role: string
   createdAt: string

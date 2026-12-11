@@ -114,12 +114,12 @@ export const toMember = (member: WireMember): Member => ({
 })
 
 export const toTrainedOn = (l: WireTrainedOn): TrainedOn => ({
-  dataset: l.dataset ?? null, private: l.private, version: l.version, split: l.split ?? null, task: l.task ?? null, rows: l.rows ?? null, role: l.role,
+  dataset: l.dataset ?? null, private: l.private, version: l.version, split: l.split ?? null, task: l.task ?? null, annotation: l.annotation ?? null, rows: l.rows ?? null, role: l.role,
 })
 
 export const toTrainedOnDataset = (l: WireTrainedOnDataset): TrainedOnDataset => ({
   model: l.model, version: l.version, label: l.label ?? null, description: l.description, tasks: l.tasks, datasetVersion: l.dataset_version,
-  split: l.split ?? null, task: l.task ?? null, rows: l.rows ?? null, role: l.role, createdAt: l.created_at,
+  split: l.split ?? null, task: l.task ?? null, annotation: l.annotation ?? null, rows: l.rows ?? null, role: l.role, createdAt: l.created_at,
 })
 
 export const toRuntime = (r: WireRuntime): ModelRuntime => ({

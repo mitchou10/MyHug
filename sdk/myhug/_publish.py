@@ -18,19 +18,21 @@ FREE_PREFIX = "x_"
 
 @dataclass(frozen=True)
 class Trained:
-    """A dataset a version was trained on: `Trained("ada/reviews", version=3, split="train", rows=8000)`."""
+    """A dataset a version was trained on: `Trained("ada/reviews", version=3, split="train", rows=8000)`. `annotation`: the name of the annotation (a task
+    of the dataset) whose answers it learnt from."""
 
     dataset: str
     version: int | None = None
     split: str | None = None
     task: str | None = None
+    annotation: str | None = None
     rows: int | None = None
     role: str = "train"
 
     def body(self) -> dict[str, Any]:
         given = {
             "dataset": self.dataset, "version": self.version, "split": self.split, "task": self.task,
-            "rows": self.rows, "role": self.role,
+            "annotation": self.annotation, "rows": self.rows, "role": self.role,
         }  # fmt: skip
         return {k: v for k, v in given.items() if v is not None}
 

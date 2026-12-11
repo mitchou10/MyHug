@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatCount } from '../format'
 import type { Dataset } from '../mockData'
 import { useProgress, useTasks } from './api/tasks'
+import { ModelsTrainedOnDataset } from '@/features/models/components/ModelsTrainedOnDataset'
 import { isElement, isProposableImage, isProposableTimed, type ApiTask } from './api/types'
 import { ApiPreannotationDialog } from './ApiPreannotationDialog'
 import { EditTaskDialog } from './EditTaskDialog'
@@ -64,6 +65,7 @@ function TaskCard({ task, address, onEdit }: { task: ApiTask; address: string; o
             {EXPORTS[task.type]!.map((f) => <a key={f} href={`/api/tasks/${task.id}/export?format=${f}`} download className="font-medium text-foreground underline underline-offset-2">{f}</a>)}
           </p>
         )}
+        <div className="relative z-10"><ModelsTrainedOnDataset owner={address.split('/')[0]} name={address.split('/')[1]} annotation={task.name} /></div>
         {train && <TrainingDialog task={task} open onOpenChange={(o) => !o && setTrain(false)} />}
         {pre && <ApiPreannotationDialog task={task} open onOpenChange={(o) => !o && setPre(false)} />}
       </CardContent>

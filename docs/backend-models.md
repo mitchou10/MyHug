@@ -596,6 +596,13 @@ n'est pas lu, et la base refuse ce qui n'a pas de sens (`done` sans résultat, u
 - **`status`**: `uploading` (les prédictions arrivent), `pending` (un worker doit calculer), `running`, `done`, `failed`
   (avec sa raison), `stopped`.
 
+**Entraîné sur une annotation.** Un lien « entraîné sur » (`trained_on`) d'une version peut dire en plus `annotation`: le nom
+de la tâche d'annotation du dataset dont les réponses ont servi (`Trained("ada/reviews", annotation="sentiment")` dans le SDK).
+Elle doit exister dans ce dataset, et si `task` est donné il doit être de son type (sinon il en est tiré). Un modèle entraîné
+par la plateforme (#entraînement) le dit lui-même. `GET /api/datasets/{owner}/{name}/models?annotation=…` ne garde que les
+modèles entraînés sur cette annotation; la page d'une annotation les liste, et celle d'une version dit sur quelle annotation
+elle a appris. Le lien suit la tâche (clé étrangère, `SET NULL` si elle est supprimée) mais son nom est gardé.
+
 **Le parcours**
 1. `POST …/evaluations` (qui peut modifier le modèle): la version, la tâche, le dataset (`owner/name`, qu'on peut lire),
    son split, la colonne cible, éventuellement une colonne clé (qui dit de quel élément parle une ligne; sinon c'est la
