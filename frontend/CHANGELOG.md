@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.54.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.53.0...frontend-v0.54.0) (2026-12-11)
+
+
+### Features
+
+* **frontend:** a Contact page, linked from the footer and the profile menu ([829e609](https://github.com/mitchou10/MyHug/commit/829e60998c7acc2708885e1a69b9e9c4a89f905a))
+* **frontend:** keep the Buy me a coffee button in the sidebar of the app ([5593868](https://github.com/mitchou10/MyHug/commit/5593868be1c0d97663b34b1571c8b1170ad3a17e))
+
 ## [0.53.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.52.1...frontend-v0.53.0) (2026-12-11)
 
 
