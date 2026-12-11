@@ -578,6 +578,13 @@ n'est pas lu, et la base refuse ce qui n'a pas de sens (`done` sans résultat, u
 - **Les métriques sont définies à un seul endroit**, `app/metrics.py`, et listées par `GET /api/metrics` (connecté): pour
   chaque tâche, ses métriques (`id`, nom, `higher`: plus haut = mieux, `primary`: la principale) et celles montrées par
   défaut. Le frontend et le SDK la lisent: pas de liste en double. Un test vérifie que chaque tâche d'un modèle en a.
+- **Les tâches mesurées** (`MEASURABLE`): celles dont la vérité est **une colonne** du dataset. S'y ajoutent `preference` (un
+  juge de paires: la colonne cible vaut `A`, `B` ou `tie` et les prédictions aussi; on mesure s'il dit ce que les gens ont
+  dit, comme une classification: exactitude, précision, rappel, F1 macro) et les notes (`image_rating`, `audio_rating`,
+  `video_rating`, `timeseries_rating`: un nombre sur l'échelle, comme une régression). `text_to_text` (BLEU, ROUGE) et
+  les autres ne sont **pas** calculées: une évaluation en est refusée, on ne peut que les **déclarer**.
+  Le taux de victoire d'un modèle qui a *écrit* les réponses d'une paire n'est pas là: il demande de dire quelle colonne
+  vient de quel modèle.
 - Une évaluation garde **toutes** les métriques de sa tâche (`results`); `shown` est la liste de celles que son auteur
   montre aux autres. Un lecteur du modèle ne voit que celles-là (`hidden` dit combien manquent); ceux qui peuvent
   modifier le modèle voient tout.

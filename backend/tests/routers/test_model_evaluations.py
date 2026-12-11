@@ -54,7 +54,7 @@ async def start(
 ) -> None:
     """A model of ada's with one version, and a dataset of hers with a train and a test split, read by the worker."""
     login("u1", "ada")
-    await create(client, tasks=["classification", "regression"], **model)
+    await create(client, **{"tasks": ["classification", "regression"], **model})
     await register(db, "ada/sentiment-fr")
     await create_dataset(client)
     await push(client, part("train.csv", TRAIN), part("test.csv", TEST), address=f"/api/datasets/{DATASET}")
@@ -588,3 +588,19 @@ async def test_the_database_refuses_what_cannot_be_right(client, login, db, work
             await db.execute(update(ModelEvaluation).where(ModelEvaluation.id == evaluation["id"]).values(**change))
             await db.flush()
         await db.rollback()
+
+
+# ---- the new kinds of task: measured only where a figure can be computed
+
+
+async def test_a_judge_of_pairs_and_a_rating_are_measured_and_the_texts_a_model_writes_are_not(
+    client, login, db, work, queue
+) -> None:
+    await start(client, login, db, work, tasks=["preference", "image_rating", "text_to_text"])
+    listed = {t["task"]: t for t in (await client.get("/api/metrics")).json()}
+    assert [m["id"] for m in listed["preference"]["metrics"]][:2] == ["accuracy", "precision"]
+    assert next(m for m in listed["image_rating"]["metrics"] if m["primary"])["id"] == "mae"
+    assert (await client.post(URL, json=body(task="preference"))).status_code == 201
+    assert (await client.post(URL, json=body(task="audio_rating"))).status_code == 422  # a model that does not do it
+    refused = await client.post(URL, json=body(task="text_to_text"))
+    assert refused.status_code == 422 and "does not compute the metrics of text_to_text" in refused.json()["detail"]
