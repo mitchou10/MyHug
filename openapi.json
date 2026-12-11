@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "app",
-    "version": "0.52.0"
+    "version": "0.53.0"
   },
   "paths": {
     "/api/auth/login": {
@@ -19194,7 +19194,7 @@
           "backend_version": {
             "type": "string",
             "title": "Backend Version",
-            "default": "0.52.0"
+            "default": "0.53.0"
           }
         },
         "type": "object",
