@@ -452,6 +452,10 @@
         "text_to_text": {
           "title": "Texte vers texte",
           "hint": "Écrire le texte que chaque ligne doit donner : une traduction, un résumé, une réécriture, une réponse."
+        },
+        "preference": {
+          "title": "Préférence",
+          "hint": "Comparer deux réponses à une consigne : laquelle est la meilleure, ou égalité."
         }
       },
       "labelName": "Nom du label",
@@ -1069,6 +1073,28 @@
         "referenceHint": "Montrée à côté de la source, pour comparer. Ce n'est pas une réponse.",
         "instructionPlaceholder": "ex. Traduire en français",
         "maxAnswers": "Textes par ligne (1 à 5)"
+      },
+      "preference": {
+        "prompt": "Consigne",
+        "outputA": "Première réponse",
+        "outputB": "Seconde réponse",
+        "promptColumn": "Colonne de la consigne (facultatif)",
+        "noPrompt": "Pas de consigne",
+        "outputAColumn": "Colonne de la première réponse",
+        "outputBColumn": "Colonne de la seconde réponse",
+        "outputsHint": "Les deux réponses à comparer, par exemple celles de deux modèles. Chaque annotateur les voit dans un ordre aléatoire.",
+        "criteria": "Critères (facultatif)",
+        "criteriaPlaceholder": "ex. utile, exact, concis",
+        "criteriaHint": "Séparés par des virgules. L'annotateur coche ce qui a fait son choix.",
+        "instruction": "Instruction",
+        "instructionPlaceholder": "ex. Choisis la réponse que tu préfèrerais recevoir",
+        "left": "Celle de gauche est meilleure",
+        "right": "Celle de droite est meilleure",
+        "tie": "Égalité",
+        "question": "Laquelle est la meilleure ?",
+        "why": "Ce qui a fait le choix",
+        "outputLabel": "Réponse {{n}}",
+        "hint": "1 gauche · 2 droite · 3 égalité · Entrée pour valider"
       }
     },
     "loading": "Chargement…",

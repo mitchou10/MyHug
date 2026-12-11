@@ -29,6 +29,9 @@ export const toTask = (wire: WireTask): ApiTask => ({
   scale: scaleOf(wire.config as Record<string, unknown>),
   instruction: String((wire.config as { instruction?: unknown }).instruction ?? ''),
   referenceColumn: String((wire.config as { reference_column?: unknown }).reference_column ?? ''),
+  promptColumn: String((wire.config as { prompt_column?: unknown }).prompt_column ?? ''),
+  outputColumns: ((wire.config as { output_columns?: unknown }).output_columns as string[] | undefined) ?? [],
+  criteria: ((wire.config as { criteria?: unknown }).criteria as string[] | undefined) ?? [],
   maxAnswers: Number((wire.config as { max_answers?: unknown }).max_answers ?? 1),
   multiple: Boolean((wire.config as { multiple?: unknown }).multiple),
   maxPoints: Number((wire.config as { max_points?: unknown }).max_points ?? 500),
@@ -59,6 +62,8 @@ export const toAnswer = (wire: WireAnswer): ApiAnswer => ({
   cellWarnings: wire.cell_warnings.map((w) => ({ column: w.column, value: w.value, formats: w.formats })),
   labels: wire.labels,
   captions: wire.captions,
+  criteria: wire.criteria ?? [],
+  shownFirst: wire.shown_first ?? null,
   objects: wire.objects.map((o) => ({ labelId: o.label_id, points: o.points.map(([x, y]) => [x, y] as [number, number]), reason: o.reason })),
   keypoints: wire.keypoints.map((k) => ({ instance: k.instance, labelId: k.label_id, x: k.x, y: k.y, occluded: k.occluded })),
   regions: wire.regions.map((r) => ({ start: r.start, end: r.end, track: r.track, labelIds: r.label_ids, text: r.text, reason: r.reason })),
@@ -84,6 +89,8 @@ export const toProposal = (wire: WireProposal): ApiProposal => {
       cellWarnings: [],
       labels: p.labels ?? [],
       captions: p.captions ?? [],
+      criteria: [],
+      shownFirst: null,
       objects: (p.objects ?? []).map((o) => ({ labelId: o.label_id, points: o.points.map(([x, y]) => [x, y] as [number, number]), reason: o.reason ?? null })),
       keypoints: (p.keypoints ?? []).map((k) => ({ instance: k.instance, labelId: k.label_id, x: k.x, y: k.y, occluded: k.occluded ?? false })),
       regions: (p.regions ?? []).map((r) => ({ start: r.start, end: r.end, track: r.track ?? 0, labelIds: r.label_ids ?? [], text: r.text ?? null, reason: r.reason ?? null })),
@@ -127,7 +134,7 @@ export const toRows = (wire: WireRows): ApiRows => ({
   total: wire.total,
   left: wire.left ?? null,
   columns: wire.columns,
-  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, reference: r.reference ?? null, values: r.values, mine: r.mine && toAnswer(r.mine), proposal: r.proposal && toProposal(r.proposal), image: r.image, media: r.media ? toMedia(r.media) : null, series: r.series ? toSeries(r.series) : null })),
+  rows: wire.rows.map((r) => ({ rowIndex: r.row_index, text: r.text, reference: r.reference ?? null, outputs: r.outputs ?? null, shownFirst: r.shown_first ?? null, values: r.values, mine: r.mine && toAnswer(r.mine), proposal: r.proposal && toProposal(r.proposal), image: r.image, media: r.media ? toMedia(r.media) : null, series: r.series ? toSeries(r.series) : null })),
 })
 
 export const toProgress = (wire: WireProgress): ApiProgress => ({

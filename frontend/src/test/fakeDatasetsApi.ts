@@ -13,6 +13,7 @@ const T = '2026-11-01T09:00:00Z'
 const fail = (status: number, detail: string) => new Reply(status, { detail })
 
 const TEXTUAL = ['classification', 'ner', 'qa', 'text_to_text']
+const PREFERENCE = ['preference']
 const TABULAR = ['row_label', 'regression', 'cell_review']
 const COLUMNAR = ['column_schema']
 const GEOMETRIC = ['image_detection', 'image_segmentation', 'image_polyline']
@@ -31,6 +32,7 @@ const configOf = (task: SeedTask): Record<string, unknown> =>
     : CHOOSING.includes(task.type ?? '') ? { multiple: task.multiple ?? false }
       : REGIONAL.includes(task.type ?? '') ? { tracks: task.tracks ?? ['Track 1'] }
       : GEOMETRIC.includes(task.type ?? '') ? { max_points: task.maxPoints ?? 500 }
+      : task.type === 'preference' ? { prompt_column: task.promptColumn ?? null, output_columns: task.outputColumns ?? [], criteria: task.criteria ?? [], instruction: task.instruction ?? '' }
       : [...TABULAR, ...COLUMNAR, ...IMAGES].includes(task.type ?? '') ? {} : { text_column: task.textColumn ?? 'text', ...(task.type === 'text_to_text' ? { reference_column: task.referenceColumn ?? null, instruction: task.instruction ?? '', max_answers: task.maxAnswers ?? 1 } : {}) }
 
 const scaleError = (s: { min?: unknown; max?: unknown; step?: unknown } | undefined) =>
@@ -85,11 +87,15 @@ export interface SeedDataset {
 export interface SeedTask {
   dataset: string
   name: string
-  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints' | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating' | 'text_to_text' | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'video_tracking' | 'timeseries_segments'
+  type?: 'classification' | 'ner' | 'qa' | 'row_label' | 'regression' | 'cell_review' | 'column_schema' | 'image_classification' | 'image_caption' | 'image_vqa' | 'image_detection' | 'image_segmentation' | 'image_polyline' | 'image_keypoints' | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating' | 'text_to_text' | 'preference' | 'audio_classification' | 'audio_caption' | 'video_classification' | 'video_caption' | 'timeseries_classification' | 'timeseries_caption' | 'audio_segments' | 'audio_transcription' | 'video_segments' | 'video_tracking' | 'timeseries_segments'
   /** A text to text task: what is asked, the column to compare with, and how many texts a row takes. */
   instruction?: string
   referenceColumn?: string
   maxAnswers?: number
+  /** A preference: the column of the prompt, the two columns of outputs, the criteria to tick. */
+  promptColumn?: string
+  outputColumns?: string[]
+  criteria?: string[]
   /** A classification of images: an image may have several labels. */
   multiple?: boolean
   maxPoints?: number
@@ -252,7 +258,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       const found = datasets.find((s) => `${s.wire.owner}/${s.wire.name}` === task.dataset)!
       const wire: WireTask = {
         id: uuid(), dataset: task.dataset, name: task.name, type: task.type ?? 'classification', status: task.status ?? 'open', config: configOf(task),
-        labels: (task.labels ?? []).map((name, position) => labelOf(uuid(), position, { name })), created_by_username: task.createdBy ?? found.wire.owner,
+        labels: (task.type === 'preference' ? ['A', 'B', 'tie'] : (task.labels ?? [])).map((name, position) => labelOf(uuid(), position, { name })), created_by_username: task.createdBy ?? found.wire.owner,
         created_at: T, can_edit: false, can_annotate: true,
       }
       stored.push({ wire, answers: new Map(), columns: new Map(), runs: [], proposals: [], decisions: [] })
@@ -273,11 +279,14 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
   }
   const splitsOf = (s: StoredDataset) => Object.keys(s.rows)
   const pick = (s: StoredDataset, wanted: string | null) => (wanted && s.rows[wanted] ? wanted : splitsOf(s).includes('train') ? 'train' : splitsOf(s)[0])
+  /** The two outputs of a row (task order), and which one is shown first: A on the even rows, B on the odd ones. */
+  const preferenceOf = (t: StoredTask, s: StoredDataset, row: unknown[], index: number) => ({ outputs: ((t.wire.config as { output_columns: string[] }).output_columns).map((c) => cellOf(s, row, c)), shown_first: index % 2 ? 'B' : 'A' })
   const referenceOf = (t: StoredTask, s: StoredDataset, row: unknown[]) => {
     const column = (t.wire.config as { reference_column?: string | null }).reference_column
     return column ? String(row[s.wire.columns!.findIndex((c) => c.name === column)] ?? '') : null
   }
-  const textOf = (t: StoredTask, s: StoredDataset, row: unknown[]) => String(row[s.wire.columns!.findIndex((c) => c.name === (t.wire.config as { text_column: string }).text_column)] ?? '')
+  const cellOf = (s: StoredDataset, row: unknown[], column: string | null | undefined) => (column ? String(row[s.wire.columns!.findIndex((c) => c.name === column)] ?? '') : '')
+  const textOf = (t: StoredTask, s: StoredDataset, row: unknown[]) => t.wire.type === 'preference' ? cellOf(s, row, (t.wire.config as { prompt_column?: string | null }).prompt_column) : String(row[s.wire.columns!.findIndex((c) => c.name === (t.wire.config as { text_column: string }).text_column)] ?? '')
 
   function handle(url: string, init: RequestInit = {}): Reply | undefined {
     const instead = api.intercept?.(url, init)
@@ -408,16 +417,23 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         if (IMAGES.includes(data.type) && s.wire.modality !== String(data.type).split('_')[0]) return fail(422, 'A task needs a dataset of its modality')
         if (!IMAGES.includes(data.type) && ['image', 'audio', 'video', 'timeseries'].includes(s.wire.modality as string)) return fail(422, 'A dataset of media is annotated with tasks on media')
         if (TEXTUAL.includes(data.type) && !s.wire.columns!.some((c) => c.name === data.text_column)) return fail(422, `The dataset has no column '${data.text_column}'`)
-        if (![...TEXTUAL, ...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type)) return fail(422, 'Unknown kind of task')
+        if (![...TEXTUAL, ...PREFERENCE, ...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type)) return fail(422, 'Unknown kind of task')
+        if (data.type === 'preference') {
+          const names = s.wire.columns!.map((c) => c.name)
+          const outputs = (data.output_columns ?? []) as string[]
+          if (outputs.length !== 2 || outputs[0] === outputs[1] || !outputs.every((c) => names.includes(c))) return fail(422, 'A preference compares two different columns of the dataset')
+          if (data.prompt_column && (!names.includes(data.prompt_column) || outputs.includes(data.prompt_column))) return fail(422, 'The prompt is a column of its own')
+          if (data.text_column || data.labels?.length) return fail(422, 'A preference has no text column and no labels')
+        }
         if (['qa', 'regression', 'image_vqa', 'text_to_text', ...CAPTIONING, ...RATING].includes(data.type) && data.labels?.length) return fail(422, 'A task of this kind has no labels')
         if (['row_label', 'cell_review', 'column_schema', ...CHOOSING, ...GEOMETRIC, 'image_keypoints', 'audio_segments', 'video_segments', 'video_tracking', 'timeseries_segments'].includes(data.type) && !data.labels?.length) return fail(422, 'A task of this kind needs labels')
         if (data.max_points !== undefined && (!GEOMETRIC.includes(data.type) || data.max_points < 3 || data.max_points > 5000)) return fail(422, 'A shape has between 3 and 5000 points at most')
         if (data.multiple && !CHOOSING.includes(data.type)) return fail(422, 'Only a classification of images can allow several labels')
         if ([...TABULAR, ...COLUMNAR, ...IMAGES].includes(data.type) && data.text_column) return fail(422, 'A task on a table has no text column')
         if ((data.type === 'regression' || RATING.includes(data.type)) && scaleError(data.scale)) return fail(422, 'The scale is not valid')
-        const wire = api.addTask({ dataset: `${s.wire.owner}/${s.wire.name}`, name: data.name, type: data.type, textColumn: data.text_column, instruction: data.instruction, referenceColumn: data.reference_column, maxAnswers: data.max_answers, multiple: data.multiple, maxPoints: data.max_points, tracks: data.tracks, scale: data.scale && { ...data.scale, min_label: data.scale.min_label ?? null, max_label: data.scale.max_label ?? null }, labels: [], createdBy: user.username })
+        const wire = api.addTask({ dataset: `${s.wire.owner}/${s.wire.name}`, name: data.name, type: data.type, textColumn: data.text_column, instruction: data.instruction, referenceColumn: data.reference_column, promptColumn: data.prompt_column, outputColumns: data.output_columns, criteria: data.criteria, maxAnswers: data.max_answers, multiple: data.multiple, maxPoints: data.max_points, tracks: data.tracks, scale: data.scale && { ...data.scale, min_label: data.scale.min_label ?? null, max_label: data.scale.max_label ?? null }, labels: [], createdBy: user.username })
         const task = stored.find((t) => t.wire.id === wire.id)!
-        task.wire.labels = (data.labels as (Partial<WireLabel> & { name: string })[]).map((l, position) => labelOf(uuid(), position, l))
+        if (data.type !== 'preference') task.wire.labels = (data.labels as (Partial<WireLabel> & { name: string })[]).map((l, position) => labelOf(uuid(), position, l))
         return new Reply(201, taskView(task))
       }
       return undefined
@@ -452,7 +468,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         split: proposal.split, row_index: proposal.row_index, status: 'submitted', source: 'human', origin: 'model_accepted', proposal_id: proposal.id, label_id: p.label_id ?? null, reason: p.reason ?? null, value: p.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(owner.answers.size).padStart(2, '0')}Z`,
         spans: (p.spans ?? []).map((x) => ({ label_id: x.label_id, start: x.start, end: x.end, text: '', value: x.value ?? null, reason: x.reason ?? null })),
         pairs: (p.pairs ?? []).map((x) => ({ question: x.question, answer: x.answer ?? '', answer_span: x.answer_span ?? null, sources: [], reason: x.reason ?? null })),
-        warnings: [], cells: (p.cells ?? []).map((x, i) => ({ column: x.column, position: i, issue_label_id: x.issue_label_id, original_value: null, corrected_value: x.corrected_value ?? null, reason: x.reason ?? null })), cell_warnings: [], labels: p.labels ?? [], captions: p.captions ?? [], objects: [], keypoints: [], regions: [], tracks: [],
+        warnings: [], cells: (p.cells ?? []).map((x, i) => ({ column: x.column, position: i, issue_label_id: x.issue_label_id, original_value: null, corrected_value: x.corrected_value ?? null, reason: x.reason ?? null })), cell_warnings: [], labels: p.labels ?? [], captions: p.captions ?? [], criteria: [], shown_first: null, objects: [], keypoints: [], regions: [], tracks: [],
       }
       owner.answers.set(`${proposal.split}/${proposal.row_index}`, answer)
       decide(owner, proposal, 'accepted', 0, data.decision_ms ?? null)
@@ -673,7 +689,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
         return new Reply(200, { split, splits: splitsOf(dataset), total: picked.length, columns, rows })
       }
       if (params.get('filter') && params.get('filter') !== 'all') return fail(422, 'Only the rows of a table can be filtered and sorted')
-      const rows = all.slice(offset, offset + limit).map((row, i) => ({ row_index: offset + i, text: textOf(task, dataset, row), reference: referenceOf(task, dataset, row), values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: proposalOf(task, split, offset + i), image: null }))
+      const rows = all.slice(offset, offset + limit).map((row, i) => ({ row_index: offset + i, text: textOf(task, dataset, row), reference: referenceOf(task, dataset, row), ...(task.wire.type === 'preference' ? preferenceOf(task, dataset, row, offset + i) : {}), values: [], mine: task.answers.get(`${split}/${offset + i}`) ?? null, proposal: proposalOf(task, split, offset + i), image: null }))
       return new Reply(200, { split, splits: splitsOf(dataset), total: all.length, columns: [], rows })
     }
 
@@ -688,7 +704,7 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
       const text = TABULAR.includes(task.wire.type) ? '' : textOf(task, dataset, rowCells)
       const type = task.wire.type
       if (data.label_id && !task.wire.labels.some((l) => l.id === data.label_id)) return fail(422, 'This label does not exist')
-      if (!['classification', 'row_label', ...CHOOSING].includes(type) && data.label_id) return fail(422, 'This task has no single label')
+      if (!['classification', 'row_label', 'preference', ...CHOOSING].includes(type) && data.label_id) return fail(422, 'This task has no single label')
       if (type !== 'regression' && !RATING.includes(type) && data.value !== undefined && data.value !== null) return fail(422, 'Only a regression or a rating is answered with a number')
       if (type === 'regression' || RATING.includes(type)) {
         const { min, max } = task.wire.config as { min: number; max: number }
@@ -833,10 +849,17 @@ export function createFakeDatasetsApi(user: FakeUser | null, seed: SeedDataset[]
           if (corrected && !matchesFormats(corrected, reference.formats, reference.value_type)) cellWarnings.push({ column: c.column, value: corrected, formats: reference.formats, code: 'format_mismatch' })
         }
       }
+      const criteria: string[] = []
+      if (type === 'preference') {
+        if (!data.label_id && (data.status ?? 'submitted') === 'submitted') return fail(422, 'Say which one is better, or a tie')
+        const known = (task.wire.config as { criteria?: string[] }).criteria ?? []
+        for (const c of (data.criteria ?? []) as string[]) if (!known.includes(c)) return fail(422, `This criterion is not one of the task: ${c}`)
+        criteria.push(...known.filter((c) => ((data.criteria ?? []) as string[]).includes(c)))
+      } else if (data.criteria?.length) return fail(422, 'Only a preference has criteria')
       if (['classification', 'row_label'].includes(type) && !data.label_id && (data.status ?? 'submitted') === 'submitted') return fail(422, 'An answer needs a label')
       const answer: WireAnswer = {
         split: decodeURIComponent(annotation[1]), row_index: Number(annotation[2]), status: data.status ?? 'submitted', source: 'human', origin: 'human', proposal_id: null, label_id: data.label_id ?? null,
-        reason: data.reason ?? null, value: data.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`, spans, pairs, warnings, cells, cell_warnings: cellWarnings, labels: choices, captions, objects, keypoints, regions, tracks,
+        reason: data.reason ?? null, value: data.value ?? null, version_number: 1, updated_at: `2026-11-02T09:00:${String(task.answers.size).padStart(2, '0')}Z`, spans, pairs, warnings, cells, cell_warnings: cellWarnings, labels: choices, captions, criteria, shown_first: type === 'preference' ? (Number(annotation[2]) % 2 ? 'B' : 'A') : null, objects, keypoints, regions, tracks,
       }
       const linked = data.proposal_id ? task.proposals.find((p) => p.id === data.proposal_id && `${p.split}/${p.row_index}` === key) : undefined
       if (data.proposal_id && !linked) return fail(404, 'This proposal does not exist')
