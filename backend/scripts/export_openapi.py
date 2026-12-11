@@ -15,6 +15,9 @@ from typing import Any
 from app.main import app
 
 PREFIX = "#/components/schemas/"
+# The version of the release is not in the file: a release changes `pyproject.toml` and nothing regenerates this file,
+# so a version in it would make the check fail after every release. The live `/api/openapi.json` has the real one.
+PINNED_VERSION = "0.0.0"
 OUTPUT = Path(__file__).resolve().parents[2] / "openapi.json"
 
 
@@ -44,6 +47,11 @@ def schema() -> dict[str, Any]:
         pending.extend(more - wanted)
         wanted |= more
     document["components"]["schemas"] = {name: value for name, value in schemas.items() if name in wanted}
+    document["info"]["version"] = PINNED_VERSION
+    for found in document["components"]["schemas"].values():
+        version = found.get("properties", {}).get("backend_version")
+        if version is not None:
+            version["default"] = PINNED_VERSION
     return document
 
 

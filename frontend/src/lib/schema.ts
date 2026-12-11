@@ -5790,7 +5790,7 @@ export interface components {
             avatar_version: number | null;
             /**
              * Backend Version
-             * @default 0.53.0
+             * @default 0.0.0
              */
             backend_version: string;
         };
