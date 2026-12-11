@@ -1444,6 +1444,23 @@
   },
   "annotations": {
     "title": "Annotations",
+    "wizard": {
+      "title": "Nouvelle annotation",
+      "steps": "Étapes",
+      "step": {
+        "dataset": "Dataset",
+        "task": "Tâche",
+        "settings": "Paramètres"
+      },
+      "hint": {
+        "dataset": "Choisissez le dataset à annoter.",
+        "task": "Choisissez ce que les annotateurs doivent faire.",
+        "settings": "Nommez la tâche et réglez-la."
+      },
+      "next": "Suivant",
+      "back": "Retour",
+      "refused": "Vous ne pouvez pas ajouter de tâche à ce dataset : seuls son propriétaire et ses mainteneurs le peuvent. Choisissez-en un autre."
+    },
     "subtitle": "Toutes les tâches d'annotation des datasets que vous voyez, et où vous en êtes sur chacune.",
     "search": "Rechercher une tâche…",
     "type": "Type de tâche",

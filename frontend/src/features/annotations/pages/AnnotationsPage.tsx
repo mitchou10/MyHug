@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Container } from '@/components/Container'
@@ -10,6 +10,7 @@ import type { ApiTaskType } from '@/features/datasets/annotation/api/types'
 import { cn } from '@/lib/utils'
 import { useAnnotationList } from '../api/annotations'
 import { AnnotationCard } from '../components/AnnotationCard'
+import { NewAnnotationWizard } from '../components/NewAnnotationWizard'
 import { NO_FILTERS, STATUSES, type AnnotationFilters } from '../types'
 
 /** The kinds of task a person can look for, in the order of the dataset's own page. */
@@ -25,13 +26,19 @@ const TYPES: ApiTaskType[] = [
 export function AnnotationsPage() {
   const { t } = useTranslation()
   const [filters, setFilters] = useState<AnnotationFilters>(NO_FILTERS)
+  const [creating, setCreating] = useState(false)
   const set = (changes: Partial<AnnotationFilters>) => setFilters((old) => ({ ...old, ...changes }))
   const list = useAnnotationList({ ...filters, q: useDeferredValue(filters.q) })
 
   return (
     <Container className="max-w-6xl py-6">
-      <h1 className="text-3xl font-semibold">{t('annotations.title')}</h1>
-      <p className="mt-1 text-muted-foreground">{t('annotations.subtitle')}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-semibold">{t('annotations.title')}</h1>
+          <p className="mt-1 text-muted-foreground">{t('annotations.subtitle')}</p>
+        </div>
+        <Button onClick={() => setCreating(true)}><Plus />{t('annotations.wizard.title')}</Button>
+      </div>
 
       <div className="mt-6 space-y-4">
         <div className="flex flex-wrap gap-3">
@@ -68,6 +75,7 @@ export function AnnotationsPage() {
           </>
         ) : <p className="mt-10 text-center text-muted-foreground">{t('annotations.none')}</p>}
       </div>
+      <NewAnnotationWizard open={creating} onOpenChange={setCreating} />
     </Container>
   )
 }

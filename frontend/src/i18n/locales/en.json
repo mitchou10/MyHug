@@ -1444,6 +1444,23 @@
   },
   "annotations": {
     "title": "Annotations",
+    "wizard": {
+      "title": "New annotation",
+      "steps": "Steps",
+      "step": {
+        "dataset": "Dataset",
+        "task": "Task",
+        "settings": "Settings"
+      },
+      "hint": {
+        "dataset": "Choose the dataset to annotate.",
+        "task": "Choose what the annotators are asked to do.",
+        "settings": "Name the task and set it up."
+      },
+      "next": "Next",
+      "back": "Back",
+      "refused": "You cannot add a task to this dataset: only its owner and its maintainers can. Choose another one."
+    },
     "subtitle": "Every annotation task of the datasets you can see, and where you stand on each.",
     "search": "Search tasks…",
     "type": "Type of task",

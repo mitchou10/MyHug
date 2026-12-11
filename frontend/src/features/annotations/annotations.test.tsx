@@ -99,3 +99,46 @@ it('searches, filters by kind of task and by the tasks I made, and says so when 
   expect(await screen.findByText('No task matches.')).toBeInTheDocument()
   expect(within(document.body).queryByRole('progressbar')).not.toBeInTheDocument()
 })
+
+// ---- a new annotation, step by step
+
+it('makes a task step by step: the dataset, then what to ask, then how, and opens it', async () => {
+  const user = userEvent.setup()
+  const backend = await open()
+  await user.click(await screen.findByRole('button', { name: 'New annotation' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByRole('listitem', { current: 'step' })).toHaveTextContent('Dataset')
+  expect(within(dialog).getByRole('button', { name: 'Next' })).toBeDisabled()
+
+  await user.click(await within(dialog).findByRole('button', { name: /bob\/reviews/ }))
+  await user.click(within(dialog).getByRole('button', { name: 'Next' }))
+  expect(await within(dialog).findByRole('button', { name: /Entity extraction/ })).toBeInTheDocument()
+  expect(within(dialog).getByRole('listitem', { current: 'step' })).toHaveTextContent('Task')
+  await user.click(within(dialog).getByRole('button', { name: 'Next' }))
+
+  expect(within(dialog).getByRole('listitem', { current: 'step' })).toHaveTextContent('Settings')
+  expect(within(dialog).getByRole('button', { name: 'Create' })).toBeDisabled()
+  await user.type(within(dialog).getByLabelText('Name'), 'Mood')
+  for (const label of ['joy', 'anger']) {
+    await user.click(within(dialog).getByRole('button', { name: 'Add a label' }))
+    const inner = (await screen.findAllByRole('dialog')).at(-1)!
+    await user.type(within(inner).getByLabelText('Label name'), label)
+    await user.click(within(inner).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+  }
+  await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+  await waitFor(() => expect(backend.datasets.tasks.some((t) => t.wire.name === 'Mood')).toBe(true))
+  const made = backend.datasets.tasks.find((t) => t.wire.name === 'Mood')!.wire
+  expect(made.labels.map((l) => l.name)).toEqual(['joy', 'anger'])
+  expect(backend.router.state.location.pathname).toBe(`/datasets/bob/reviews/annotate/${made.id}`)
+})
+
+it('keeps the person from going on with a dataset they cannot add a task to', async () => {
+  const user = userEvent.setup()
+  await open()
+  await user.click(await screen.findByRole('button', { name: 'New annotation' }))
+  const dialog = await screen.findByRole('dialog')
+  await user.click(await within(dialog).findByRole('button', { name: /lab\/shared/ }))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('You cannot add a task to this dataset')
+  expect(within(dialog).getByRole('button', { name: 'Next' })).toBeDisabled()
+})
