@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.74.0](https://github.com/mitchou10/MyHug/compare/v0.73.0...v0.74.0) (2026-12-11)
+
+
+### Features
+
+* **deploy:** a "we'll be back soon" page while the app does not answer ([d50bcb4](https://github.com/mitchou10/MyHug/commit/d50bcb42316692996a8cd14b21bf891b2d500608))
+* **deploy:** a FR/EN switch on the maintenance page ([8ed2616](https://github.com/mitchou10/MyHug/commit/8ed2616579463b3f10b4c83a28ae9114b3d58f3e))
+
+
+### Bug Fixes
+
+* **keycloak:** show MyHug on the login page instead of App ([8dc630c](https://github.com/mitchou10/MyHug/commit/8dc630cca82fd89a1cba0b28e564608430ec616f))
+* **ui:** show MyHug in the footer of the landing page instead of App ([8826361](https://github.com/mitchou10/MyHug/commit/88263610c3c82047d1add7eb8b9a2026e798898e))
+
 ## [0.73.0](https://github.com/mitchou10/MyHug/compare/v0.72.0...v0.73.0) (2026-12-11)
 
 
