@@ -118,7 +118,10 @@ def test_two_empty_answers_are_the_same_and_one_empty_is_wrong() -> None:
 def test_the_worker_knows_which_tasks_it_computes() -> None:
     for task in ("classification", "row_label", "image_classification", "audio_classification", "regression", "qa"):
         assert scorer_for(task) is not None
-    for task in ("ner", "image_detection", "audio_transcription", "nothing"):
+    for task in ("preference", "image_rating", "audio_rating", "video_rating", "timeseries_rating"):
+        assert scorer_for(task) is not None
+    assert isinstance(scorer_for("preference"), Classification) and isinstance(scorer_for("image_rating"), Regression)
+    for task in ("ner", "image_detection", "audio_transcription", "text_to_text", "nothing"):
         with pytest.raises(EvaluationProblem, match="does not compute"):
             scorer_for(task)
 
@@ -126,3 +129,8 @@ def test_the_worker_knows_which_tasks_it_computes() -> None:
 def test_nothing_is_nan() -> None:
     found = classify([("a", "a")])
     assert all(math.isfinite(v) for v in found.values())
+
+
+def test_a_judge_of_pairs_is_as_good_as_it_agrees_with_the_people() -> None:
+    found = classify([("A", "A"), ("B", "B"), ("tie", "A"), ("A", "B")])
+    assert found["accuracy"] == pytest.approx(0.5)

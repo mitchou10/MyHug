@@ -46,6 +46,15 @@ _CAPTION = (
     _m("cider", "CIDEr"),
     _m("meteor", "METEOR"),
 )
+_REGRESSION = (
+    _m("mae", "MAE", higher=False, primary=True),
+    _m("rmse", "RMSE", higher=False),
+    _m("r2", "R²"),
+    _m("mape", "MAPE (%)", higher=False),
+)
+# A judge of pairs: which of two outputs is better (`A`, `B` or `tie`). What is measured is how often it says what the
+# people said, as for a classification; AUC needs scores, which a judge does not give.
+_PREFERENCE = _CLASSIFICATION
 _DEFAULT = (_m("accuracy", "Accuracy", primary=True),)
 
 METRICS: dict[str, tuple[Metric, ...]] = {
@@ -57,12 +66,14 @@ METRICS: dict[str, tuple[Metric, ...]] = {
     "row_label": _CLASSIFICATION,
     "ner": _SPANS,
     "qa": (_m("exact_match", "Exact match", primary=True), _m("f1", "F1")),
-    "regression": (
-        _m("mae", "MAE", higher=False, primary=True),
-        _m("rmse", "RMSE", higher=False),
-        _m("r2", "R²"),
-        _m("mape", "MAPE (%)", higher=False),
-    ),
+    "regression": _REGRESSION,
+    "preference": _PREFERENCE,
+    # Written by a model: the platform does not compute them (an evaluation of it is refused), they can be declared.
+    "text_to_text": _CAPTION,
+    "image_rating": _REGRESSION,
+    "audio_rating": _REGRESSION,
+    "video_rating": _REGRESSION,
+    "timeseries_rating": _REGRESSION,
     "cell_review": (_m("f1", "F1", primary=True), _m("precision", "Precision"), _m("recall", "Recall")),
     "column_schema": (_m("accuracy", "Accuracy", primary=True), _m("f1", "F1")),
     "image_detection": (
@@ -122,6 +133,11 @@ MEASURABLE: frozenset[str] = frozenset(
         "timeseries_classification",
         "regression",
         "qa",
+        "preference",
+        "image_rating",
+        "audio_rating",
+        "video_rating",
+        "timeseries_rating",
     }
 )
 # What the worker computes among the metrics of a task: the others (the AUC needs scores) are left out of a result.
@@ -134,7 +150,9 @@ COMPUTED: dict[str, frozenset[str]] = {
 
 def computed_for(task: str) -> list[str]:
     """The ids of the metrics the worker computes for a task, in the order of the task."""
-    family = "regression" if task == "regression" else "qa" if task == "qa" else "classification"
+    family = (
+        "regression" if task == "regression" or task.endswith("_rating") else "qa" if task == "qa" else "classification"
+    )
     return [m.id for m in metrics_for(task) if m.id in COMPUTED[family]]
 
 
