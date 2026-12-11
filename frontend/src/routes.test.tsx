@@ -15,7 +15,7 @@ it('shares the header and footer between public pages', async () => {
   stubBackend(null)
   renderApp('/nowhere')
   expect(screen.getByRole('link', { name: 'MyHug' })).toHaveAttribute('href', '/')
-  expect(screen.getByText(/All rights reserved/)).toBeInTheDocument()
+  expect(screen.getByText(/© \d{4} MyHug\. All rights reserved/)).toBeInTheDocument()
   await screen.findByRole('button', { name: 'Sign in' })
 })
 

@@ -55,7 +55,7 @@
       }
     }
   },
-  "footer": "© {{year}} App. Tous droits réservés.",
+  "footer": "© {{year}} MyHug. Tous droits réservés.",
   "nav": {},
   "notFound": {
     "title": "Page introuvable",
