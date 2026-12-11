@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.53.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.52.1...frontend-v0.53.0) (2026-12-11)
+
+
+### Features
+
+* **frontend:** a Buy me a coffee button in the header, only when the deployment gives a page for it ([2a14622](https://github.com/mitchou10/MyHug/commit/2a1462250fe1a8bef31fd7815ac8a9396086ffff))
+
 ## [0.52.1](https://github.com/mitchou10/MyHug/compare/frontend-v0.52.0...frontend-v0.52.1) (2026-12-11)
 
 
