@@ -2172,6 +2172,7 @@ class ModelTrainedOnDatasetOut(BaseModel):
     dataset_version: Annotated[int | None, Field(title="Dataset Version")]
     split: Annotated[str | None, Field(title="Split")]
     task: Annotated[str | None, Field(title="Task")]
+    annotation: Annotated[str | None, Field(title="Annotation")] = None
     rows: Annotated[int | None, Field(title="Rows")]
     role: Annotated[str, Field(title="Role")]
     created_at: Annotated[AwareDatetime, Field(title="Created At")]
@@ -3490,6 +3491,17 @@ class Task2(RootModel[str]):
     ]
 
 
+class Annotation(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The name of the annotation (a task of the dataset) whose answers it was trained on: it must exist",
+            max_length=100,
+            title="Annotation",
+        ),
+    ]
+
+
 class Rows(RootModel[int]):
     root: Annotated[int, Field(ge=0, le=1000000000000, title="Rows")]
 
@@ -3525,6 +3537,13 @@ class TrainedOnIn(BaseModel):
             description="The kind of task whose answers it was trained on", title="Task"
         ),
     ] = None
+    annotation: Annotated[
+        Annotation | None,
+        Field(
+            description="The name of the annotation (a task of the dataset) whose answers it was trained on: it must exist",
+            title="Annotation",
+        ),
+    ] = None
     rows: Annotated[Rows | None, Field(title="Rows")] = None
     role: Annotated[Role5 | None, Field(title="Role")] = Role5.train
 
@@ -3535,6 +3554,7 @@ class TrainedOnOut(BaseModel):
     version: Annotated[int | None, Field(title="Version")]
     split: Annotated[str | None, Field(title="Split")]
     task: Annotated[str | None, Field(title="Task")]
+    annotation: Annotated[str | None, Field(title="Annotation")] = None
     rows: Annotated[int | None, Field(title="Rows")]
     role: Annotated[str, Field(title="Role")]
 

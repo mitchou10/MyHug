@@ -3980,6 +3980,25 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "annotation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the models trained on the answers of this annotation (a task)",
+              "title": "Annotation"
+            },
+            "description": "Only the models trained on the answers of this annotation (a task)"
           }
         ],
         "responses": {
@@ -17673,6 +17692,17 @@
             ],
             "title": "Task"
           },
+          "annotation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation"
+          },
           "rows": {
             "anyOf": [
               {
@@ -21768,6 +21798,19 @@
             "title": "Task",
             "description": "The kind of task whose answers it was trained on"
           },
+          "annotation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation",
+            "description": "The name of the annotation (a task of the dataset) whose answers it was trained on: it must exist"
+          },
           "rows": {
             "anyOf": [
               {
@@ -21850,6 +21893,17 @@
               }
             ],
             "title": "Task"
+          },
+          "annotation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation"
           },
           "rows": {
             "anyOf": [

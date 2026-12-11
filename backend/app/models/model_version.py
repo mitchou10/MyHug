@@ -157,6 +157,11 @@ class ModelVersionDataset(Base):
     split: Mapped[str | None] = mapped_column(String(50))
     # The kind of task whose answers it was trained on, for a model trained on the platform.
     task: Mapped[str | None] = mapped_column(String(40))
+    # The annotation (task of the dataset) whose answers it was trained on: the link, and its name kept as text.
+    annotation_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("annotation_tasks.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    annotation: Mapped[str | None] = mapped_column(String(100))
     rows: Mapped[int | None] = mapped_column(Integer)
     role: Mapped[str] = mapped_column(String(12), default="train", server_default="train")
     private: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

@@ -249,6 +249,7 @@ def build_model_versions(db: AsyncSession, store: ObjectStore, jobs: Jobs | None
         datasets=DatasetAccess(DatasetRepository(db)),
         dataset_versions=DatasetVersionRepository(db),
         aliases=ModelAliasRepository(db),
+        annotations=AnnotationRepository(db),
         jobs=jobs,
     )
 

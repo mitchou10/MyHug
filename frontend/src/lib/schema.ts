@@ -5256,6 +5256,8 @@ export interface components {
             split: string | null;
             /** Task */
             task: string | null;
+            /** Annotation */
+            annotation?: string | null;
             /** Rows */
             rows: number | null;
             /** Role */
@@ -6787,6 +6789,11 @@ export interface components {
              * @description The kind of task whose answers it was trained on
              */
             task?: string | null;
+            /**
+             * Annotation
+             * @description The name of the annotation (a task of the dataset) whose answers it was trained on: it must exist
+             */
+            annotation?: string | null;
             /** Rows */
             rows?: number | null;
             /**
@@ -6812,6 +6819,8 @@ export interface components {
             split: string | null;
             /** Task */
             task: string | null;
+            /** Annotation */
+            annotation?: string | null;
             /** Rows */
             rows: number | null;
             /** Role */
@@ -9953,7 +9962,10 @@ export interface operations {
     };
     models_trained_on_api_datasets__owner___name__models_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only the models trained on the answers of this annotation (a task) */
+                annotation?: string | null;
+            };
             header?: never;
             path: {
                 owner: string;

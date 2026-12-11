@@ -1427,7 +1427,9 @@
         "validation": "validation",
         "pretrain": "pre-training",
         "fine-tune": "fine-tuning"
-      }
+      },
+      "annotation": "Annotation: {{name}}",
+      "modelsOfAnnotation": "Models trained on this annotation"
     },
     "aliases": {
       "title": "Aliases",

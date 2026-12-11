@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from app.jobs import Jobs, NoJobs
 from app.models import Model, ModelEvaluation, ModelFile, ModelVersion
 from app.models.model_version import CODE, ENDPOINT, FAILED, PENDING, READY, SERVED, UNRESOLVED, WEIGHTS
+from app.repositories.annotations import AnnotationRepository
 from app.repositories.dataset_versions import DatasetVersionRepository
 from app.repositories.model_aliases import ModelAliasRepository
 from app.repositories.model_versions import ModelVersionRepository
@@ -72,8 +73,10 @@ class ModelVersionService:
         datasets: DatasetAccess,
         dataset_versions: DatasetVersionRepository,
         aliases: ModelAliasRepository,
+        annotations: AnnotationRepository,
         jobs: Jobs | None = None,
     ) -> None:
+        self._annotations = annotations
         self._aliases = aliases
         self._datasets = datasets
         self._dataset_versions = dataset_versions
@@ -99,13 +102,25 @@ class ModelVersionService:
             number = item.get("version")
             if number is not None and await self._dataset_versions.get(dataset.id, number) is None:
                 raise InvalidTrainedOn(f"The dataset {item['dataset']} has no version {number}")
+            task, annotation = item.get("task"), None
+            if item.get("annotation"):
+                found = {t.name: t for t in await self._annotations.tasks_of(dataset.id)}.get(item["annotation"])
+                if found is None:
+                    raise InvalidTrainedOn(f"The dataset {item['dataset']} has no annotation {item['annotation']!r}")
+                if task is not None and task != found.type:
+                    raise InvalidTrainedOn(
+                        f"The annotation {found.name!r} is a {found.type}, not a {task}: say one or the other"
+                    )
+                task, annotation = found.type, found
             out.append(
                 {
+                    "annotation_id": str(annotation.id) if annotation else None,
+                    "annotation": annotation.name if annotation else None,
                     "dataset_id": str(dataset.id),
                     "address": f"{dataset.owner}/{dataset.name}".lower(),
                     "dataset_version": number,
                     "split": item.get("split"),
-                    "task": item.get("task"),
+                    "task": task,
                     "rows": item.get("rows"),
                     "role": item.get("role", "train"),
                     "private": dataset.visibility == "private",
@@ -284,10 +299,12 @@ class ModelVersionService:
             await self._jobs.resolve_code(version.id)  # the reference is pinned to a commit
         return version
 
-    async def models_trained_on(self, actor: Actor, owner: str, name: str) -> list[tuple]:
+    async def models_trained_on(
+        self, actor: Actor, owner: str, name: str, annotation: str | None = None
+    ) -> list[tuple]:
         """The versions that list this dataset, of the models the person may see. The dataset must be readable."""
         dataset, _ = await self._datasets.get_readable(actor, owner, name)
-        return await self._models.models_trained_on(dataset.id, actor.user_id, actor.is_admin)
+        return await self._models.models_trained_on(dataset.id, actor.user_id, actor.is_admin, annotation)
 
     # ---- reading
 
