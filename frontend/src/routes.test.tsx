@@ -14,7 +14,7 @@ it('shows the landing page at /, with no navigation link in the header', async (
 it('shares the header and footer between public pages', async () => {
   stubBackend(null)
   renderApp('/nowhere')
-  expect(screen.getByRole('link', { name: 'App' })).toHaveAttribute('href', '/')
+  expect(screen.getByRole('link', { name: 'MyHug' })).toHaveAttribute('href', '/')
   expect(screen.getByText(/All rights reserved/)).toBeInTheDocument()
   await screen.findByRole('button', { name: 'Sign in' })
 })
