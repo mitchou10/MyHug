@@ -1425,7 +1425,7 @@ class AnnotationService:
     def preference_columns(task: AnnotationTask, columns: list[str]) -> tuple[int | None, int, int]:
         """Where the prompt (if the task has one) and the two outputs of a preference are in the columns."""
         prompt = task.config.get("prompt_column")
-        first, second = task.config.get("output_columns") or [None, None]
+        first, second = task.config.get("output_columns") or ["", ""]
         for column in (first, second, *([prompt] if prompt else [])):
             if column not in columns:
                 raise InvalidTask(f"The column {column!r} of this task is no longer in the dataset")
@@ -1446,7 +1446,9 @@ class AnnotationService:
             prompt, first, second = self.preference_columns(task, names)
             cells = page.rows[0]
             text = preference_text(
-                str(cells[prompt] or "") if prompt is not None else "", str(cells[first] or ""), str(cells[second] or "")
+                str(cells[prompt] or "") if prompt is not None else "",
+                str(cells[first] or ""),
+                str(cells[second] or ""),
             )
             return text, version.number if version else 0
         text = page.rows[0][self._column_index(task, names)]

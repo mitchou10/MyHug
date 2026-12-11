@@ -305,12 +305,24 @@ class AnnotationExportService:
             if at >= len(rows):
                 continue
             cells = rows[at]
-            said = (str(cells[prompt] or "") if prompt is not None else "", str(cells[first] or ""), str(cells[second] or ""))
+            said = (
+                str(cells[prompt] or "") if prompt is not None else "",
+                str(cells[first] or ""),
+                str(cells[second] or ""),
+            )
             if a.text_sha256 != fingerprint(preference_text(*said)):
                 continue
             judged.append(
                 preference_exports.Judged(
-                    a.split, a.row_index, said[0], said[1], said[2], better, a.annotator_username, list(a.criteria or []), a.reason
+                    a.split,
+                    a.row_index,
+                    said[0],
+                    said[1],
+                    said[2],
+                    better,
+                    a.annotator_username,
+                    list(a.criteria or []),
+                    a.reason,
                 )
             )
         ext, content_type = CONTENT_TYPES[fmt]
