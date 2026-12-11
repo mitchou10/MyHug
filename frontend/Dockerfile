@@ -25,6 +25,8 @@ RUN apk upgrade --no-cache
 ENV BACKEND_URL=http://backend:8000
 # The Buy Me a Coffee page of the project (the part after buymeacoffee.com/). Empty: no button.
 ENV BUYMEACOFFEE_SLUG=""
+# Where to reach the team, a web address (a LinkedIn page, say). Empty: no Contact link in the footer.
+ENV CONTACT_URL=""
 COPY --chown=nginx:nginx docker/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --chown=nginx:nginx --from=build /app/dist /usr/share/nginx/html
 USER nginx

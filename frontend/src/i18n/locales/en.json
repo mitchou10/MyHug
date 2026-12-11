@@ -2,6 +2,13 @@
   "app": {
     "title": "MyHug"
   },
+  "contact": {
+    "link": "Contact",
+    "title": "Contact",
+    "intro": "A question, an idea, some feedback? The easiest way is to get in touch on the page below.",
+    "open": "Get in touch",
+    "none": "No contact address has been set up."
+  },
   "buyMeACoffee": "Buy me a coffee",
   "auth": {
     "signIn": "Sign in",

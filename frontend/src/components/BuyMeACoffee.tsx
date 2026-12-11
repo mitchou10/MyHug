@@ -1,22 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-
-/** The deployment's choices, served by nginx at start (public/config.json in development). */
-async function readConfig(): Promise<{ buyMeACoffee?: string }> {
-  try {
-    const response = await fetch('/config.json')
-    if (!response.ok) return {}
-    return (await response.json()) as { buyMeACoffee?: string }
-  } catch {
-    return {}
-  }
-}
+import { useDeploymentConfig } from '@/lib/config'
 
 /** A "Buy me a coffee" button, only when the deployment gives a page for it (BUYMEACOFFEE_SLUG). */
 export function BuyMeACoffee() {
   const { t } = useTranslation()
-  const { data } = useQuery({ queryKey: ['config'], queryFn: readConfig, staleTime: Infinity })
-  const slug = data?.buyMeACoffee?.trim()
+  const slug = useDeploymentConfig().buyMeACoffee?.trim()
   if (!slug || !/^[\w-]+$/.test(slug)) return null
 
   const image = new URLSearchParams({
