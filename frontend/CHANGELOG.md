@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.56.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.55.0...frontend-v0.56.0) (2026-12-11)
+
+
+### Features
+
+* **frontend:** a preference task, two outputs side by side in a fair order ([9220bd4](https://github.com/mitchou10/MyHug/commit/9220bd48f9e98f59ec4c5d22a6e563c13c83ae39))
+
+
+### Bug Fixes
+
+* **backend:** lint, types and the openapi version of the preference task ([393bcd1](https://github.com/mitchou10/MyHug/commit/393bcd147433bbdda3827251582537966e42b9ad))
+* **frontend:** a preference starts on the last two columns and says it has fixed choices ([15637fa](https://github.com/mitchou10/MyHug/commit/15637fa18985548a88eee77fd3654ca9d0635498))
+
 ## [0.55.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.54.1...frontend-v0.55.0) (2026-12-11)
 
 

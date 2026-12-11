@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.76.0](https://github.com/mitchou10/MyHug/compare/v0.75.0...v0.76.0) (2026-12-11)
+
+
+### Features
+
+* **backend:** a preference task, a prompt and two outputs, which one is better ([5cb55f2](https://github.com/mitchou10/MyHug/commit/5cb55f2151015a26bb4f3a0860f268cc964e7c46))
+* **frontend:** a preference task, two outputs side by side in a fair order ([9220bd4](https://github.com/mitchou10/MyHug/commit/9220bd48f9e98f59ec4c5d22a6e563c13c83ae39))
+* **sdk:** task.prefer and an example that judges pairs of answers ([916ebef](https://github.com/mitchou10/MyHug/commit/916ebef7cd45bfcf549906c55b187e7d69eeb357))
+
+
+### Bug Fixes
+
+* **backend:** lint, types and the openapi version of the preference task ([393bcd1](https://github.com/mitchou10/MyHug/commit/393bcd147433bbdda3827251582537966e42b9ad))
+* **frontend:** a preference starts on the last two columns and says it has fixed choices ([15637fa](https://github.com/mitchou10/MyHug/commit/15637fa18985548a88eee77fd3654ca9d0635498))
+
 ## [0.75.0](https://github.com/mitchou10/MyHug/compare/v0.74.1...v0.75.0) (2026-12-11)
 
 

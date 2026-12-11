@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.41.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.40.0...sdk-v0.41.0) (2026-12-11)
+
+
+### Features
+
+* **sdk:** task.prefer and an example that judges pairs of answers ([916ebef](https://github.com/mitchou10/MyHug/commit/916ebef7cd45bfcf549906c55b187e7d69eeb357))
+
+
+### Bug Fixes
+
+* **backend:** lint, types and the openapi version of the preference task ([393bcd1](https://github.com/mitchou10/MyHug/commit/393bcd147433bbdda3827251582537966e42b9ad))
+
 ## [0.40.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.39.0...sdk-v0.40.0) (2026-12-10)
 
 

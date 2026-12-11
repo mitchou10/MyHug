@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.53.0](https://github.com/mitchou10/MyHug/compare/backend-v0.52.0...backend-v0.53.0) (2026-12-11)
+
+
+### Features
+
+* **backend:** a preference task, a prompt and two outputs, which one is better ([5cb55f2](https://github.com/mitchou10/MyHug/commit/5cb55f2151015a26bb4f3a0860f268cc964e7c46))
+
+
+### Bug Fixes
+
+* **backend:** lint, types and the openapi version of the preference task ([393bcd1](https://github.com/mitchou10/MyHug/commit/393bcd147433bbdda3827251582537966e42b9ad))
+
 ## [0.52.0](https://github.com/mitchou10/MyHug/compare/backend-v0.51.0...backend-v0.52.0) (2026-12-10)
 
 
