@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.74.1](https://github.com/mitchou10/MyHug/compare/v0.74.0...v0.74.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deploy:** pass the Buy me a coffee and contact settings to the frontend ([923013a](https://github.com/mitchou10/MyHug/commit/923013afabef6f777b07d88fd8ee5d41f3d78717))
+
 ## [0.74.0](https://github.com/mitchou10/MyHug/compare/v0.73.0...v0.74.0) (2026-12-11)
 
 
