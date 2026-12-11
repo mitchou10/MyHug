@@ -134,6 +134,11 @@ class Origin(StrEnum):
     model_edited = "model_edited"
 
 
+class ShownFirst(StrEnum):
+    A = "A"
+    B = "B"
+
+
 class ApiIn(BaseModel):
     path: Annotated[str | None, Field(max_length=200, title="Path")] = "/predict"
     input_field: Annotated[
@@ -2954,6 +2959,19 @@ class SourceOut(BaseModel):
     text: Annotated[str, Field(title="Text")]
 
 
+class SourceStatsOut(BaseModel):
+    name: Annotated[
+        str,
+        Field(
+            description="The column that holds the outputs of this source", title="Name"
+        ),
+    ]
+    wins: Annotated[int, Field(title="Wins")]
+    ties: Annotated[int, Field(title="Ties")]
+    losses: Annotated[int, Field(title="Losses")]
+    win_rate: Annotated[float | None, Field(title="Win Rate")]
+
+
 class Value(RootModel[str]):
     root: Annotated[
         str,
@@ -3083,6 +3101,7 @@ class Type5(StrEnum):
     video_tracking = "video_tracking"
     timeseries_segments = "timeseries_segments"
     text_to_text = "text_to_text"
+    preference = "preference"
 
 
 class Tracks1Item(RootModel[str]):
@@ -3140,7 +3159,7 @@ class Instruction(RootModel[str]):
     root: Annotated[
         str,
         Field(
-            description="A text to text task only: what is asked, shown above each row",
+            description="A text to text task or a preference only: what is asked, shown above each row",
             max_length=1000,
             title="Instruction",
         ),
@@ -3159,6 +3178,49 @@ class MaxAnswers(RootModel[int]):
     ]
 
 
+class PromptColumn(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="A preference only: the column with what the two outputs answer (optional)",
+            max_length=200,
+            min_length=1,
+            title="Prompt Column",
+        ),
+    ]
+
+
+class OutputColumn(RootModel[str]):
+    root: Annotated[str, Field(max_length=200, min_length=1)]
+
+
+class OutputColumns(RootModel[list[OutputColumn]]):
+    root: Annotated[
+        list[OutputColumn],
+        Field(
+            description="A preference only: the two columns that hold the outputs to compare, `A` then `B`",
+            max_length=2,
+            min_length=2,
+            title="Output Columns",
+        ),
+    ]
+
+
+class Criterion(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, min_length=1)]
+
+
+class Criteria(RootModel[list[Criterion]]):
+    root: Annotated[
+        list[Criterion],
+        Field(
+            description="A preference only: what a person may say made the choice (accuracy, tone, safety...)",
+            max_length=12,
+            title="Criteria",
+        ),
+    ]
+
+
 class TaskIn(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3167,7 +3229,7 @@ class TaskIn(BaseModel):
     type: Annotated[
         Type5,
         Field(
-            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element; for a text, the text a person writes for the row (`text_to_text`). Others will come.",
+            description="The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element; for a text, the text a person writes for the row (`text_to_text`); for a prompt and two outputs, which of the two is better (`preference`). Others will come.",
             title="Type",
         ),
     ]
@@ -3221,7 +3283,7 @@ class TaskIn(BaseModel):
     instruction: Annotated[
         Instruction | None,
         Field(
-            description="A text to text task only: what is asked, shown above each row",
+            description="A text to text task or a preference only: what is asked, shown above each row",
             title="Instruction",
         ),
     ] = None
@@ -3230,6 +3292,27 @@ class TaskIn(BaseModel):
         Field(
             description="A text to text task only: how many texts a row takes (1 when not given)",
             title="Max Answers",
+        ),
+    ] = None
+    prompt_column: Annotated[
+        PromptColumn | None,
+        Field(
+            description="A preference only: the column with what the two outputs answer (optional)",
+            title="Prompt Column",
+        ),
+    ] = None
+    output_columns: Annotated[
+        OutputColumns | None,
+        Field(
+            description="A preference only: the two columns that hold the outputs to compare, `A` then `B`",
+            title="Output Columns",
+        ),
+    ] = None
+    criteria: Annotated[
+        Criteria | None,
+        Field(
+            description="A preference only: what a person may say made the choice (accuracy, tone, safety...)",
+            title="Criteria",
         ),
     ] = None
 
@@ -3265,7 +3348,7 @@ class Instruction1(RootModel[str]):
     root: Annotated[
         str,
         Field(
-            description="Changes what a text to text task asks",
+            description="Changes what a text to text task or a preference asks",
             max_length=1000,
             title="Instruction",
         ),
@@ -3301,7 +3384,10 @@ class TaskPatch(BaseModel):
     ] = None
     instruction: Annotated[
         Instruction1 | None,
-        Field(description="Changes what a text to text task asks", title="Instruction"),
+        Field(
+            description="Changes what a text to text task or a preference asks",
+            title="Instruction",
+        ),
     ] = None
     tracks: Annotated[
         Tracks2 | None,
@@ -4034,6 +4120,21 @@ class Tracks3(RootModel[list[TrackIn]]):
     ]
 
 
+class Criteria1Item(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, min_length=1)]
+
+
+class Criteria1(RootModel[list[Criteria1Item]]):
+    root: Annotated[
+        list[Criteria1Item],
+        Field(
+            description="A preference: the criteria of the task that made the choice",
+            max_length=12,
+            title="Criteria",
+        ),
+    ]
+
+
 class Status4(StrEnum):
     draft = "draft"
     submitted = "submitted"
@@ -4613,6 +4714,15 @@ class PartsOut(BaseModel):
     expires_in: Annotated[int, Field(title="Expires In")]
 
 
+class PreferenceStatsOut(BaseModel):
+    answers: Annotated[int, Field(title="Answers")]
+    rows: Annotated[int, Field(title="Rows")]
+    sources: Annotated[list[SourceStatsOut], Field(title="Sources")]
+    first_wins: Annotated[int, Field(title="First Wins")]
+    second_wins: Annotated[int, Field(title="Second Wins")]
+    ties: Annotated[int, Field(title="Ties")]
+
+
 class Pairs(RootModel[list[PairIn]]):
     root: Annotated[list[PairIn], Field(max_length=50, title="Pairs")]
 
@@ -4880,6 +4990,13 @@ class AppSchemasAnnotationAnswerIn(BaseModel):
             title="Tracks",
         ),
     ] = None
+    criteria: Annotated[
+        Criteria1 | None,
+        Field(
+            description="A preference: the criteria of the task that made the choice",
+            title="Criteria",
+        ),
+    ] = None
     status: Annotated[Status4 | None, Field(title="Status")] = Status4.submitted
     proposal_id: Annotated[
         UUID | None,
@@ -4922,6 +5039,8 @@ class AnswerOut(BaseModel):
     version_number: Annotated[int, Field(title="Version Number")]
     updated_at: Annotated[AwareDatetime, Field(title="Updated At")]
     value: Annotated[float | None, Field(title="Value")]
+    criteria: Annotated[list[str], Field(title="Criteria")]
+    shown_first: Annotated[ShownFirst | None, Field(title="Shown First")]
     spans: Annotated[list[SpanOut], Field(title="Spans")]
     pairs: Annotated[list[PairOut], Field(title="Pairs")]
     warnings: Annotated[list[WarningOut], Field(title="Warnings")]
@@ -5006,6 +5125,8 @@ class RowOut(BaseModel):
     media: MediaOut | None = None
     series: SeriesOut | None = None
     reference: Annotated[str | None, Field(title="Reference")] = None
+    outputs: Annotated[list[str] | None, Field(title="Outputs")] = None
+    shown_first: Annotated[ShownFirst | None, Field(title="Shown First")] = None
 
 
 class AppSchemasAnnotationRowsOut(BaseModel):

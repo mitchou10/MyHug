@@ -20,6 +20,7 @@ TASK_TYPES = (
     "row_label",
     "regression",
     "cell_review",
+    "preference",
     "image_classification",
     "image_caption",
     "image_vqa",
@@ -405,6 +406,13 @@ class PredictTask:
             payload["reason"] = reason
         return Result(payload, confidence)
 
+    def prefer(self, better: str, *, confidence: float | None = None, reason: str | None = None) -> Result:
+        """`preference`: which of the two outputs is better, `"A"`, `"B"` or `"tie"`. `A` and `B` are the two output
+        columns in the order of `task.config["output_columns"]`, whatever the order shown to the annotators."""
+        if better not in ("A", "B", "tie"):
+            raise ValueError(f"A preference is 'A', 'B' or 'tie', not {better!r}")
+        return self.label(better, confidence=confidence, reason=reason)
+
     def multilabel(self, names: Iterable[str], *, confidence: float | None = None) -> Result:
         """`image_classification` of a task that allows several labels (`config["multiple"]`): the labels of the
         image, each once."""
@@ -669,7 +677,7 @@ def check(task: PredictTask, item: Item, result: Result) -> str | None:
     if extra := set(payload) - PAYLOAD_KEYS:
         return f"A payload has: {', '.join(sorted(PAYLOAD_KEYS))}. Not: {', '.join(sorted(extra))}"
     known = set(task.labels.values())
-    if task.type in ("classification", "row_label"):
+    if task.type in ("classification", "row_label", "preference"):
         if payload.get("label_id") not in known:
             return "A label of the task is needed: use task.label(name)"
     elif task.type in CHOOSING:
