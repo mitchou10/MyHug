@@ -1,9 +1,10 @@
-import { Bell, ChevronsUpDown, Languages, ListChecks, LogOut, MessageSquarePlus, Settings } from 'lucide-react'
+import { Bell, ChevronsUpDown, Languages, ListChecks, LogOut, Mail, MessageSquarePlus, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useCurrentUser } from '@/auth/AuthProvider'
 import { UserAvatar } from '@/components/UserAvatar'
 import { ADMIN_NAV } from '@/layouts/appNav'
+import { useContactUrl } from '@/lib/config'
 import { useUnreadCount } from '@/features/notifications/api/notifications'
 import { NotificationCount } from '@/features/notifications/components/NotificationCount'
 import { useFeedbackDialog } from '@/features/feedback/FeedbackDialogProvider'
@@ -33,6 +34,7 @@ export function UserMenu() {
   const { current, languages, change } = useLanguage()
   const { openDialog } = useFeedbackDialog()
   const unread = useUnreadCount()
+  const hasContact = useContactUrl() !== undefined
   if (!user) return null
 
   const name = user.name || user.username || user.email
@@ -82,6 +84,12 @@ export function UserMenu() {
                 <ListChecks aria-hidden />
                 {t('userMenu.myFeedback')}
               </DropdownMenuItem>
+              {hasContact && (
+                <DropdownMenuItem render={<Link to="/contact" />}>
+                  <Mail aria-hidden />
+                  {t('contact.link')}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
 

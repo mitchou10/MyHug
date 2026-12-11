@@ -9,6 +9,7 @@ React 19 + TypeScript on Vite, styled with [Tailwind CSS](https://tailwindcss.co
   `src/i18n/index.ts`.
 - `/api` is proxied to the backend (`BACKEND_URL`), so the session cookie stays on the page's own origin.
 - `BUYMEACOFFEE_SLUG` (frontend container, e.g. `hulk10`) shows a "Buy me a coffee" button in the public header; empty, the default, hides it. It is read at start from `/config.json`, so the image is not rebuilt.
+- `CONTACT_URL` (frontend container, e.g. a LinkedIn page) shows a "Contact" link in the footer and in the profile menu, which opens the `/contact` page; empty, the default, hides it. Only `http(s)` addresses are used.
 - The types of what the API sends are generated (`src/lib/schema.ts`, see [the OpenAPI schema](backend.md#the-openapi-schema)); the
   `wire.ts` files only name the ones a feature uses, and the mappers turn them into what the screens read.
 

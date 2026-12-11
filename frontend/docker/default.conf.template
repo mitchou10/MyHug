@@ -13,7 +13,7 @@ server {
   location = /config.json {
     default_type application/json;
     add_header Cache-Control "no-cache";
-    return 200 '{"buyMeACoffee":"${BUYMEACOFFEE_SLUG}"}';
+    return 200 '{"buyMeACoffee":"${BUYMEACOFFEE_SLUG}","contactUrl":"${CONTACT_URL}"}';
   }
 
   location / {

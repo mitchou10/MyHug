@@ -16,6 +16,7 @@ import { NotificationsPage } from '@/features/notifications/pages/NotificationsP
 import { LandingPage } from '@/features/landing/LandingPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { RootLayout } from '@/layouts/RootLayout'
+import { ContactPage } from '@/pages/ContactPage'
 import { AppHomePage } from '@/pages/AppHomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { SettingsPage } from '@/pages/SettingsPage'
@@ -33,6 +34,7 @@ export const routes: RouteObject[] = [
     element: <RootLayout />,
     children: [
       { index: true, element: <LandingPage /> },
+      { path: 'contact', element: <ContactPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Outlet } from 'react-router'
 import { AuthButton } from '@/components/AuthButton'
 import { BuyMeACoffee } from '@/components/BuyMeACoffee'
+import { ContactLink } from '@/components/ContactLink'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { Footer } from '@/features/landing/Footer'
 import { Header } from '@/features/landing/Header'
@@ -23,7 +24,7 @@ export function RootLayout() {
       <main>
         <Outlet />
       </main>
-      <Footer>{t('footer', { year: new Date().getFullYear() })}</Footer>
+      <Footer links={<ContactLink />}>{t('footer', { year: new Date().getFullYear() })}</Footer>
     </>
   )
 }
