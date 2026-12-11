@@ -55,6 +55,15 @@
       }
     }
   },
+  "howTo": {
+    "tokenTitle": "1. Créer un jeton d'accès",
+    "tokenText": "Sur la page des jetons d'accès, créez un jeton qui peut lire et écrire. Il n'est affiché qu'une fois : gardez-le, et ne le mettez jamais dans votre code.",
+    "tokenLink": "Ouvrir les jetons d'accès",
+    "curlTitle": "2. Avec curl",
+    "sdkTitle": "3. Ou avec le SDK Python",
+    "copy": "Copier",
+    "close": "Fermer"
+  },
   "footer": "© {{year}} MyHug. Tous droits réservés.",
   "nav": {},
   "notFound": {
@@ -260,6 +269,11 @@
   },
   "datasets": {
     "title": "Jeux de données",
+    "howTo": {
+      "intro": "Un dataset se crée depuis du code, avec un jeton d'accès : ses fichiers sont trop nombreux et trop gros pour un formulaire. Trois étapes.",
+      "curlText": "Remplacez mh_... par votre jeton. Le nom et la modalité (text, tabular, image, audio, video ou timeseries) sont à vous de choisir ; la description, la langue, les tags et la licence sont facultatifs. Cela déclare le dataset : ses fichiers s'envoient avec le SDK.",
+      "sdkText": "Installez-le depuis le dépôt (uv pip install ./sdk). upload_folder envoie ce qui est nouveau ou modifié, et les envois reprennent."
+    },
     "count_one": "{{count}} jeu de données",
     "count_other": "{{count}} jeux de données",
     "new": "Nouveau dataset",
@@ -1082,7 +1096,11 @@
     "count_one": "{{count}} modèle",
     "count_other": "{{count}} modèles",
     "new": "Nouveau modèle",
-    "newHint": "Déclarez un modèle : ce qu'il lit, ce qu'il fait, sa licence. Ses fichiers viennent avec ses versions.",
+    "howTo": {
+      "intro": "Un modèle se crée depuis du code, avec un jeton d'accès : ses fichiers sont trop nombreux et trop gros pour un formulaire. Trois étapes.",
+      "curlText": "Remplacez mh_... par votre jeton. Le nom, les tâches et les types de données lues sont à vous de choisir ; la description, les langues et la licence sont facultatives.",
+      "sdkText": "Installez-le depuis le dépôt (uv pip install ./sdk). Le SDK envoie aussi les fichiers d'une version, avec des envois qui reprennent."
+    },
     "search": "Rechercher un modèle…",
     "none": "Aucun modèle ne correspond.",
     "reads": "Lit :",
@@ -1090,18 +1108,6 @@
     "private": "privé",
     "noTask": "Aucune tâche déclarée",
     "noDescription": "Pas de description.",
-    "fields": {
-      "name": "Nom",
-      "nameHint": "Lettres minuscules, chiffres, point, tiret ou tiret bas.",
-      "nameTaken": "Vous avez déjà un modèle de ce nom.",
-      "input": "Type de données lues",
-      "task": "Ce que fait le modèle",
-      "description": "Description",
-      "license": "Licence",
-      "languages": "Langues (séparées par des virgules)",
-      "private": "Modèle privé",
-      "privateHint": "Visible seulement par vous et les personnes que vous invitez."
-    },
     "tabs": {
       "card": "Fiche",
       "try": "Essayer",

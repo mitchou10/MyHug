@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { useDatasetList } from '../api/datasets'
 import { NO_FILTERS, type DatasetFilters } from '../api/keys'
+import { CreateDatasetDialog } from '../components/CreateDatasetDialog'
 import { DatasetCard } from '../components/DatasetCard'
 import { MODALITIES } from '../mockData'
 
@@ -18,6 +19,7 @@ const SORTS = [['downloads', 'downloads'], ['likes', 'likes'], ['updated', 'upda
 export function DatasetsPage() {
   const { t } = useTranslation()
   const [filters, setFilters] = useState<DatasetFilters>(NO_FILTERS)
+  const [creating, setCreating] = useState(false)
   // The search goes to the server once the person stops typing for a moment, not at every key.
   const q = useDeferredValue(filters.q)
   const sent = useMemo(() => ({ ...filters, q }), [filters, q])
@@ -31,7 +33,7 @@ export function DatasetsPage() {
           <h1 className="text-3xl font-semibold">{t('datasets.title')}</h1>
           <p className="mt-1 text-muted-foreground">{list.isLoading ? t('datasets.loading') : t('datasets.count', { count: list.total })}</p>
         </div>
-        <Button><Plus />{t('datasets.new')}</Button>
+        <Button onClick={() => setCreating(true)}><Plus />{t('datasets.new')}</Button>
       </div>
 
       <div className="mt-6 space-y-4">
@@ -67,6 +69,7 @@ export function DatasetsPage() {
           <p className="mt-10 text-center text-muted-foreground">{t('datasets.none')}</p>
         ))}
       </div>
+      <CreateDatasetDialog open={creating} onOpenChange={setCreating} />
     </Container>
   )
 }

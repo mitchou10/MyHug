@@ -77,25 +77,15 @@ it('says what went wrong when the list cannot be read', async () => {
 
 // ---- creating
 
-it('creates a model in the name of the person, and opens its page', async () => {
-  const user = userEvent.setup()
-  const { models } = await open('/models')
-  await user.click(await screen.findByRole('button', { name: 'New model' }))
-  const dialog = await screen.findByRole('dialog')
-  await user.type(within(dialog).getByLabelText('Name'), 'my-model')
-  await user.click(within(dialog).getByRole('button', { name: 'Create' }))
-  expect(await screen.findByRole('heading', { name: 'bob/my-model' })).toBeInTheDocument()
-  expect(models.models.some((s) => s.model.name === 'my-model')).toBe(true)
-})
-
-it('says a name is taken, and keeps the dialog open', async () => {
+it('explains how to make a model, with a token, curl and the SDK, instead of a form', async () => {
   const user = userEvent.setup()
   await open('/models')
   await user.click(await screen.findByRole('button', { name: 'New model' }))
   const dialog = await screen.findByRole('dialog')
-  await user.type(within(dialog).getByLabelText('Name'), 'sentiment')
-  await user.click(within(dialog).getByRole('button', { name: 'Create' }))
-  expect(await within(dialog).findByText('You already have a model with this name.')).toBeInTheDocument()
+  expect(within(dialog).getByRole('link', { name: 'Open the access tokens' })).toHaveAttribute('href', '/tokens')
+  expect(within(dialog).getByText(/curl -X POST .*\/api\/models/)).toBeInTheDocument()
+  expect(within(dialog).getByText(/client\.models\.create\("my-model"/)).toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Name')).not.toBeInTheDocument()
 })
 
 // ---- the page
