@@ -18,8 +18,8 @@ FREE_PREFIX = "x_"
 
 @dataclass(frozen=True)
 class Trained:
-    """A dataset a version was trained on: `Trained("ada/reviews", version=3, split="train", rows=8000)`. `annotation`: the name of the annotation (a task
-    of the dataset) whose answers it learnt from."""
+    """A dataset a version was trained on: `Trained("ada/reviews", version=3, split="train", rows=8000)`.
+    `annotation`: the name of the annotation (a task of the dataset) whose answers it learnt from."""
 
     dataset: str
     version: int | None = None
