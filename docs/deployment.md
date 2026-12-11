@@ -54,5 +54,6 @@ Avec `DEPLOY_MODE=cloudflare` dans le `.env`, le serveur **ne publie aucun port*
 - Les migrations n'avancent que dans un sens : revenir à une image plus ancienne n'annule pas la base.
 - L'import du realm Keycloak n'a lieu qu'au premier démarrage : modifier ensuite le secret ou les URLs de redirection se fait dans la console d'administration.
 - GitHub ne garantit pas que l'e-mail est vérifié : le fournisseur n'est pas marqué de confiance (`trustEmail` faux), donc un compte GitHub n'est jamais fusionné automatiquement avec un compte existant du même e-mail.
+- Pendant un déploiement ou un redémarrage, `APP_DOMAIN` et `AUTH_DOMAIN` affichent [`maintenance.html`](../deploy/maintenance.html) (« On revient bientôt », avec les capacités du produit, en français et en anglais, rechargée toutes les 30 secondes) au lieu d'une erreur nue ; elle répond `503`, que Cloudflare laisse passer. `/api` garde ses erreurs brutes. Si Caddy ou `cloudflared` sont eux-mêmes arrêtés, c'est la page d'erreur de Cloudflare qui s'affiche : pour la remplacer, utilisez les pages d'erreur personnalisées du tableau de bord Cloudflare.
 - La console d'administration Keycloak est atteignable sur `AUTH_DOMAIN` ; limitez-la si besoin (par IP dans le Caddyfile).
 - Pas de sauvegarde automatique : prévoyez un `pg_dump` des bases (application, keycloak) et une copie du volume `rustfs-data`.
