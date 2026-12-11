@@ -170,19 +170,27 @@ class ModelRepository(Repository):
                     dataset_version=link.get("dataset_version"),
                     split=link.get("split"),
                     task=link.get("task"),
+                    annotation_id=uuid.UUID(link["annotation_id"]) if link.get("annotation_id") else None,
+                    annotation=link.get("annotation"),
                     rows=link.get("rows"),
                     role=link.get("role", "train"),
                     private=link.get("private", False),
                 )
             )
 
-    async def models_trained_on(self, dataset_id: uuid.UUID, user_id: str, is_admin: bool) -> list[tuple]:
-        """The versions that list this dataset, of the models the person may see."""
+    async def models_trained_on(
+        self, dataset_id: uuid.UUID, user_id: str, is_admin: bool, annotation: str | None = None
+    ) -> list[tuple]:
+        """The versions that list this dataset, of the models the person may see; with `annotation`, those trained on
+        the answers of that annotation (a task of the dataset)."""
+        conditions = [ModelVersionDataset.dataset_id == dataset_id, visible_to(user_id, is_admin)]
+        if annotation is not None:
+            conditions.append(ModelVersionDataset.annotation == annotation)
         rows = await self._db.execute(
             select(Model, ModelVersion, ModelVersionDataset)
             .join(ModelVersion, ModelVersion.model_id == Model.id)
             .join(ModelVersionDataset, ModelVersionDataset.version_id == ModelVersion.id)
-            .where(ModelVersionDataset.dataset_id == dataset_id, visible_to(user_id, is_admin))
+            .where(*conditions)
             .order_by(ModelVersion.created_at.desc())
         )
         return list(rows.all())

@@ -251,6 +251,8 @@ class TrainingResultService:
                 "address": address.lower(),
                 "dataset_version": job.plan.get("version"),
                 "task": task.type,
+                "annotation_id": str(task.id),
+                "annotation": task.name,
                 "rows": job.plan.get("train_rows"),
                 "role": "train",
                 "private": dataset.visibility == "private",

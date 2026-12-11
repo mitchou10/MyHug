@@ -353,6 +353,7 @@ class ModelVersionOut(BaseModel):
                     version=row.link.dataset_version,
                     split=row.link.split,
                     task=row.link.task,
+                    annotation=row.link.annotation if row.visible else None,
                     rows=row.link.rows,
                     role=row.link.role,
                 )
@@ -384,6 +385,8 @@ class ModelTrainedOnDatasetOut(BaseModel):
     dataset_version: int | None
     split: str | None
     task: str | None
+    # The annotation whose answers it was trained on, when the version says so.
+    annotation: str | None = None
     rows: int | None
     role: str
     created_at: datetime
@@ -399,6 +402,7 @@ class ModelTrainedOnDatasetOut(BaseModel):
             dataset_version=link.dataset_version,
             split=link.split,
             task=link.task,
+            annotation=link.annotation,
             rows=link.rows,
             role=link.role,
             created_at=version.created_at,

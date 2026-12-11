@@ -90,6 +90,7 @@ async def test_the_files_become_a_version_of_a_model_that_says_where_it_comes_fr
             "version": 1,
             "split": None,
             "task": "classification",
+            "annotation": "sentiment",
             "rows": 5,
             "role": "train",
         }

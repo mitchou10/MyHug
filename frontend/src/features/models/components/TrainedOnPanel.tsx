@@ -13,6 +13,7 @@ export function TrainedOnPanel({ links }: { links: TrainedOn[] }) {
         {links.map((l, i) => (
           <li key={i} className="flex flex-wrap gap-x-2">
             {l.dataset ? <Link className="underline underline-offset-2" to={`/datasets/${l.dataset}`}>{l.dataset}</Link> : <span className="italic text-muted-foreground">{t('models.trainedOn.private')}</span>}
+            {l.annotation && <span className="font-medium">{t('models.trainedOn.annotation', { name: l.annotation })}</span>}
             {l.version !== null && <span>v{l.version}</span>}
             {l.split && <span>{t('models.trainedOn.split', { split: l.split })}</span>}
             {l.rows !== null && <span>{t('models.trainedOn.rows', { count: l.rows })}</span>}
