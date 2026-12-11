@@ -34,3 +34,13 @@ def test_a_secret_is_never_in_what_the_api_answers(export):
     schemas = export.schema()["components"]["schemas"]
     assert "auth_value" in schemas["EndpointIn"]["properties"]
     assert "auth_value" not in schemas["EndpointOut"]["properties"]
+
+
+def test_the_version_of_a_release_is_not_in_the_file(export):
+    """A release changes pyproject.toml and nothing regenerates openapi.json: the file must not hold the version."""
+    document = export.schema()
+    assert document["info"]["version"] == export.PINNED_VERSION
+    profile = next(
+        s for s in document["components"]["schemas"].values() if "backend_version" in s.get("properties", {})
+    )
+    assert profile["properties"]["backend_version"]["default"] == export.PINNED_VERSION
