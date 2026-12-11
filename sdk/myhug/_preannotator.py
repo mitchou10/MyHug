@@ -20,6 +20,7 @@ TASK_TYPES = (
     "row_label",
     "regression",
     "cell_review",
+    "text_to_text",
     "preference",
     "image_classification",
     "image_caption",
@@ -422,6 +423,11 @@ class PredictTask:
         """`image_caption`: one or several descriptions of the image, each a line of text."""
         return Result({"captions": [str(text) for text in texts]}, confidence)
 
+    def write(self, texts: Iterable[str], *, confidence: float | None = None) -> Result:
+        """`text_to_text`: the text the row should give (a translation, a summary…), or several acceptable ones; the
+        first is the target. A task takes at most `task.config["max_answers"]` of them."""
+        return Result({"captions": [str(text) for text in texts]}, confidence)
+
     def boxes(self, found: Iterable[Sequence[Any] | dict[str, Any]], *, confidence: float | None = None) -> Result:
         """`image_detection`: boxes, as fractions of the image (0 to 1, the top left corner is 0, 0):
         `(x1, y1, x2, y2, "label")`, or a dict with `box`, `label` and `reason`. A box is kept as its 4 corners. For
@@ -682,10 +688,15 @@ def check(task: PredictTask, item: Item, result: Result) -> str | None:
             return "A label of the task is needed: use task.label(name)"
     elif task.type in CHOOSING:
         return _check_image_labels(task, payload, known)
-    elif task.type in CAPTIONING:
+    elif task.type in CAPTIONING or task.type == "text_to_text":
         texts = payload.get("captions")
-        if not isinstance(texts, list) or not 1 <= len(texts) <= MAX_CAPTIONS:
-            return f"1 to {MAX_CAPTIONS} descriptions are needed: use task.describe([...])"
+        most = MAX_CAPTIONS
+        if task.type == "text_to_text":
+            most = min(MAX_CAPTIONS, int(task.config.get("max_answers") or 1))
+        if not isinstance(texts, list) or not 1 <= len(texts) <= most:
+            if task.type == "text_to_text":
+                return f"1 to {most} texts are needed: use task.write([...])"
+            return f"1 to {most} descriptions are needed: use task.describe([...])"
         if any(not isinstance(t, str) or not t.strip() for t in texts):
             return "A description says something"
     elif task.type == "image_vqa":
