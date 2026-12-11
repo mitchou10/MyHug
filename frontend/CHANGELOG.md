@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.1](https://github.com/mitchou10/MyHug/compare/frontend-v0.54.0...frontend-v0.54.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **ui:** show MyHug in the footer of the landing page instead of App ([8826361](https://github.com/mitchou10/MyHug/commit/88263610c3c82047d1add7eb8b9a2026e798898e))
+
 ## [0.54.0](https://github.com/mitchou10/MyHug/compare/frontend-v0.53.0...frontend-v0.54.0) (2026-12-11)
 
 
