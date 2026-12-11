@@ -48,7 +48,7 @@
       }
     }
   },
-  "footer": "© {{year}} App. All rights reserved.",
+  "footer": "© {{year}} MyHug. All rights reserved.",
   "nav": {},
   "notFound": {
     "title": "Page not found",
