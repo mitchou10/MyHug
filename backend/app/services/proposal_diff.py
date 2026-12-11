@@ -22,6 +22,8 @@ def payload_of(body: Any) -> dict[str, Any]:
         out["label_id"] = str(body.label_id)
     if body.labels is not None:
         out["labels"] = [str(i) for i in body.labels]
+    if getattr(body, "criteria", None):
+        out["criteria"] = list(body.criteria)
     if body.captions is not None:
         out["captions"] = list(body.captions)
     if body.objects is not None:

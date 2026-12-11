@@ -8,17 +8,27 @@ from dataclasses import dataclass
 
 from app.models import Annotation, AnnotationTask, Dataset
 from app.repositories.annotations import AnnotationRepository
-from app.services import agreement, image_exports, rating_exports, text_exports, timed_exports, tracking_exports
+from app.services import (
+    agreement,
+    image_exports,
+    preference_exports,
+    rating_exports,
+    text_exports,
+    timed_exports,
+    tracking_exports,
+)
 from app.services.actor import Actor
 from app.services.annotation_agreement import AnnotationAgreementService
 from app.services.annotations import (
     IMAGES,
+    PREFERENCE,
     RATING,
     REGIONAL,
     TEXT_TO_TEXT,
     TRACKING,
     AnnotationService,
     fingerprint,
+    preference_text,
 )
 from app.services.dataset_access import EDITORS
 from app.services.errors import InvalidTask, NotAllowed
@@ -76,6 +86,7 @@ class AnnotationExportService:
             or timed_exports.FORMATS.get(task_type)
             or rating_exports.FORMATS.get(task_type)
             or text_exports.FORMATS.get(task_type)
+            or preference_exports.FORMATS.get(task_type)
             or tracking_exports.FORMATS.get(task_type, ())
         )
 
@@ -98,6 +109,8 @@ class AnnotationExportService:
             return await self._ratings(task, dataset, fmt, annotator)
         if task.type == TEXT_TO_TEXT:
             return await self._texts(actor, task, dataset, fmt, annotator)
+        if task.type == PREFERENCE:
+            return await self._preferences(actor, task, dataset, fmt, annotator)
         if task.type in REGIONAL:
             return await self._regions(task, dataset, fmt, annotator, consensus, threshold)
         if task.type in TRACKING:
@@ -260,6 +273,48 @@ class AnnotationExportService:
             )
         ext, content_type = CONTENT_TYPES[fmt]
         return Export(f"{_slug(task.name)}.{ext}", content_type, text_exports.build(fmt, written))
+
+    async def _preferences(
+        self, actor: Actor, task: AnnotationTask, dataset: Dataset, fmt: str | None, annotator: str | None
+    ) -> Export:
+        """Which output was better, for each row: the answer of one annotator (the first one given, or the one of
+        `annotator`), for the prompt and the outputs as they are now (an answer given to outputs that changed is left
+        out)."""
+        allowed = self.formats(task.type)
+        fmt = fmt or allowed[0]
+        if fmt not in allowed:
+            raise InvalidTask(f"This task is exported as {', '.join(allowed)}")
+        chosen = sorted(
+            self._one_per_image(await self._annotations.submitted_of(task.id), annotator),
+            key=lambda x: (x.split, x.row_index),
+        )
+        names_of = {label.id: label.name for label in await self._annotations.labels(task.id, with_deleted=True)}
+        page = 100
+        windows: dict[tuple[str, int], tuple[list[list[object]], tuple[int | None, int, int]]] = {}
+        judged: list[preference_exports.Judged] = []
+        for a in chosen:
+            better = names_of.get(a.label_id) if a.label_id else None
+            if better is None:
+                continue
+            key = (a.split, a.row_index // page)
+            if key not in windows:
+                names, rows, _ = await self._tasks.window(actor, task, dataset, a.split, key[1] * page, page)
+                windows[key] = (rows, self._tasks.preference_columns(task, names))
+            rows, (prompt, first, second) = windows[key]
+            at = a.row_index - key[1] * page
+            if at >= len(rows):
+                continue
+            cells = rows[at]
+            said = (str(cells[prompt] or "") if prompt is not None else "", str(cells[first] or ""), str(cells[second] or ""))
+            if a.text_sha256 != fingerprint(preference_text(*said)):
+                continue
+            judged.append(
+                preference_exports.Judged(
+                    a.split, a.row_index, said[0], said[1], said[2], better, a.annotator_username, list(a.criteria or []), a.reason
+                )
+            )
+        ext, content_type = CONTENT_TYPES[fmt]
+        return Export(f"{_slug(task.name)}.{ext}", content_type, preference_exports.build(fmt, judged))
 
     async def _regions(
         self,

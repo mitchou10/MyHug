@@ -136,12 +136,13 @@ class TaskIn(BaseModel):
         "video_tracking",
         "timeseries_segments",
         "text_to_text",
+        "preference",
     ] = Field(
         description="The kind of answer: a label, passages marked with labels, questions with their answers, a label "
         "for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, "
         "segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating "
         "(a number on the scale of the task) of the whole element; for a text, the text a person writes "
-        "for the row (`text_to_text`). "
+        "for the row (`text_to_text`); for a prompt and two outputs, which of the two is better (`preference`). "
         "Others will come."
     )
     tracks: list[Name] | None = Field(
@@ -173,10 +174,29 @@ class TaskIn(BaseModel):
         description="A text to text task only: a column with a reference text, shown next to the source to compare",
     )
     instruction: str | None = Field(
-        None, max_length=1000, description="A text to text task only: what is asked, shown above each row"
+        None,
+        max_length=1000,
+        description="A text to text task or a preference only: what is asked, shown above each row",
     )
     max_answers: int | None = Field(
         None, ge=1, le=5, description="A text to text task only: how many texts a row takes (1 when not given)"
+    )
+    prompt_column: str | None = Field(
+        None,
+        min_length=1,
+        max_length=200,
+        description="A preference only: the column with what the two outputs answer (optional)",
+    )
+    output_columns: list[Annotated[str, Field(min_length=1, max_length=200)]] | None = Field(
+        None,
+        min_length=2,
+        max_length=2,
+        description="A preference only: the two columns that hold the outputs to compare, `A` then `B`",
+    )
+    criteria: list[Name] | None = Field(
+        None,
+        max_length=12,
+        description="A preference only: what a person may say made the choice (accuracy, tone, safety...)",
     )
 
 
@@ -188,7 +208,9 @@ class TaskPatch(BaseModel):
     scale: ScaleIn | None = Field(
         None, description="Changes the scale of a regression or a rating: the values given stay"
     )
-    instruction: str | None = Field(None, max_length=1000, description="Changes what a text to text task asks")
+    instruction: str | None = Field(
+        None, max_length=1000, description="Changes what a text to text task or a preference asks"
+    )
     tracks: list[Name] | None = Field(
         None,
         max_length=16,
@@ -403,6 +425,9 @@ class AnswerIn(BaseModel):
         description="Tracking: the objects followed through a video, each with the keyframes of its box. They replace "
         "the ones given before. The box between two keyframes is worked out by the server.",
     )
+    criteria: list[Name] | None = Field(
+        None, max_length=12, description="A preference: the criteria of the task that made the choice"
+    )
     status: Literal["draft", "submitted"] = "submitted"
     proposal_id: uuid.UUID | None = Field(
         None,
@@ -573,6 +598,9 @@ class AnswerOut(BaseModel):
     updated_at: datetime
     # The number of a regression.
     value: float | None
+    # A preference: the criteria named, and which output (`A` or `B`) was shown first to the person.
+    criteria: list[str]
+    shown_first: Literal["A", "B"] | None
     # What an extraction or a task of questions holds. Empty for a classification.
     spans: list[SpanOut]
     pairs: list[PairOut]
@@ -606,6 +634,8 @@ class AnswerOut(BaseModel):
             version_number=a.version_number,
             updated_at=a.updated_at,
             value=float(a.value) if a.value is not None else None,
+            criteria=list(a.criteria or []),
+            shown_first=a.shown_first,  # ty: ignore[invalid-argument-type]
             spans=[
                 SpanOut(
                     label_id=s.label_id, start=s.start_char, end=s.end_char, text=s.text, value=s.value, reason=s.reason
@@ -786,6 +816,10 @@ class RowOut(BaseModel):
     series: SeriesOut | None = None
     # A text to text task with a column of references: the reference of the row.
     reference: str | None = None
+    # A preference: the two outputs, `A` then `B`, and the one the person who asks must see first (drawn for each
+    # person and row, and the same each time).
+    outputs: list[str] | None = None
+    shown_first: Literal["A", "B"] | None = None
 
 
 class RowsOut(BaseModel):
@@ -820,6 +854,8 @@ class RowsOut(BaseModel):
                     media=MediaOut(**vars(r.media)) if r.media else None,
                     series=SeriesOut(**vars(r.series)) if r.series else None,
                     reference=r.reference,
+                    outputs=r.outputs,
+                    shown_first=r.shown_first,  # ty: ignore[invalid-argument-type]
                 )
                 for r in page.rows
             ],

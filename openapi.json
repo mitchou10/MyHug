@@ -5867,6 +5867,50 @@
         }
       }
     },
+    "/api/tasks/{task_id}/preferences": {
+      "get": {
+        "tags": [
+          "annotation"
+        ],
+        "summary": "How a preference was judged: wins, ties and losses of each source",
+        "description": "Only the people who can edit the dataset, and only for a `preference`. For each of the two columns of outputs: how many answers preferred it, said it was a tie, or preferred the other, and its win rate (a tie counts for half a win), the better one first. `first_wins` and `second_wins` say whether the better output tended to be the one shown first. Counted by the platform over the answers submitted, to the outputs as they are now.",
+        "operationId": "get_preferences_api_tasks__task_id__preferences_get",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenceStatsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/{task_id}/disagreements": {
       "get": {
         "tags": [
@@ -10577,6 +10621,28 @@
             ],
             "title": "Value"
           },
+          "criteria": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Criteria"
+          },
+          "shown_first": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shown First"
+          },
           "spans": {
             "items": {
               "$ref": "#/components/schemas/SpanOut"
@@ -10669,6 +10735,8 @@
           "version_number",
           "updated_at",
           "value",
+          "criteria",
+          "shown_first",
           "spans",
           "pairs",
           "warnings",
@@ -18998,6 +19066,48 @@
         ],
         "title": "PredictOut"
       },
+      "PreferenceStatsOut": {
+        "properties": {
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatsOut"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "first_wins": {
+            "type": "integer",
+            "title": "First Wins"
+          },
+          "second_wins": {
+            "type": "integer",
+            "title": "Second Wins"
+          },
+          "ties": {
+            "type": "integer",
+            "title": "Ties"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answers",
+          "rows",
+          "sources",
+          "first_wins",
+          "second_wins",
+          "ties"
+        ],
+        "title": "PreferenceStatsOut",
+        "description": "How a preference was judged: computed by the platform from the answers submitted, never guessed."
+      },
       "ProfileOut": {
         "properties": {
           "avatar_version": {
@@ -19725,6 +19835,35 @@
               }
             ],
             "title": "Reference"
+          },
+          "outputs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputs"
+          },
+          "shown_first": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shown First"
           }
         },
         "type": "object",
@@ -20687,6 +20826,47 @@
         ],
         "title": "SourceOut"
       },
+      "SourceStatsOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The column that holds the outputs of this source"
+          },
+          "wins": {
+            "type": "integer",
+            "title": "Wins"
+          },
+          "ties": {
+            "type": "integer",
+            "title": "Ties"
+          },
+          "losses": {
+            "type": "integer",
+            "title": "Losses"
+          },
+          "win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "wins",
+          "ties",
+          "losses",
+          "win_rate"
+        ],
+        "title": "SourceStatsOut"
+      },
       "SpanIn": {
         "properties": {
           "start": {
@@ -20972,10 +21152,11 @@
               "video_segments",
               "video_tracking",
               "timeseries_segments",
-              "text_to_text"
+              "text_to_text",
+              "preference"
             ],
             "title": "Type",
-            "description": "The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element; for a text, the text a person writes for the row (`text_to_text`). Others will come."
+            "description": "The kind of answer: a label, passages marked with labels, questions with their answers, a label for a whole row of a table, a number, or, on images, labels, descriptions, questions, shapes (detection, segmentation, lines) or points; on images, sounds, videos and series, labels, descriptions or a rating (a number on the scale of the task) of the whole element; for a text, the text a person writes for the row (`text_to_text`); for a prompt and two outputs, which of the two is better (`preference`). Others will come."
           },
           "tracks": {
             "anyOf": [
@@ -21074,7 +21255,7 @@
               }
             ],
             "title": "Instruction",
-            "description": "A text to text task only: what is asked, shown above each row"
+            "description": "A text to text task or a preference only: what is asked, shown above each row"
           },
           "max_answers": {
             "anyOf": [
@@ -21089,6 +21270,57 @@
             ],
             "title": "Max Answers",
             "description": "A text to text task only: how many texts a row takes (1 when not given)"
+          },
+          "prompt_column": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Column",
+            "description": "A preference only: the column with what the two outputs answer (optional)"
+          },
+          "output_columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Columns",
+            "description": "A preference only: the two columns that hold the outputs to compare, `A` then `B`"
+          },
+          "criteria": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criteria",
+            "description": "A preference only: what a person may say made the choice (accuracy, tone, safety...)"
           }
         },
         "additionalProperties": false,
@@ -21250,7 +21482,7 @@
               }
             ],
             "title": "Instruction",
-            "description": "Changes what a text to text task asks"
+            "description": "Changes what a text to text task or a preference asks"
           },
           "tracks": {
             "anyOf": [
@@ -23296,6 +23528,24 @@
             ],
             "title": "Tracks",
             "description": "Tracking: the objects followed through a video, each with the keyframes of its box. They replace the ones given before. The box between two keyframes is worked out by the server."
+          },
+          "criteria": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criteria",
+            "description": "A preference: the criteria of the task that made the choice"
           },
           "status": {
             "type": "string",

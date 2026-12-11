@@ -334,7 +334,8 @@ class PreannotationQueue:
                     await self._proposals.finish_items([i.id for i in group], failed=True, error=str(error)[:MAX_ERROR])
                     continue
                 for item, row in zip(group, rows, strict=False):
-                    if task.type in TABULAR:
+                    if task.type in (*TABULAR, "preference"):
+                        # A preference is given as the whole row: the task says which columns are the prompt and the outputs.
                         out.append(ClaimedItem(split, item.row_index, columns=names, values=list(row)))
                     else:
                         assert column is not None

@@ -1,11 +1,11 @@
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.annotation import AnswerOut
 from app.services.agreement import Consensus, Merged
-from app.services.annotation_agreement import Disagreement, Disagreements, Report
+from app.services.annotation_agreement import Disagreement, Disagreements, PreferenceStats, Report
 
 
 class AgreementOut(BaseModel):
@@ -120,3 +120,45 @@ class DisagreementsOut(BaseModel):
     @classmethod
     def of(cls, found: Disagreements) -> "DisagreementsOut":
         return cls(total=found.total, items=[DisagreementOut.of(i) for i in found.items])
+
+
+class SourceStatsOut(BaseModel):
+    name: str = Field(description="The column that holds the outputs of this source")
+    wins: int
+    ties: int
+    losses: int
+    # A tie counts for half a win. Null when nothing was judged.
+    win_rate: float | None
+
+
+class PreferenceStatsOut(BaseModel):
+    """How a preference was judged: computed by the platform from the answers submitted, never guessed."""
+
+    answers: int
+    rows: int
+    # The better source first.
+    sources: list[SourceStatsOut]
+    # The better output was the one shown first / second, and how many answers said neither (a tie).
+    first_wins: int
+    second_wins: int
+    ties: int
+
+    @classmethod
+    def of(cls, stats: PreferenceStats) -> "PreferenceStatsOut":
+        return cls(
+            answers=stats.answers,
+            rows=stats.rows,
+            sources=[
+                SourceStatsOut(
+                    name=x.name,
+                    wins=x.wins,
+                    ties=x.ties,
+                    losses=x.losses,
+                    win_rate=(x.wins + x.ties / 2) / (x.wins + x.ties + x.losses) if x.wins + x.ties + x.losses else None,
+                )
+                for x in stats.sources
+            ],
+            first_wins=stats.first_wins,
+            second_wins=stats.second_wins,
+            ties=stats.ties,
+        )
