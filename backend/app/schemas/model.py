@@ -43,6 +43,12 @@ Task = Literal[
     "timeseries_classification",
     "timeseries_segments",
     "timeseries_caption",
+    "text_to_text",
+    "preference",
+    "image_rating",
+    "audio_rating",
+    "video_rating",
+    "timeseries_rating",
 ]
 Role = Literal["reader", "maintainer"]
 Library = Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)]
@@ -412,7 +418,7 @@ class ModelVersionDetailOut(ModelVersionOut):
 # ---- where a model is tried
 
 EndpointKind = Literal["mlflow", "custom"]
-Output = Literal["labels", "boxes", "text", "values", "json"]
+Output = Literal["labels", "boxes", "text", "values", "json", "image", "audio", "video"]
 
 
 class ServingOut(BaseModel):

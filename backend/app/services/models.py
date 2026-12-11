@@ -125,6 +125,7 @@ class ModelService:
         limit: int,
         offset: int,
         online: bool | None = None,
+        output: str | None = None,
     ) -> tuple[list[ModelRow], int]:
         return await self._models.page(
             online=online,
@@ -135,6 +136,7 @@ class ModelService:
             owner=owner,
             task=task,
             modality=modality,
+            output=output,
             library=library,
             language=language,
             license=license,

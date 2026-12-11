@@ -22,8 +22,18 @@ interface Scored { label: string; score: number }
 
 const isScored = (x: unknown): x is Scored => !!x && typeof x === 'object' && typeof (x as Scored).label === 'string' && typeof (x as Scored).score === 'number'
 
+/** The address of a medium a model made: a web address, or the file itself written in the answer (`data:image/png;base64,…`). Nothing else is opened. */
+function mediaAddress(kind: 'image' | 'audio' | 'video', value: string): string | null {
+  if (/^https?:\/\//i.test(value) || value.startsWith(`data:${kind}/`)) return value
+  return null
+}
+
 /** What came back, shown as what the model declared it gives: bars for labels, a sentence for a text, JSON otherwise. */
 export function Output({ output, kind }: { output: unknown; kind: Serving['output'] }) {
+  const medium = typeof output === 'string' && (kind === 'image' || kind === 'audio' || kind === 'video') ? mediaAddress(kind, output) : null
+  if (medium && kind === 'image') return <img src={medium} alt="" className="max-h-96 rounded-md border" />
+  if (medium && kind === 'audio') return <audio src={medium} controls className="w-full" />
+  if (medium && kind === 'video') return <video src={medium} controls className="max-h-96 rounded-md border" />
   if (typeof output === 'string' && kind !== 'text') return <p className="text-sm font-medium whitespace-pre-wrap">{output}</p>
   if (kind === 'labels' && Array.isArray(output) && output.length && output.every(isScored)) {
     const items = [...output].sort((a, b) => b.score - a.score)

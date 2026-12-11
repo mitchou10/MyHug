@@ -13,6 +13,7 @@ export type TaskType = 'classification' | 'ner' | 'qa' | 'regression' | 'row_lab
   | 'audio_classification' | 'audio_segments' | 'audio_transcription' | 'audio_caption'
   | 'video_classification' | 'video_segments' | 'video_tracking' | 'video_caption'
   | 'timeseries_classification' | 'timeseries_segments' | 'timeseries_caption'
+  | 'text_to_text' | 'preference' | 'image_rating' | 'audio_rating' | 'video_rating' | 'timeseries_rating'
 export const TEXT_TASKS: TaskType[] = ['classification', 'ner', 'qa', 'regression']
 export const IMAGE_TASKS: TaskType[] = ['image_detection', 'image_segmentation', 'image_polyline', 'image_keypoints', 'image_classification', 'image_caption', 'image_vqa']
 export const AUDIO_TASKS: TaskType[] = ['audio_classification', 'audio_segments', 'audio_transcription', 'audio_caption', 'regression']
