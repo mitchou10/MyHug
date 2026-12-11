@@ -2,6 +2,7 @@
   "app": {
     "title": "MyHug"
   },
+  "buyMeACoffee": "Offrez-moi un café",
   "auth": {
     "signIn": "Se connecter",
     "required": "Vous devez vous connecter pour voir cette page.",
