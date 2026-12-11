@@ -17,7 +17,7 @@ export function RootLayout() {
     <>
       <ScrollToHash />
       <Header brand={t('app.title')} nav={NAV.map(({ key, to }) => ({ label: t(`nav.${key}`), to }))}>
-        <BuyMeACoffee />
+        <BuyMeACoffee className="hidden sm:block" />
         <LanguageSwitcher />
         <AuthButton />
       </Header>

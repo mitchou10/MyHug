@@ -81,3 +81,11 @@ it('is translated when the language changes', async () => {
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Jeux de données, modèles et annotation')
   expect(await screen.findByRole('button', { name: 'Se connecter' })).toBeInTheDocument()
 })
+
+it('keeps the Buy me a coffee button in the sidebar of the app', async () => {
+  stubBackend(ada)
+  const backend = fetch
+  vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (url === '/config.json' ? Promise.resolve({ ok: true, status: 200, json: async () => ({ buyMeACoffee: 'hulk10' }) }) : backend(url, init))))
+  renderApp('/app')
+  expect(await screen.findByRole('link', { name: 'Buy me a coffee' })).toHaveAttribute('href', 'https://www.buymeacoffee.com/hulk10')
+})
