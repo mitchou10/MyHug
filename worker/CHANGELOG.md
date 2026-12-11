@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/mitchou10/MyHug/compare/worker-v0.6.2...worker-v0.7.0) (2026-12-11)
+
+
+### Features
+
+* **models:** a judge of pairs and a rating are measured, the texts a model writes are not ([a59478d](https://github.com/mitchou10/MyHug/commit/a59478d61d0b42cbebeaa64519d5a9be96a3dd5c))
+
 ## [0.6.2](https://github.com/mitchou10/MyHug/compare/worker-v0.6.1...worker-v0.6.2) (2026-12-08)
 
 

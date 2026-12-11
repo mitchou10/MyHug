@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.54.0](https://github.com/mitchou10/MyHug/compare/backend-v0.53.0...backend-v0.54.0) (2026-12-11)
+
+
+### Features
+
+* **models:** a judge of pairs and a rating are measured, the texts a model writes are not ([a59478d](https://github.com/mitchou10/MyHug/commit/a59478d61d0b42cbebeaa64519d5a9be96a3dd5c))
+* **models:** a model can declare the new tasks and say it makes an image, a sound or a video ([89c0836](https://github.com/mitchou10/MyHug/commit/89c0836a2015fa7ce70a9f07460b3eafe0ede80f))
+* **models:** a version says which annotation it was trained on, and the annotation lists them ([d4af1f9](https://github.com/mitchou10/MyHug/commit/d4af1f9476c1d0ed6aade8b9f62adc2c0532bcc9))
+
+
+### Bug Fixes
+
+* **backend:** the openapi file does not hold the version of a release, stale at each one ([#327](https://github.com/mitchou10/MyHug/issues/327)) ([19a1d9d](https://github.com/mitchou10/MyHug/commit/19a1d9d7e3aab39fae6ef2dba2a699ce90d08696))
+
 ## [0.53.0](https://github.com/mitchou10/MyHug/compare/backend-v0.52.0...backend-v0.53.0) (2026-12-11)
 
 
