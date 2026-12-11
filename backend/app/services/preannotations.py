@@ -59,6 +59,7 @@ from app.services.proposal_diff import payload_of
 # The kinds of task a model can propose an answer for: the ones that are answered row by row.
 PROPOSABLE = (
     "text_to_text",
+    "preference",
     "classification",
     "ner",
     "qa",
@@ -527,6 +528,7 @@ class PreannotationService:
             "image_classification": "labels" if task.config.get("multiple") else "label_id",
             "image_caption": "captions",
             "text_to_text": "captions",
+            "preference": "label_id",
             "image_vqa": "pairs",
             "image_rating": "value",
             "image_detection": "objects",

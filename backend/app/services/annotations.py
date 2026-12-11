@@ -84,6 +84,7 @@ IMPLEMENTED = (
     "video_segments",
     "timeseries_segments",
     "text_to_text",
+    "preference",
 )
 # The tasks on an image: the rows are the image files of the dataset.
 GEOMETRIC = ("image_detection", "image_segmentation", "image_polyline")
@@ -150,6 +151,11 @@ TEXT_TO_TEXT = "text_to_text"
 MAX_TEXTS = 5
 MAX_WRITTEN = 20_000
 MAX_INSTRUCTION = 1000
+# A preference: a prompt, two outputs, and which one is better. The answer is one of three labels the task is made with
+# (`A`, `B`, `tie`), so that agreement, counts and proposals are those of a classification.
+PREFERENCE = "preference"
+PREFERENCE_LABELS = ("A", "B", "tie")
+MAX_CRITERIA = 12
 # Who may answer: the people who may edit, and the members given the role of annotator.
 ANNOTATORS = (*EDITORS, ANNOTATOR)
 
@@ -331,6 +337,8 @@ class AnswerBody:
     tracks: list[TrackInput] | None = None
     # A task that describes the columns: what a model says one column is.
     column: ColumnInput | None = None
+    # A preference: the criteria of the task that made the choice.
+    criteria: list[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -420,6 +428,9 @@ class RowToAnnotate:
     series: SeriesRef | None = None
     # A text to text task: the reference text of the row, when the task has a column of references.
     reference: str | None = None
+    # A preference: the two outputs, `A` then `B`, and the one the person who asks sees first (`text` is the prompt).
+    outputs: list[str] | None = None
+    shown_first: str | None = None
 
 
 @dataclass(frozen=True)
@@ -472,6 +483,31 @@ def _instruction(given: str | None) -> str:
     if len(text) > MAX_INSTRUCTION:
         raise InvalidTask(f"An instruction has at most {MAX_INSTRUCTION} characters")
     return text
+
+
+def preference_text(prompt: str, first: str, second: str) -> str:
+    """What the answer to a preference is fingerprinted on: the prompt and the two outputs, so that an answer given to
+    outputs that changed since can be told."""
+    return json.dumps([prompt, first, second], ensure_ascii=False)
+
+
+def _criteria(given: list[str]) -> list[str]:
+    """What a person may say made the choice of a preference: a few short, different names."""
+    names = [" ".join(c.split()) for c in given]
+    if any(not n or len(n) > 100 for n in names):
+        raise InvalidTask("A criterion is a name of at most 100 characters")
+    if len({n.lower() for n in names}) != len(names):
+        raise InvalidTask("Two criteria have the same name")
+    if len(names) > MAX_CRITERIA:
+        raise InvalidTask(f"A preference has at most {MAX_CRITERIA} criteria")
+    return names
+
+
+def shown_first_of(task_id: uuid.UUID, split: str, row_index: int, user_id: str) -> str:
+    """Which output of a preference a person sees first: drawn from the task, the row and the person, so that it is
+    fair between the two (the position does not favour one source) and is the same each time the row is shown."""
+    digest = hashlib.sha256(f"{task_id}:{split}:{row_index}:{user_id}".encode()).digest()
+    return "A" if digest[0] % 2 == 0 else "B"
 
 
 def _list_of_text(values: Any, what: str, most: int) -> list[str]:
@@ -681,6 +717,9 @@ class AnnotationService:
         reference_column: str | None = None,
         instruction: str | None = None,
         max_answers: int | None = None,
+        prompt_column: str | None = None,
+        output_columns: list[str] | None = None,
+        criteria: list[str] | None = None,
     ) -> TaskView:
         dataset = await self._access.get_editable(actor, owner, name)
         if type not in TASK_TYPES or type not in IMPLEMENTED:
@@ -715,6 +754,14 @@ class AnnotationService:
                 raise InvalidTask(f"The dataset has no column {text_column!r}")
             if reference_column is not None and reference_column not in columns:
                 raise InvalidTask(f"The dataset has no column {reference_column!r}")
+            if type == PREFERENCE:
+                if len(output_columns or []) != 2 or len(set(output_columns or [])) != 2:
+                    raise InvalidTask("A preference compares two different columns of outputs")
+                for column in (*(output_columns or []), *([prompt_column] if prompt_column else [])):
+                    if column not in columns:
+                        raise InvalidTask(f"The dataset has no column {column!r}")
+                if prompt_column in (output_columns or []):
+                    raise InvalidTask("The prompt is another column than the outputs")
         if type in (*TABULAR, *COLUMNAR) and text_column is not None:
             raise InvalidTask("A task on a table reads the whole row: it has no text column")
         if multiple and type not in CHOOSING:
@@ -725,10 +772,14 @@ class AnnotationService:
             raise InvalidTask(f"A shape has between 3 and {MAX_POINTS_LIMIT} points at most")
         if scale is not None and type not in SCALED:
             raise InvalidTask("Only a regression or a rating has a scale")
-        if type != TEXT_TO_TEXT and (
-            reference_column is not None or instruction is not None or max_answers is not None
-        ):
-            raise InvalidTask("Only a text to text task has an instruction, a reference column or several answers")
+        if type not in (TEXT_TO_TEXT, PREFERENCE) and instruction is not None:
+            raise InvalidTask("Only a text to text task or a preference has an instruction")
+        if type != TEXT_TO_TEXT and (reference_column is not None or max_answers is not None):
+            raise InvalidTask("Only a text to text task has a reference column or several answers")
+        if type != PREFERENCE and (prompt_column is not None or output_columns is not None or criteria is not None):
+            raise InvalidTask("Only a preference has a prompt, outputs and criteria")
+        if type == PREFERENCE and text_column is not None:
+            raise InvalidTask("A preference reads a prompt and two outputs: it has no text column")
         if reference_column is not None and reference_column == text_column:
             raise InvalidTask("The reference is another column than the source")
         if max_answers is not None and not 1 <= max_answers <= MAX_TEXTS:
@@ -741,6 +792,13 @@ class AnnotationService:
                 "reference_column": reference_column,
                 "instruction": _instruction(instruction),
                 "max_answers": max_answers or 1,
+            }
+        if type == PREFERENCE:
+            config = {
+                "prompt_column": prompt_column,
+                "output_columns": list(output_columns or []),
+                "criteria": _criteria(criteria or []),
+                "instruction": _instruction(instruction),
             }
         if type in CHOOSING:
             config = {"multiple": multiple}
@@ -764,6 +822,15 @@ class AnnotationService:
         )
         self._annotations.add_task(task)
         await self._annotations.flush()
+        if type == PREFERENCE:
+            cleaned = [
+                (LabelInput(label, describe), _label_extras(ENTITY, "text", [], []))
+                for label, describe in zip(
+                    PREFERENCE_LABELS,
+                    (f"{output_columns[0]} is better", f"{output_columns[1]} is better", "Neither is better"),  # ty: ignore[not-subscriptable]
+                    strict=True,
+                )
+            ]
         for position, (label, extras) in enumerate(cleaned):
             self._annotations.add_label(
                 AnnotationLabel(
@@ -777,7 +844,7 @@ class AnnotationService:
     def _checked_labels(type: str, labels: list[LabelInput]) -> list[tuple[LabelInput, dict[str, Any]]]:
         """The labels of a new task with what each one is given. Questions have none, and only an extraction of
         entities has kinds, types of value, formats and examples."""
-        if type in ("qa", "regression", "image_vqa", "text_to_text", *RATING, *CAPTIONING) and labels:
+        if type in ("qa", "regression", "image_vqa", "text_to_text", PREFERENCE, *RATING, *CAPTIONING) and labels:
             raise InvalidTask("A task of this kind has no labels")
         if (
             type
@@ -841,8 +908,8 @@ class AnnotationService:
                 raise InvalidTask("Only a regression or a rating has a scale")
             task.config = _scale_config(scale)
         if instruction is not None:
-            if task.type != TEXT_TO_TEXT:
-                raise InvalidTask("Only a text to text task has an instruction")
+            if task.type not in (TEXT_TO_TEXT, PREFERENCE):
+                raise InvalidTask("Only a text to text task or a preference has an instruction")
             task.config = {**task.config, "instruction": _instruction(instruction)}
         if tracks is not None:
             if task.type not in REGIONAL:
@@ -1010,11 +1077,25 @@ class AnnotationService:
             limit=min(limit, MAX_ROWS_PAGE),
             query=None,
         )
-        column = self._column_index(task, [c.name for c in page.columns])
+        names = [c.name for c in page.columns]
         views = await self._views(
             await self._annotations.mine_in(task.id, actor.user_id, page.split, offset, offset + len(page.rows))
         )
-        names = [c.name for c in page.columns]
+        if task.type == PREFERENCE:
+            prompt, first, second = self.preference_columns(task, names)
+            rows = [
+                RowToAnnotate(
+                    page.split,
+                    offset + i,
+                    str(row[prompt] or "") if prompt is not None else "",
+                    views.get(offset + i),
+                    outputs=[str(row[first] or ""), str(row[second] or "")],
+                    shown_first=shown_first_of(task.id, page.split, offset + i, actor.user_id),
+                )
+                for i, row in enumerate(page.rows)
+            ]
+            return RowsToAnnotate(page.split, page.splits, page.total, rows)
+        column = self._column_index(task, names)
         reference = task.config.get("reference_column") if task.type == TEXT_TO_TEXT else None
         ref = names.index(reference) if reference in names else None
         rows = [
@@ -1157,7 +1238,7 @@ class AnnotationService:
         if page.split != split:
             raise RowNotFound
         names = [c.name for c in page.columns]
-        column = None if task.type in TABULAR else self._column_index(task, names)
+        column = None if task.type in (*TABULAR, PREFERENCE) else self._column_index(task, names)
         return names, page.rows, column
 
     async def row_counts(self, task: AnnotationTask, dataset: Dataset) -> dict[str, int]:
@@ -1340,6 +1421,16 @@ class AnnotationService:
             raise InvalidTask(f"The column {column!r} of this task is no longer in the dataset")
         return columns.index(column)
 
+    @staticmethod
+    def preference_columns(task: AnnotationTask, columns: list[str]) -> tuple[int | None, int, int]:
+        """Where the prompt (if the task has one) and the two outputs of a preference are in the columns."""
+        prompt = task.config.get("prompt_column")
+        first, second = task.config.get("output_columns") or [None, None]
+        for column in (first, second, *([prompt] if prompt else [])):
+            if column not in columns:
+                raise InvalidTask(f"The column {column!r} of this task is no longer in the dataset")
+        return (columns.index(prompt) if prompt else None), columns.index(first), columns.index(second)
+
     async def _text_of(
         self, actor: Actor, task: AnnotationTask, dataset: Dataset, split: str, row: int
     ) -> tuple[str, int]:
@@ -1348,8 +1439,17 @@ class AnnotationService:
         )
         if page.split != split or not page.rows:
             raise RowNotFound
-        text = page.rows[0][self._column_index(task, [c.name for c in page.columns])]
+        names = [c.name for c in page.columns]
         version = await self._versions.latest(dataset.id)
+        if task.type == PREFERENCE:
+            # What is fingerprinted: the prompt and the two outputs, which an answer is about.
+            prompt, first, second = self.preference_columns(task, names)
+            cells = page.rows[0]
+            text = preference_text(
+                str(cells[prompt] or "") if prompt is not None else "", str(cells[first] or ""), str(cells[second] or "")
+            )
+            return text, version.number if version else 0
+        text = page.rows[0][self._column_index(task, names)]
         return str(text or ""), version.number if version else 0
 
     async def _row_of(
@@ -1408,6 +1508,8 @@ class AnnotationService:
         else:
             text, number = await self._text_of(actor, task, dataset, split, row_index)
         label_id: uuid.UUID | None = None
+        criteria: list[str] = []
+        shown_first: str | None = None
         value: Decimal | None = None
         spans: list[AnnotationSpan] = []
         pairs: list[tuple[QaPair, list[QaSource]]] = []
@@ -1494,6 +1596,17 @@ class AnnotationService:
             if body.label_id is not None or body.spans is not None or body.pairs is not None:
                 raise InvalidTask("A text to text task is answered with texts")
             captions = self._texts(task, body.captions, status)
+        elif task.type == PREFERENCE:
+            if body.spans is not None or body.pairs is not None or body.captions:
+                raise InvalidTask("A preference is answered with which output is better")
+            if body.label_id is not None:
+                if body.label_id not in labels:
+                    raise LabelNotFound
+                label_id = body.label_id
+            elif status == SUBMITTED:
+                raise InvalidTask("A submitted answer says which output is better, or that neither is")
+            criteria = self._chosen_criteria(task, body.criteria)
+            shown_first = shown_first_of(task.id, split, row_index, actor.user_id)
         elif task.type == "ner":
             if body.label_id is not None or body.pairs is not None:
                 raise InvalidTask("An extraction is answered with passages")
@@ -1532,6 +1645,8 @@ class AnnotationService:
                 "source": HUMAN,
                 "label_id": label_id,
                 "reason": (body.reason or "").strip() or None,
+                "criteria": criteria,
+                "shown_first": shown_first,
                 "value": value,
                 "row_key": row_key,
                 "origin": origin,
@@ -1761,6 +1876,15 @@ class AnnotationService:
         if len(kept) > MAX_CAPTIONS or any(len(c) > MAX_CAPTION for c in kept):
             raise InvalidTask(f"An image has at most {MAX_CAPTIONS} descriptions of {MAX_CAPTION} characters")
         return [AnnotationCaption(position=n, text=c) for n, c in enumerate(kept)]
+
+    @staticmethod
+    def _chosen_criteria(task: AnnotationTask, given: list[str] | None) -> list[str]:
+        """The criteria a person named: some of those of the task, once each, in the order of the task."""
+        known = list(task.config.get("criteria") or [])
+        named = {c.strip().lower() for c in given or []}
+        if len(named) != len(given or []) or any(c not in {k.lower() for k in known} for c in named):
+            raise InvalidTask("A criterion is one of those of the task, named once")
+        return [k for k in known if k.lower() in named]
 
     @staticmethod
     def _texts(task: AnnotationTask, given: list[str] | None, status: str) -> list[AnnotationCaption]:

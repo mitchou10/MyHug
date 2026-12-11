@@ -59,6 +59,7 @@ TASK_TYPES = (
     "timeseries_caption",
     "timeseries_rating",
     "text_to_text",
+    "preference",
 )
 DRAFT, SUBMITTED = "draft", "submitted"
 ANSWER_STATUSES = (DRAFT, SUBMITTED)
@@ -163,6 +164,10 @@ class Annotation(Base):
     # Classification: the label chosen, and why (free, optional).
     label_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("annotation_labels.id"))
     reason: Mapped[str | None] = mapped_column(Text)
+    # A preference: the criteria that made the choice (names from the task), and which of the two outputs, `A` or `B`,
+    # the person saw first (the order is drawn for each person and kept with the answer).
+    criteria: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    shown_first: Mapped[str | None] = mapped_column(String(1))
     # Regression: the number given, as a decimal so that a step of 0.05 keeps no rounding error.
     value: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
     # A table with a key column: the key of the row, to find it again when a version changes the order of the rows.

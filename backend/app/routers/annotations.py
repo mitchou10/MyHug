@@ -7,7 +7,7 @@ from fastapi import APIRouter, Query, Response, status
 from app.config import settings
 from app.routers.deps import ActorDep, AnnotationAgreementServiceDep, AnnotationExportServiceDep, AnnotationServiceDep
 from app.schemas import Page
-from app.schemas.agreement import AgreementOut, DisagreementsOut
+from app.schemas.agreement import AgreementOut, DisagreementsOut, PreferenceStatsOut
 from app.schemas.annotation import (
     AnswerIn,
     AnswerOut,
@@ -97,6 +97,9 @@ async def create_task(owner: str, name: str, data: TaskIn, actor: ActorDep, serv
         reference_column=data.reference_column,
         instruction=data.instruction,
         max_answers=data.max_answers,
+        prompt_column=data.prompt_column,
+        output_columns=data.output_columns,
+        criteria=data.criteria,
     )
     return TaskOut.from_view(view)
 
@@ -235,6 +238,7 @@ async def put_answer(
         keypoints=AnswerOut.keypoint_inputs(data.keypoints),
         regions=AnswerOut.region_inputs(data.regions),
         tracks=AnswerOut.track_inputs(data.tracks),
+        criteria=data.criteria,
     )
     view = await service.answer(
         actor,
@@ -289,6 +293,20 @@ async def get_agreement(
     task_id: uuid.UUID, actor: ActorDep, service: AnnotationAgreementServiceDep, iou: IOU = 0.5
 ) -> AgreementOut:
     return AgreementOut.of(await service.report(actor, task_id, iou))
+
+
+@router.get(
+    "/api/tasks/{task_id}/preferences",
+    summary="How a preference was judged: wins, ties and losses of each source",
+    description="Only the people who can edit the dataset, and only for a `preference`. For each of the two columns of "
+    "outputs: how many answers preferred it, said it was a tie, or preferred the other, and its win rate (a tie counts "
+    "for half a win), the better one first. `first_wins` and `second_wins` say whether the better output tended to be "
+    "the one shown first. Counted by the platform over the answers submitted, to the outputs as they are now.",
+)
+async def get_preferences(
+    task_id: uuid.UUID, actor: ActorDep, service: AnnotationAgreementServiceDep
+) -> PreferenceStatsOut:
+    return PreferenceStatsOut.of(await service.preference_stats(actor, task_id))
 
 
 @router.get(

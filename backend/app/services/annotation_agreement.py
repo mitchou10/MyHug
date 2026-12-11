@@ -24,6 +24,7 @@ def kind_of(task: AnnotationTask) -> str | None:
     if task.type in (
         "classification",
         "row_label",
+        "preference",
         "image_classification",
         *(f"{m}_classification" for m in ("audio", "video", "timeseries")),
     ):
@@ -58,6 +59,30 @@ class Report:
     mean_row_agreement: float | None
     wer: float | None
     threshold: float | None
+
+
+@dataclass(frozen=True)
+class SourceStats:
+    """What one source of outputs (a column of a preference) got against the other."""
+
+    name: str
+    wins: int
+    ties: int
+    losses: int
+
+
+@dataclass(frozen=True)
+class PreferenceStats:
+    """How a preference was judged: what each source got, and which position the better output was in."""
+
+    answers: int
+    rows: int
+    sources: list[SourceStats]
+    # The better output was the one shown first, or the one shown second (a ranking that follows the position and not
+    # the sources would show here), and the answers that said neither.
+    first_wins: int
+    second_wins: int
+    ties: int
 
 
 @dataclass(frozen=True)
@@ -177,6 +202,44 @@ class AnnotationAgreementService:
             mean_row_agreement=summary.mean_row_agreement,
             wer=summary.wer,
             threshold=threshold if regional else None,
+        )
+
+    async def preference_stats(self, actor: Actor, task_id: uuid.UUID) -> PreferenceStats:
+        """The answers to a preference counted: for each of the two sources its wins, ties and losses, from the answers
+        submitted for the outputs as they are now. Only the people who can edit the dataset."""
+        task, kind = await self._editable(actor, task_id)
+        if task.type != "preference":
+            raise InvalidTask("Only a preference has wins and losses")
+        names = {label.id: label.name for label in await self._annotations.labels(task.id, with_deleted=True)}
+        first, second = task.config.get("output_columns") or ["A", "B"]
+        wins = {"A": 0, "B": 0}
+        ties = 0
+        first_wins = second_wins = 0
+        rows = await self.answers_of(task, kind)
+        for given in rows.values():
+            for g in given:
+                better = names.get(g.annotation.label_id) if g.annotation.label_id else None
+                if better == "tie":
+                    ties += 1
+                elif better in wins:
+                    wins[better] += 1
+                    if g.annotation.shown_first == better:
+                        first_wins += 1
+                    elif g.annotation.shown_first is not None:
+                        second_wins += 1
+        sources = [
+            SourceStats(first, wins["A"], ties, wins["B"]),
+            SourceStats(second, wins["B"], ties, wins["A"]),
+        ]
+        # The better source first: a tie counts for half a win, as in the usual win rate.
+        sources.sort(key=lambda x: -((x.wins + x.ties / 2) / ((x.wins + x.ties + x.losses) or 1)))
+        return PreferenceStats(
+            answers=wins["A"] + wins["B"] + ties,
+            rows=len(rows),
+            sources=sources,
+            first_wins=first_wins,
+            second_wins=second_wins,
+            ties=ties,
         )
 
     async def disagreements(
