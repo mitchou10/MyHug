@@ -13,6 +13,7 @@ function address(filters: ModelFilters, offset: number) {
   if (filters.online) params.set('online', 'true')
   if (filters.modality) params.set('modality', filters.modality)
   if (filters.task) params.set('task', filters.task)
+  if (filters.output) params.set('output', filters.output)
   return `/api/models?${params}`
 }
 

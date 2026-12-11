@@ -10,8 +10,12 @@ export type Visibility = 'public' | 'private'
 export interface Serving {
   kind: 'mlflow' | 'custom'
   input: Modality
-  output: 'labels' | 'boxes' | 'text' | 'values' | 'json'
+  output: Output
 }
+
+/** What a model gives back when it is tried: labels, boxes, a text, numbers, anything else (json), or a medium it made. */
+export const OUTPUTS = ['labels', 'boxes', 'text', 'values', 'json', 'image', 'audio', 'video'] as const
+export type Output = (typeof OUTPUTS)[number]
 
 /** A model, as the list and the page show it. */
 export interface Model {
@@ -175,10 +179,12 @@ export interface ModelFilters {
   online: boolean
   modality: Modality | null
   task: TaskType | null
+  /** Only the models that give back this when they are tried. */
+  output: Output | null
   sort: 'downloads' | 'likes' | 'updated'
 }
 
-export const NO_FILTERS: ModelFilters = { q: '', online: false, modality: null, task: null, sort: 'downloads' }
+export const NO_FILTERS: ModelFilters = { q: '', online: false, modality: null, task: null, output: null, sort: 'downloads' }
 
 /** One metric of a task, as the platform defines it (`GET /api/metrics`). */
 export interface Metric {

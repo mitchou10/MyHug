@@ -328,6 +328,7 @@ class ModelRepository(Repository):
         offset: int,
         online: bool | None = None,
         online_seconds: int = 90,
+        output: str | None = None,
     ) -> tuple[list[ModelRow], int]:
         """One page of the models the person may see, and how many there are in all.
 
@@ -339,6 +340,8 @@ class ModelRepository(Repository):
             conditions.append(Model.tasks.contains([task]))
         if modality:
             conditions.append(Model.inputs.contains([modality]))
+        if output:
+            conditions.append(exists().where(ModelEndpoint.model_id == Model.id, ModelEndpoint.output_kind == output))
         if library:
             conditions.append(func.lower(Model.library) == library.lower())
         if language:

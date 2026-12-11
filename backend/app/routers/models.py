@@ -22,6 +22,10 @@ async def list_models(
         Literal["text", "image", "audio", "video", "tabular", "timeseries"] | None,
         Query(description="A kind of data the model takes"),
     ] = None,
+    output: Annotated[
+        Literal["labels", "boxes", "text", "values", "json", "image", "audio", "video"] | None,
+        Query(description="What the model gives back when it is tried (an image, a sound, a video, labels...)"),
+    ] = None,
     library: Annotated[str | None, Query(max_length=50)] = None,
     language: Annotated[str | None, Query(max_length=50)] = None,
     license: Annotated[str | None, Query(max_length=100)] = None,
@@ -39,6 +43,7 @@ async def list_models(
         owner=owner,
         task=task,
         modality=modality,
+        output=output,
         library=library,
         language=language,
         license=license,

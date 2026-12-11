@@ -14,8 +14,8 @@ from app.models.dataset import MODALITIES
 MLFLOW, CUSTOM = "mlflow", "custom"
 KINDS = (MLFLOW, CUSTOM)
 # What comes out: labels (text -> classes), boxes (image -> detections), text, values (numbers), or anything else
-# (json).
-OUTPUTS = ("labels", "boxes", "text", "values", "json")
+# (json). A model that makes media gives back an image, a sound or a video.
+OUTPUTS = ("labels", "boxes", "text", "values", "json", "image", "audio", "video")
 
 
 class ModelEndpoint(Base):

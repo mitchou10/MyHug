@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { useModelList } from '../api/models'
 import { ModelCard } from '../components/ModelCard'
 import { CreateModelDialog } from '../components/CreateModelDialog'
-import { INPUTS, NO_FILTERS, type ModelFilters } from '../types'
+import { INPUTS, NO_FILTERS, OUTPUTS, type ModelFilters } from '../types'
 
 const SORTS = [['downloads', 'downloads'], ['likes', 'likes'], ['updated', 'updatedAt']] as const
 
@@ -56,6 +56,13 @@ export function ModelsPage() {
           {INPUTS.map((i) => (
             <Button key={i} size="sm" variant={filters.modality === i ? 'default' : 'outline'} aria-pressed={filters.modality === i} className="rounded-full"
               onClick={() => change({ modality: filters.modality === i ? null : i, task: null })}>{t(`datasets.modalities.${i}`)}</Button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-sm text-muted-foreground">{t('models.gives')}</span>
+          {OUTPUTS.map((o) => (
+            <Button key={o} size="sm" variant={filters.output === o ? 'default' : 'outline'} aria-pressed={filters.output === o} className="rounded-full"
+              onClick={() => change({ output: filters.output === o ? null : o })}>{t(`models.outputs.${o}`)}</Button>
           ))}
         </div>
         {tasks.length > 0 && (

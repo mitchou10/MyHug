@@ -1473,6 +1473,17 @@
       "allowExternal": "Let programs run by other people serve this model.",
       "allowExternalHint": "The inputs of the calls go to the person who runs the program, and the platform does not control their code. Off by default; turning it off stops them at once.",
       "externalAllowed": "Programs run by other people may serve this model: the inputs of the calls go to them."
+    },
+    "gives": "Gives:",
+    "outputs": {
+      "labels": "Labels",
+      "boxes": "Boxes",
+      "text": "A text",
+      "values": "Numbers",
+      "json": "JSON",
+      "image": "Makes images",
+      "audio": "Makes sounds",
+      "video": "Makes videos"
     }
   },
   "annotations": {

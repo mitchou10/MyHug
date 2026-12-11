@@ -1196,6 +1196,9 @@ class OutputKind(StrEnum):
     text = "text"
     values = "values"
     json = "json"
+    image = "image"
+    audio = "audio"
+    video = "video"
 
 
 class AuthHeader(RootModel[str]):
@@ -2040,6 +2043,12 @@ class Task1(StrEnum):
     timeseries_classification = "timeseries_classification"
     timeseries_segments = "timeseries_segments"
     timeseries_caption = "timeseries_caption"
+    text_to_text = "text_to_text"
+    preference = "preference"
+    image_rating = "image_rating"
+    audio_rating = "audio_rating"
+    video_rating = "video_rating"
+    timeseries_rating = "timeseries_rating"
 
 
 class Input(StrEnum):
@@ -2936,6 +2945,9 @@ class Output(StrEnum):
     text = "text"
     values = "values"
     json = "json"
+    image = "image"
+    audio = "audio"
+    video = "video"
 
 
 class ServingOut(BaseModel):

@@ -281,3 +281,33 @@ it('deletes a model after a second click and goes back to the list', async () =>
   await waitFor(() => expect(router.state.location.pathname).toBe('/models'))
   expect(models.models.some((s) => s.model.name === 'sentiment')).toBe(false)
 })
+
+// ---- a model that makes media
+
+const PAINTER: SeedModel = { owner: 'lab', name: 'painter', description: 'Paints from a sentence.', tasks: ['text_to_text', 'preference'], inputs: ['text'], serving: { kind: 'custom', input: 'text', output: 'image' } }
+
+it('finds the models by what they give back, and says on the page that one makes images', async () => {
+  const user = userEvent.setup()
+  await open('/models', [NER, PAINTER])
+  await card('lab/painter')
+  await user.click(screen.getByRole('button', { name: 'Makes images' }))
+  await waitFor(() => expect(screen.queryByRole('link', { name: /ner-fr-v1/ })).not.toBeInTheDocument())
+  expect(screen.getByRole('link', { name: /painter/ })).toBeInTheDocument()
+  await user.click(screen.getByRole('link', { name: /painter/ }))
+  expect(await screen.findByText('Makes images')).toBeInTheDocument()
+  expect(screen.getAllByText('Preference').length).toBeGreaterThan(0) // a task of the new kinds
+})
+
+it('shows the image a model made, and only opens what is an address or a file of that kind', async () => {
+  const user = userEvent.setup()
+  const { models } = await open('/models/lab/painter', [PAINTER])
+  models.predict = () => 'https://img.example/cat.png'
+  await user.click(await screen.findByRole('tab', { name: 'Try it' }))
+  await user.type(screen.getByRole('textbox'), 'a cat')
+  await user.click(screen.getByRole('button', { name: 'Run' }))
+  await waitFor(() => expect(document.querySelector('img[src="https://img.example/cat.png"]')).not.toBeNull())
+  models.predict = () => 'javascript:alert(1)'
+  await user.click(screen.getByRole('button', { name: 'Run' }))
+  expect(await screen.findByText('javascript:alert(1)')).toBeInTheDocument() // text, not a source
+  expect(document.querySelector('img[src^="javascript"]')).toBeNull()
+})
