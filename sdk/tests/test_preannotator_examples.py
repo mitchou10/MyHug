@@ -231,3 +231,12 @@ def test_the_series() -> None:
     short.predict = lambda task, items: [task.segments([(1, 1.5, "odd")]) for _ in items]  # type: ignore[method-assign]
     with pytest.raises(InvalidResult, match="1 point"):
         short.dry_run(short.task("timeseries_segments", ["odd"]), [series])
+
+
+def test_the_pairs() -> None:
+    judge = load("judge_pairs").Judge()
+    task = judge.task("preference", ["A", "B", "tie"])
+    task.config = {"output_columns": ["short", "long"]}
+    rows = [{"short": "a", "long": "a much longer answer"}, {"short": "same", "long": "same"}]
+    got = judge.dry_run(task, rows)
+    assert [r.payload["label_id"] for r in got] == ["label:B", "label:tie"]
