@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.42.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.41.0...sdk-v0.42.0) (2026-12-11)
+
+
+### Features
+
+* **models:** a model can declare the new tasks and say it makes an image, a sound or a video ([89c0836](https://github.com/mitchou10/MyHug/commit/89c0836a2015fa7ce70a9f07460b3eafe0ede80f))
+* **models:** a version says which annotation it was trained on, and the annotation lists them ([d4af1f9](https://github.com/mitchou10/MyHug/commit/d4af1f9476c1d0ed6aade8b9f62adc2c0532bcc9))
+* **sdk:** a preannotator can write the text of a row, and a model for a pair is tested end to end ([5c3123b](https://github.com/mitchou10/MyHug/commit/5c3123bdb0257ce7e240006de3ce7c911493f808))
+
+
+### Bug Fixes
+
+* **backend:** the openapi file does not hold the version of a release, stale at each one ([#327](https://github.com/mitchou10/MyHug/issues/327)) ([19a1d9d](https://github.com/mitchou10/MyHug/commit/19a1d9d7e3aab39fae6ef2dba2a699ce90d08696))
+* **backend:** the version of the release in the openapi file ([764e169](https://github.com/mitchou10/MyHug/commit/764e169af01c501ddc461e7847b1c0499cc87ca7))
+
 ## [0.41.0](https://github.com/mitchou10/MyHug/compare/sdk-v0.40.0...sdk-v0.41.0) (2026-12-11)
 
 
