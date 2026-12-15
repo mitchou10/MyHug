@@ -49,7 +49,7 @@ jobs:
           [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "not a version: $RAW_VERSION" | cat -A; exit 1; }
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The files of the version that is deployed, not those of the branch.
           ref: v${{ steps.version.outputs.value }}
